@@ -1,0 +1,481 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart';
+
+import '../../domain/models/activity.dart';
+import '../../domain/models/gps_point.dart';
+import '../database/app_database.dart';
+
+/// Persistence for activities and all derived analytics.
+///
+/// Raw GPS points are written once and never mutated, so every statistic can
+/// be recomputed from the original data.
+class ActivityRepository {
+  ActivityRepository(this._db);
+
+  final AppDatabase _db;
+
+  /// Persists a completed activity and all its analytics in one transaction.
+  Future<void> saveCompleted({
+    required String id,
+    required String name,
+    required DateTime startedAt,
+    required DateTime endedAt,
+    required ActivitySummary summary,
+    required List<TrackPoint> track,
+    required List<RunSplit> kmSplits,
+    required List<RunSplit> mileSplits,
+    required List<Lap> laps,
+    required List<Loop> loops,
+    required List<Milestone> milestones,
+    List<BestEffort> bestEfforts = const [],
+    String status = 'completed',
+  }) async {
+    await _db.transaction(() async {
+      await _db.into(_db.activities).insert(
+            ActivitiesCompanion.insert(
+              id: id,
+              name: Value(name),
+              startedAt: startedAt,
+              endedAt: Value(endedAt),
+              distanceMeters: Value(summary.distanceMeters),
+              elapsedMs: Value(summary.elapsed.inMilliseconds),
+              movingMs: Value(summary.moving.inMilliseconds),
+              elevationGain: Value(summary.elevationGain),
+              avgPaceSecondsPerKm: Value(summary.avgPaceSecondsPerKm),
+              bestPaceSecondsPerKm: Value(summary.bestPaceSecondsPerKm),
+              avgSpeedKmh: Value(summary.avgSpeedKmh),
+              calories: Value(summary.calories),
+              loopCount: Value(summary.loopCount),
+              milestoneCount: Value(summary.milestoneCount),
+              newPrCount: Value(summary.newPrCount),
+              pointCount: Value(summary.pointCount),
+              avgAccuracy: Value(summary.avgAccuracy),
+              maxElevation: Value(summary.maxElevation),
+              minElevation: Value(summary.minElevation),
+              maxSpeedKmh: Value(summary.maxSpeedKmh),
+              fastestSplitSecondsPerKm:
+                  Value(summary.fastestSplitSecondsPerKm),
+              status: Value(status),
+              boundsJson: Value(_boundsJson(track)),
+            ),
+            mode: InsertMode.insertOrReplace,
+          );
+
+      await _insertPoints(id, track);
+      await _insertSplits(id, [...kmSplits, ...mileSplits]);
+      await _insertLaps(id, laps);
+      await _insertLoops(id, loops);
+      await _insertMilestones(id, milestones);
+      await _insertBestEfforts(id, bestEfforts);
+    });
+  }
+
+  String? _boundsJson(List<TrackPoint> track) {
+    if (track.isEmpty) return null;
+    var minLat = track.first.lat, maxLat = track.first.lat;
+    var minLon = track.first.lon, maxLon = track.first.lon;
+    for (final p in track) {
+      if (p.lat < minLat) minLat = p.lat;
+      if (p.lat > maxLat) maxLat = p.lat;
+      if (p.lon < minLon) minLon = p.lon;
+      if (p.lon > maxLon) maxLon = p.lon;
+    }
+    return jsonEncode({
+      'minLat': minLat,
+      'maxLat': maxLat,
+      'minLon': minLon,
+      'maxLon': maxLon,
+    });
+  }
+
+  Future<void> _insertPoints(String activityId, List<TrackPoint> track) async {
+    const batchSize = 500;
+    for (var start = 0; start < track.length; start += batchSize) {
+      final end = (start + batchSize).clamp(0, track.length);
+      await _db.batch((batch) {
+        for (var i = start; i < end; i++) {
+          final tp = track[i];
+          batch.insert(
+            _db.gpsPoints,
+            GpsPointsCompanion.insert(
+              activityId: activityId,
+              sequence: i,
+              lat: tp.lat,
+              lon: tp.lon,
+              timestamp: tp.timestamp,
+              altitude: Value(tp.point.altitude),
+              accuracy: Value(tp.accuracy),
+              speed: Value(tp.point.speed),
+              bearing: Value(tp.point.bearing),
+              cumulativeMeters: Value(tp.cumulativeMeters),
+              movingMs: Value(tp.moving.inMilliseconds),
+            ),
+          );
+        }
+      });
+    }
+  }
+
+  Future<void> _insertSplits(String activityId, List<RunSplit> splits) async {
+    if (splits.isEmpty) return;
+    await _db.batch((batch) {
+      for (final s in splits) {
+        batch.insert(
+          _db.splits,
+          SplitsCompanion.insert(
+            activityId: activityId,
+            index: s.index,
+            unit: s.unit,
+            startMeters: s.startMeters,
+            endMeters: s.endMeters,
+            startTime: s.startTime,
+            endTime: s.endTime,
+            durationMs: s.duration.inMilliseconds,
+            elevationGain: Value(s.elevationGain),
+            quality: Value(s.quality.name),
+            isPartial: Value(s.isPartial),
+          ),
+        );
+      }
+    });
+  }
+
+  Future<void> _insertLaps(String activityId, List<Lap> laps) async {
+    if (laps.isEmpty) return;
+    await _db.batch((batch) async {
+      for (final l in laps) {
+        batch.insert(
+          _db.laps,
+          LapsCompanion.insert(
+            activityId: activityId,
+            index: l.index,
+            startTime: l.startTime,
+            endTime: l.endTime,
+            startMeters: l.startMeters,
+            endMeters: l.endMeters,
+            startLat: l.startLat,
+            startLon: l.startLon,
+            endLat: l.endLat,
+            endLon: l.endLon,
+            durationMs: l.duration.inMilliseconds,
+            elevationGain: Value(l.elevationGain),
+          ),
+        );
+      }
+    });
+  }
+
+  Future<void> _insertLoops(String activityId, List<Loop> loops) async {
+    if (loops.isEmpty) return;
+    await _db.batch((batch) async {
+      for (final l in loops) {
+        batch.insert(
+          _db.loops,
+          LoopsCompanion.insert(
+            activityId: activityId,
+            index: l.index,
+            startTime: l.startTime,
+            endTime: l.endTime,
+            startMeters: l.startMeters,
+            endMeters: l.endMeters,
+            startLat: l.startLat,
+            startLon: l.startLon,
+            durationMs: l.duration.inMilliseconds,
+            elevationGain: Value(l.elevationGain),
+            autoDetected: Value(l.autoDetected),
+          ),
+        );
+      }
+    });
+  }
+
+  Future<void> _insertMilestones(
+    String activityId,
+    List<Milestone> milestones,
+  ) async {
+    if (milestones.isEmpty) return;
+    await _db.batch((batch) async {
+      for (final m in milestones) {
+        batch.insert(
+          _db.milestones,
+          MilestonesCompanion.insert(
+            activityId: activityId,
+            meters: m.meters,
+            label: m.label,
+            crossedAt: m.crossedAt,
+            movingMs: m.moving.inMilliseconds,
+            paceSecondsPerKm: m.paceSecondsPerKm,
+            speedKmh: m.speedKmh,
+            previousBestSeconds: Value(m.previousBestSeconds),
+            isPersonalRecord: Value(m.isPersonalRecord),
+          ),
+        );
+      }
+    });
+  }
+
+  Future<void> _insertBestEfforts(
+    String activityId,
+    List<BestEffort> efforts,
+  ) async {
+    if (efforts.isEmpty) return;
+    await _db.batch((batch) {
+      for (final e in efforts) {
+        batch.insert(
+          _db.bestEfforts,
+          BestEffortsCompanion.insert(
+            activityId: activityId,
+            distanceMeters: e.distanceMeters,
+            label: e.label,
+            seconds: e.seconds,
+            rank: Value(e.rank),
+            previousBestSeconds: Value(e.previousBestSeconds),
+          ),
+        );
+      }
+    });
+  }
+
+  /// All-time rank for each effort, keyed by distance.
+  ///
+  /// Rank 1 means nothing recorded at that distance was faster. Ranks beyond
+  /// [limit] come back as null so the UI only shows meaningful placements.
+  Future<Map<double, int?>> ranksForEfforts(
+    Map<double, int> efforts, {
+    int limit = 3,
+  }) async {
+    if (efforts.isEmpty) return const {};
+    final rows = await _db.select(_db.bestEfforts).get();
+    return {
+      for (final entry in efforts.entries)
+        entry.key: () {
+          final faster = rows
+              .where(
+                (r) =>
+                    (r.distanceMeters - entry.key).abs() < 0.5 &&
+                    r.seconds < entry.value,
+              )
+              .length;
+          final rank = faster + 1;
+          return rank <= limit ? rank : null;
+        }(),
+    };
+  }
+
+  /// Best efforts recorded for an activity, best rank first.
+  Future<List<BestEffort>> bestEffortsFor(String activityId) async {
+    final rows = await (_db.select(_db.bestEfforts)
+          ..where((t) => t.activityId.equals(activityId))
+          ..orderBy([
+            (t) => OrderingTerm(expression: t.rank, nulls: NullsOrder.last),
+            (t) => OrderingTerm.asc(t.distanceMeters),
+          ]))
+        .get();
+    return rows
+        .map(
+          (r) => BestEffort(
+            distanceMeters: r.distanceMeters,
+            label: r.label,
+            seconds: r.seconds,
+            rank: r.rank,
+            previousBestSeconds: r.previousBestSeconds,
+          ),
+        )
+        .toList();
+  }
+
+  /// All activities, newest first.
+  Future<List<ActivityRow>> allActivities() {
+    return (_db.select(_db.activities)
+          ..orderBy([(t) => OrderingTerm.desc(t.startedAt)]))
+        .get();
+  }
+
+  Stream<List<ActivityRow>> watchActivities() {
+    return (_db.select(_db.activities)
+          ..orderBy([(t) => OrderingTerm.desc(t.startedAt)]))
+        .watch();
+  }
+
+  Future<ActivityRow?> activityById(String id) {
+    return (_db.select(_db.activities)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+  }
+
+  Future<List<GpsPoint>> pointsFor(String activityId) async {
+    final rows = await (_db.select(_db.gpsPoints)
+          ..where((t) => t.activityId.equals(activityId))
+          ..orderBy([(t) => OrderingTerm.asc(t.sequence)]))
+        .get();
+    return rows
+        .map(
+          (r) => GpsPoint(
+            lat: r.lat,
+            lon: r.lon,
+            timestamp: r.timestamp,
+            altitude: r.altitude,
+            accuracy: r.accuracy,
+            speed: r.speed,
+            bearing: r.bearing,
+          ),
+        )
+        .toList();
+  }
+
+  Future<List<RunSplit>> splitsFor(String activityId, {String unit = 'km'}) async {
+    final rows = await (_db.select(_db.splits)
+          ..where((t) => t.activityId.equals(activityId) & t.unit.equals(unit))
+          ..orderBy([(t) => OrderingTerm.asc(t.index)]))
+        .get();
+    return rows.map(_toSplit).toList();
+  }
+
+  RunSplit _toSplit(SplitRow r) => RunSplit(
+        index: r.index,
+        unit: r.unit,
+        startMeters: r.startMeters,
+        endMeters: r.endMeters,
+        startTime: r.startTime,
+        endTime: r.endTime,
+        duration: Duration(milliseconds: r.durationMs),
+        elevationGain: r.elevationGain,
+        quality: GpsQuality.values.firstWhere(
+          (q) => q.name == r.quality,
+          orElse: () => GpsQuality.fair,
+        ),
+        isPartial: r.isPartial,
+      );
+
+  Future<List<Loop>> loopsFor(String activityId) async {
+    final rows = await (_db.select(_db.loops)
+          ..where((t) => t.activityId.equals(activityId))
+          ..orderBy([(t) => OrderingTerm.asc(t.index)]))
+        .get();
+    return rows
+        .map(
+          (r) => Loop(
+            index: r.index,
+            startTime: r.startTime,
+            endTime: r.endTime,
+            startMeters: r.startMeters,
+            endMeters: r.endMeters,
+            duration: Duration(milliseconds: r.durationMs),
+            elevationGain: r.elevationGain,
+            startLat: r.startLat,
+            startLon: r.startLon,
+            autoDetected: r.autoDetected,
+          ),
+        )
+        .toList();
+  }
+
+  Future<List<Lap>> lapsFor(String activityId) async {
+    final rows = await (_db.select(_db.laps)
+          ..where((t) => t.activityId.equals(activityId))
+          ..orderBy([(t) => OrderingTerm.asc(t.index)]))
+        .get();
+    return rows
+        .map(
+          (r) => Lap(
+            index: r.index,
+            startTime: r.startTime,
+            endTime: r.endTime,
+            startMeters: r.startMeters,
+            endMeters: r.endMeters,
+            startLat: r.startLat,
+            startLon: r.startLon,
+            endLat: r.endLat,
+            endLon: r.endLon,
+            duration: Duration(milliseconds: r.durationMs),
+            elevationGain: r.elevationGain,
+          ),
+        )
+        .toList();
+  }
+
+  Future<List<Milestone>> milestonesFor(String activityId) async {
+    final rows = await (_db.select(_db.milestones)
+          ..where((t) => t.activityId.equals(activityId))
+          ..orderBy([(t) => OrderingTerm.asc(t.meters)]))
+        .get();
+    return rows
+        .map(
+          (r) => Milestone(
+            meters: r.meters,
+            label: r.label,
+            crossedAt: r.crossedAt,
+            elapsed: Duration(milliseconds: r.movingMs),
+            moving: Duration(milliseconds: r.movingMs),
+            paceSecondsPerKm: r.paceSecondsPerKm,
+            speedKmh: r.speedKmh,
+            previousBestSeconds: r.previousBestSeconds,
+            isPersonalRecord: r.isPersonalRecord,
+          ),
+        )
+        .toList();
+  }
+
+  Future<void> rename(String id, String name) {
+    return (_db.update(_db.activities)..where((t) => t.id.equals(id)))
+        .write(ActivitiesCompanion(name: Value(name)));
+  }
+
+  Future<void> delete(String id) {
+    return (_db.delete(_db.activities)..where((t) => t.id.equals(id))).go();
+  }
+
+  /// Total distance across all completed activities.
+  Future<double> totalDistance() async {
+    final rows = await _db.select(_db.activities).get();
+    return rows.fold<double>(0, (sum, a) => sum + a.distanceMeters);
+  }
+
+  /// Distance per day for the last [days] days, oldest first.
+  Future<List<(DateTime, double)>> weeklyVolume({int days = 7}) async {
+    final now = DateTime.now();
+    final start = DateTime(now.year, now.month, now.day)
+        .subtract(Duration(days: days - 1));
+    final rows = await (_db.select(_db.activities)
+          ..where((t) => t.startedAt.isBiggerOrEqualValue(start)))
+        .get();
+
+    final buckets = <DateTime, double>{};
+    for (var i = 0; i < days; i++) {
+      final day = start.add(Duration(days: i));
+      buckets[DateTime(day.year, day.month, day.day)] = 0;
+    }
+    for (final a in rows) {
+      final day = DateTime(a.startedAt.year, a.startedAt.month, a.startedAt.day);
+      if (buckets.containsKey(day)) {
+        buckets[day] = buckets[day]! + a.distanceMeters;
+      }
+    }
+    return buckets.entries.map((e) => (e.key, e.value)).toList();
+  }
+
+  /// Stores an in-progress session snapshot for crash recovery.
+  Future<void> saveActiveSession(String id, String payload) async {
+    await _db.into(_db.userSettings).insertOnConflictUpdate(
+          UserSettingsCompanion.insert(
+            key: 'active_session',
+            value: payload,
+          ),
+        );
+  }
+
+  /// Returns the persisted in-progress session, if any.
+  Future<Map<String, dynamic>?> loadActiveSession() async {
+    final row = await (_db.select(_db.userSettings)
+          ..where((t) => t.key.equals('active_session')))
+        .getSingleOrNull();
+    if (row == null) return null;
+    return jsonDecode(row.value) as Map<String, dynamic>;
+  }
+
+  Future<void> clearActiveSession() async {
+    await (_db.delete(_db.userSettings)
+          ..where((t) => t.key.equals('active_session')))
+        .go();
+  }
+}

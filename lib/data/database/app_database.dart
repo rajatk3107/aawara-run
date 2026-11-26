@@ -1,0 +1,104 @@
+import 'package:drift/drift.dart';
+import 'package:drift_flutter/drift_flutter.dart';
+
+part 'tables.dart';
+part 'app_database.g.dart';
+
+@DriftDatabase(
+  tables: [
+    Activities,
+    GpsPoints,
+    Splits,
+    Laps,
+    Loops,
+    Milestones,
+    PersonalRecords,
+    PersonalRecordHistory,
+    BestEfforts,
+    UserSettings,
+    Gear,
+  ],
+)
+class AppDatabase extends _$AppDatabase {
+  AppDatabase() : super(_openConnection());
+
+  AppDatabase.forTesting(super.executor);
+
+  @override
+  int get schemaVersion => 3;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (m) async {
+          await m.createAll();
+          await customStatement(
+            'CREATE INDEX IF NOT EXISTS idx_gps_activity '
+            'ON gps_points(activity_id, sequence)',
+          );
+          await customStatement(
+            'CREATE INDEX IF NOT EXISTS idx_splits_activity '
+            'ON splits(activity_id, unit, "index")',
+          );
+          await customStatement(
+            'CREATE INDEX IF NOT EXISTS idx_loops_activity '
+            'ON loops(activity_id, "index")',
+          );
+          await customStatement(
+            'CREATE INDEX IF NOT EXISTS idx_activities_started '
+            'ON activities(started_at DESC)',
+          );
+          await customStatement(
+            'CREATE INDEX IF NOT EXISTS idx_pr_distance '
+            'ON personal_records(distance_meters)',
+          );
+          await customStatement(
+            'CREATE INDEX IF NOT EXISTS idx_best_efforts_activity '
+            'ON best_efforts(activity_id)',
+          );
+        },
+        onUpgrade: (m, from, to) async {
+          if (from < 2) {
+            // v2 added richer activity stats and per-activity best efforts.
+            await m.addColumn(activities, activities.maxElevation);
+            await m.addColumn(activities, activities.minElevation);
+            await m.addColumn(activities, activities.maxSpeedKmh);
+            await m.addColumn(
+              activities,
+              activities.fastestSplitSecondsPerKm,
+            );
+            await m.createTable(bestEfforts);
+            await customStatement(
+              'CREATE INDEX IF NOT EXISTS idx_best_efforts_activity '
+              'ON best_efforts(activity_id)',
+            );
+          }
+          if (from < 3) {
+            // v3 added activity details (sport, notes, effort, shoe,
+            // share-privacy trim) and the gear table.
+            await m.addColumn(activities, activities.sportType);
+            await m.addColumn(activities, activities.description);
+            await m.addColumn(activities, activities.privateNotes);
+            await m.addColumn(activities, activities.tag);
+            await m.addColumn(activities, activities.perceivedEffort);
+            await m.addColumn(activities, activities.gearId);
+            await m.addColumn(activities, activities.isManual);
+            await m.addColumn(activities, activities.hideStartMeters);
+            await m.addColumn(activities, activities.hideEndMeters);
+            await m.createTable(gear);
+          }
+        },
+        beforeOpen: (details) async {
+          await customStatement('PRAGMA foreign_keys = ON');
+        },
+      );
+}
+
+QueryExecutor _openConnection() {
+  return driftDatabase(
+    name: 'aawara_run',
+    web: DriftWebOptions(
+      sqlite3Wasm: Uri.parse('sqlite3.wasm'),
+      driftWorker: Uri.parse('drift_worker.js'),
+    ),
+  );
+}

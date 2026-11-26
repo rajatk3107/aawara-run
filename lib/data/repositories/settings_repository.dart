@@ -1,0 +1,78 @@
+import '../../application/run_controller.dart';
+import '../maps/tile_sources.dart';
+import '../database/app_database.dart';
+
+/// Persists user preferences in the local database.
+class SettingsRepository {
+  SettingsRepository(this._db);
+
+  final AppDatabase _db;
+
+  static const _kUseMiles = 'use_miles';
+  static const _kAutoLoop = 'auto_loop_detection';
+  static const _kLoopRadius = 'loop_radius_meters';
+  static const _kVoice = 'voice_announcements';
+  static const _kMilestoneNotifications = 'milestone_notifications';
+  static const _kCustomPrDistances = 'custom_pr_distances';
+  static const _kOnboarded = 'onboarded';
+  static const _kMapStyle = 'map_style';
+  static const _kUseOnlineMaps = 'use_online_maps';
+
+  Future<Map<String, String>> _all() async {
+    final rows = await _db.select(_db.userSettings).get();
+    return {for (final r in rows) r.key: r.value};
+  }
+
+  Future<void> _set(String key, String value) async {
+    await _db.into(_db.userSettings).insertOnConflictUpdate(
+          UserSettingsCompanion.insert(key: key, value: value),
+        );
+  }
+
+  Future<RunSettings> load() async {
+    final map = await _all();
+    final custom = (map[_kCustomPrDistances] ?? '')
+        .split(',')
+        .where((s) => s.trim().isNotEmpty)
+        .map(double.parse)
+        .toList();
+
+    return RunSettings(
+      useMiles: map[_kUseMiles] == 'true',
+      autoLoopDetection: map[_kAutoLoop] != 'false',
+      loopRadiusMeters: double.tryParse(map[_kLoopRadius] ?? '') ?? 20,
+      voiceAnnouncements: map[_kVoice] == 'true',
+      milestoneNotifications: map[_kMilestoneNotifications] != 'false',
+      customPrDistances: custom,
+      mapStyle: MapStyle.values.firstWhere(
+        (s) => s.name == map[(_kMapStyle)],
+        orElse: () => MapStyle.dark,
+      ),
+      useOnlineMaps: map[_kUseOnlineMaps] != 'false',
+    );
+  }
+
+  Future<void> save(RunSettings settings) async {
+    await _set(_kUseMiles, settings.useMiles.toString());
+    await _set(_kAutoLoop, settings.autoLoopDetection.toString());
+    await _set(_kLoopRadius, settings.loopRadiusMeters.toString());
+    await _set(_kVoice, settings.voiceAnnouncements.toString());
+    await _set(
+      _kMilestoneNotifications,
+      settings.milestoneNotifications.toString(),
+    );
+    await _set(
+      _kCustomPrDistances,
+      settings.customPrDistances.join(','),
+    );
+    await _set(_kMapStyle, settings.mapStyle.name);
+    await _set(_kUseOnlineMaps, settings.useOnlineMaps.toString());
+  }
+
+  Future<bool> isOnboarded() async {
+    final map = await _all();
+    return map[_kOnboarded] == 'true';
+  }
+
+  Future<void> setOnboarded() => _set(_kOnboarded, 'true');
+}

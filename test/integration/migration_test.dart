@@ -1,0 +1,56 @@
+import 'package:aawara_run/data/database/app_database.dart';
+import 'package:drift/drift.dart' hide isNull, isNotNull;
+import 'package:drift_dev/api/migrations_native.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../generated_migrations/schema.dart';
+
+void main() {
+  late SchemaVerifier verifier;
+
+  setUpAll(() {
+    verifier = SchemaVerifier(GeneratedHelper());
+  });
+
+  test('v2 to v3 keeps existing activities and fills new defaults', () async {
+    final schema = await verifier.schemaAt(2);
+    schema.rawDatabase.execute(
+      "INSERT INTO activities (id, name, started_at, distance_meters) "
+      "VALUES ('a1', 'Morning Run', 1767254400, 5030.0)",
+    );
+
+    final db = AppDatabase.forTesting(schema.newConnection());
+    await verifier.migrateAndValidate(db, 3);
+
+    final row = await (db.select(db.activities)
+          ..where((a) => a.id.equals('a1')))
+        .getSingle();
+    expect(row.name, 'Morning Run');
+    expect(row.distanceMeters, 5030.0);
+    expect(row.sportType, 'run');
+    expect(row.isManual, isFalse);
+    expect(row.hideStartMeters, 0);
+    expect(row.hideEndMeters, 0);
+    expect(row.perceivedEffort, isNull);
+    expect(await db.select(db.gear).get(), isEmpty);
+    await db.close();
+  });
+
+  test('a fresh v3 database can store gear', () async {
+    final db = AppDatabase.forTesting(
+      (await verifier.schemaAt(3)).newConnection(),
+    );
+    await db.into(db.gear).insert(
+          GearCompanion.insert(
+            id: 'g1',
+            name: 'Pegasus',
+            createdAt: DateTime(2026, 11, 1),
+          ),
+        );
+    final shoe = await db.select(db.gear).getSingle();
+    expect(shoe.kind, 'shoe');
+    expect(shoe.alertMeters, 700000);
+    expect(shoe.isDefault, isFalse);
+    await db.close();
+  });
+}

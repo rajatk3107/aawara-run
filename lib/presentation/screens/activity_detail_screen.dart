@@ -1,0 +1,865 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../application/providers.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/formatters.dart';
+import '../../data/export/gpx_exporter.dart';
+import '../../domain/models/activity.dart';
+import '../../domain/models/gps_point.dart';
+import '../widgets/activity_charts.dart';
+import '../widgets/common.dart';
+import '../widgets/route_map_view.dart';
+import '../widgets/results_section.dart';
+import '../widgets/splits_table.dart';
+
+/// Full activity detail, modelled on Strava's activity view:
+/// full-bleed map with achievement badges, athlete header, PR banner,
+/// stat grid, results, splits, pace chart and elevation chart.
+class ActivityDetailScreen extends ConsumerWidget {
+  const ActivityDetailScreen({super.key, required this.activityId});
+
+  final String activityId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final activity = ref.watch(activityProvider(activityId));
+    final settings = ref.watch(settingsProvider).valueOrNull;
+    final useMiles = settings?.useMiles ?? false;
+
+    return Scaffold(
+      backgroundColor: AppColors.bg,
+      body: activity.when(
+        data: (row) {
+          if (row == null) {
+            return const EmptyState(
+              icon: Icons.error_outline_rounded,
+              title: 'Not found',
+              message: 'This activity no longer exists.',
+            );
+          }
+          return _DetailBody(activity: row, useMiles: useMiles);
+        },
+        loading: () => const Center(
+          child: SizedBox(
+            width: 20,
+            height: 20,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: AppColors.lime,
+            ),
+          ),
+        ),
+        error: (e, _) => Center(child: Text('$e', style: AppText.caption)),
+      ),
+    );
+  }
+}
+
+class _DetailBody extends ConsumerWidget {
+  const _DetailBody({required this.activity, required this.useMiles});
+
+  final dynamic activity;
+  final bool useMiles;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final id = activity.id as String;
+    final track = ref.watch(activityTrackProvider(id));
+    final kmSplits = ref.watch(activitySplitsProvider((id, 'km')));
+    final mileSplits = ref.watch(activitySplitsProvider((id, 'mi')));
+    final loops = ref.watch(activityLoopsProvider(id));
+    final laps = ref.watch(activityLapsProvider(id));
+    final efforts = ref.watch(activityBestEffortsProvider(id));
+    final paceSeries = ref.watch(activityPaceSeriesProvider(id));
+    final elevSeries = ref.watch(activityElevationSeriesProvider(id));
+    final derived = ref.watch(activityDerivedStatsProvider(id)).valueOrNull;
+
+    final distance = activity.distanceMeters as double;
+    final moving = Duration(milliseconds: activity.movingMs as int);
+    final elapsed = Duration(milliseconds: activity.elapsedMs as int);
+    final avgPace = activity.avgPaceSecondsPerKm as double;
+    final elevation = activity.elevationGain as double;
+    final calories = activity.calories as int;
+    // Activities saved before schema v2 have 0 in these columns; recompute
+    // from the stored GPS points rather than showing a misleading zero.
+    final storedMaxElev = activity.maxElevation as double;
+    final maxElev = storedMaxElev > 0
+        ? storedMaxElev
+        : (derived?.maxElevation ?? 0);
+    final storedMinElev = activity.minElevation as double;
+    final minElev = storedMinElev > 0
+        ? storedMinElev
+        : (derived?.minElevation ?? 0);
+    final storedSpeed = activity.maxSpeedKmh as double;
+    final maxSpeed =
+        storedSpeed > 0 ? storedSpeed : (derived?.maxSpeedKmh ?? 0);
+    final storedFastest = activity.fastestSplitSecondsPerKm as double;
+    final fastestSplit = storedFastest > 0
+        ? storedFastest
+        : (derived?.fastestSplitSecondsPerKm ?? 0);
+    final startedAt = activity.startedAt as DateTime;
+
+    final avgElapsedPace = distance > 10 && elapsed.inSeconds > 0
+        ? elapsed.inSeconds / (distance / 1000.0)
+        : 0.0;
+
+    final bestEfforts = efforts.valueOrNull ?? const <BestEffort>[];
+    final prCount = bestEfforts.where((e) => e.isPersonalRecord).length;
+
+    return CustomScrollView(
+      slivers: [
+        // Full-bleed map with floating controls and achievement badges.
+        SliverToBoxAdapter(
+          child: _MapHeader(
+            activityId: id,
+            track: track.valueOrNull ?? const [],
+            bestEfforts: bestEfforts,
+            onBack: () => Navigator.of(context).pop(),
+            onExport: () => _exportGpx(context, ref, id),
+          ),
+        ),
+
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.lg,
+            AppSpace.lg,
+            AppSpace.lg,
+            AppSpace.xxl,
+          ),
+          sliver: SliverList(
+            delegate: SliverChildListDelegate([
+              // Athlete / date header.
+              _AthleteHeader(startedAt: startedAt),
+
+              const SizedBox(height: AppSpace.lg),
+
+              Text(
+                activity.name as String,
+                style: AppText.title.copyWith(
+                  fontSize: 26,
+                  letterSpacing: -0.8,
+                ),
+              ),
+
+              const SizedBox(height: AppSpace.lg),
+
+              // PR banner.
+              if (prCount > 0)
+                _PrBanner(
+                  count: prCount,
+                  bestEffort: bestEfforts.firstWhere(
+                    (e) => e.isPersonalRecord,
+                  ),
+                  useMiles: useMiles,
+                ),
+
+              if (prCount > 0) const SizedBox(height: AppSpace.lg),
+
+              // Primary stat grid — Strava's 2-column layout.
+              _StatGrid(
+                entries: [
+                  ('Distance', Fmt.distance(distance, useMiles: useMiles),
+                      Fmt.unitLabelLower(useMiles: useMiles)),
+                  ('Avg Pace', Fmt.pace(avgPace, useMiles: useMiles),
+                      '/${Fmt.unitLabelLower(useMiles: useMiles)}'),
+                  ('Moving Time', Fmt.duration(moving), null),
+                  ('Elevation Gain', '${elevation.round()}', 'm'),
+                  ('Calories', '$calories', 'Cal'),
+                  ('Max Elevation', '${maxElev.round()}', 'm'),
+                ],
+              ),
+
+              const SizedBox(height: AppSpace.xl),
+
+              // Results — best efforts with ranks.
+              if (bestEfforts.isNotEmpty) ...[
+                ResultsSection(
+                  efforts: bestEfforts,
+                  useMiles: useMiles,
+                ),
+                const SizedBox(height: AppSpace.xl),
+              ],
+
+              // Splits with bar chart.
+              SplitsTable(
+                kmSplits: kmSplits.valueOrNull ?? const [],
+                mileSplits: mileSplits.valueOrNull ?? const [],
+                useMiles: useMiles,
+              ),
+
+              const SizedBox(height: AppSpace.xl),
+
+              // Pace chart.
+              _ChartSection(
+                title: 'Pace',
+                child: AreaChart(
+                  points: paceSeries.valueOrNull ?? const [],
+                  height: 190,
+                  color: AppColors.lime,
+                  averageValue: avgPace,
+                  invertY: true,
+                  // A steady run spans well under a second per km; without a
+                  // floor every axis label rounds to the same value.
+                  minRange: 30,
+                  totalDistanceMeters: distance,
+                  useMiles: useMiles,
+                  unitLabel: Fmt.unitLabelLower(useMiles: useMiles),
+                  yLabelBuilder: (v) => Fmt.pace(v, useMiles: useMiles),
+                ),
+              ),
+
+              const SizedBox(height: AppSpace.lg),
+
+              // Pace detail rows.
+              _DetailRows(
+                rows: [
+                  ('Avg Pace', Fmt.pace(avgPace, useMiles: useMiles),
+                      '/${Fmt.unitLabelLower(useMiles: useMiles)}'),
+                  ('Moving Time', Fmt.duration(moving), null),
+                  ('Avg Elapsed Pace',
+                      Fmt.pace(avgElapsedPace, useMiles: useMiles),
+                      '/${Fmt.unitLabelLower(useMiles: useMiles)}'),
+                  ('Elapsed Time', Fmt.duration(elapsed), null),
+                  ('Fastest Split',
+                      Fmt.pace(fastestSplit, useMiles: useMiles),
+                      '/${Fmt.unitLabelLower(useMiles: useMiles)}'),
+                  ('Max Speed', maxSpeed.toStringAsFixed(1), 'km/h'),
+                ],
+              ),
+
+              const SizedBox(height: AppSpace.xl),
+
+              // Elevation chart.
+              _ChartSection(
+                title: 'Elevation',
+                child: AreaChart(
+                  points: elevSeries.valueOrNull ?? const [],
+                  height: 170,
+                  color: AppColors.textSecondary,
+                  totalDistanceMeters: distance,
+                  useMiles: useMiles,
+                  unitLabel: Fmt.unitLabelLower(useMiles: useMiles),
+                  yLabelBuilder: (v) => v.toStringAsFixed(0),
+                ),
+              ),
+
+              const SizedBox(height: AppSpace.lg),
+
+              _DetailRows(
+                rows: [
+                  ('Elevation Gain', '${elevation.round()}', 'm'),
+                  ('Max Elevation', '${maxElev.round()}', 'm'),
+                  ('Min Elevation', '${minElev.round()}', 'm'),
+                ],
+              ),
+
+              // Loops.
+              loops.when(
+                data: (list) => list.isEmpty
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        padding: const EdgeInsets.only(top: AppSpace.xl),
+                        child: _LoopTable(loops: list, useMiles: useMiles),
+                      ),
+                loading: () => const SizedBox.shrink(),
+                error: (_, _) => const SizedBox.shrink(),
+              ),
+
+              // Manual laps.
+              laps.when(
+                data: (list) => list.isEmpty
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        padding: const EdgeInsets.only(top: AppSpace.xl),
+                        child: _LapTable(laps: list, useMiles: useMiles),
+                      ),
+                loading: () => const SizedBox.shrink(),
+                error: (_, _) => const SizedBox.shrink(),
+              ),
+            ]),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _exportGpx(
+    BuildContext context,
+    WidgetRef ref,
+    String id,
+  ) async {
+    final track = await ref.read(activityTrackProvider(id).future);
+    final row = await ref.read(activityProvider(id).future);
+    if (row == null || track.isEmpty) return;
+
+    final gpx = const GpxExporter().export(
+      name: row.name,
+      startedAt: row.startedAt,
+      track: track,
+    );
+
+    if (!context.mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('GPX export'),
+        content: SizedBox(
+          width: 420,
+          height: 260,
+          child: SingleChildScrollView(
+            child: SelectableText(
+              gpx,
+              style: AppText.caption.copyWith(fontSize: 10, height: 1.4),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Full-bleed map with floating back/export buttons and achievement badges.
+class _MapHeader extends ConsumerWidget {
+  const _MapHeader({
+    required this.activityId,
+    required this.track,
+    required this.bestEfforts,
+    required this.onBack,
+    required this.onExport,
+  });
+
+  final String activityId;
+  final List<TrackPoint> track;
+  final List<BestEffort> bestEfforts;
+  final VoidCallback onBack;
+  final VoidCallback onExport;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cache = ref.watch(tileCacheProvider).valueOrNull;
+
+    return SizedBox(
+      height: 380,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: RouteMapView(
+              points: track,
+              height: 380,
+              borderRadius: 0,
+              padding: const EdgeInsets.all(40),
+              tileCache: cache,
+            ),
+          ),
+
+          // Top controls.
+          Positioned(
+            top: MediaQuery.of(context).padding.top + AppSpace.sm,
+            left: AppSpace.lg,
+            right: AppSpace.lg,
+            child: Row(
+              children: [
+                _CircleButton(icon: Icons.arrow_back_rounded, onTap: onBack),
+                const Spacer(),
+                _CircleButton(
+                  icon: Icons.ios_share_rounded,
+                  onTap: onExport,
+                ),
+              ],
+            ),
+          ),
+
+          // Achievement badges, anchored to the route.
+          if (bestEfforts.isNotEmpty)
+            Positioned(
+              left: AppSpace.lg,
+              right: AppSpace.lg,
+              bottom: AppSpace.lg,
+              child: Wrap(
+                spacing: AppSpace.sm,
+                runSpacing: AppSpace.sm,
+                children: [
+                  for (final e in bestEfforts.take(2))
+                    _AchievementBadge(effort: e),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CircleButton extends StatelessWidget {
+  const _CircleButton({required this.icon, required this.onTap});
+
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.black.withValues(alpha: 0.55),
+      shape: const CircleBorder(),
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: SizedBox(
+          width: 40,
+          height: 40,
+          child: Icon(icon, size: 18, color: Colors.white),
+        ),
+      ),
+    );
+  }
+}
+
+/// Strava-style achievement pill: trophy + label + rank.
+class _AchievementBadge extends StatelessWidget {
+  const _AchievementBadge({required this.effort});
+
+  final BestEffort effort;
+
+  @override
+  Widget build(BuildContext context) {
+    final isPr = effort.isPersonalRecord;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: Border.all(
+          color: isPr
+              ? AppColors.lime.withValues(alpha: 0.5)
+              : Colors.white.withValues(alpha: 0.18),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            isPr ? Icons.emoji_events_rounded : Icons.military_tech_rounded,
+            size: 13,
+            color: isPr ? AppColors.lime : AppColors.textSecondary,
+          ),
+          const SizedBox(width: 6),
+          Text(
+            isPr
+                ? 'Fastest ${effort.label}'
+                : '${effort.rank}${_ordinal(effort.rank)} fastest ${effort.label}',
+            style: AppText.caption.copyWith(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: Colors.white,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _ordinal(int? n) => switch (n) {
+        1 => 'st',
+        2 => 'nd',
+        3 => 'rd',
+        _ => 'th',
+      };
+}
+
+class _AthleteHeader extends StatelessWidget {
+  const _AthleteHeader({required this.startedAt});
+
+  final DateTime startedAt;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            color: AppColors.surfaceRaised,
+            shape: BoxShape.circle,
+            border: Border.all(color: AppColors.hairline),
+          ),
+          child: const Icon(
+            Icons.person_rounded,
+            size: 20,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        const SizedBox(width: AppSpace.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'You',
+                style: AppText.bodyStrong.copyWith(fontSize: 13),
+              ),
+              const SizedBox(height: 2),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.directions_run_rounded,
+                    size: 11,
+                    color: AppColors.textTertiary,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    '${Fmt.shortDate(startedAt)} at '
+                    '${Fmt.timeOfDay(startedAt)}',
+                    style: AppText.caption.copyWith(fontSize: 10.5),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The gold PR banner Strava shows when an activity sets a record.
+class _PrBanner extends StatelessWidget {
+  const _PrBanner({
+    required this.count,
+    required this.bestEffort,
+    required this.useMiles,
+  });
+
+  final int count;
+  final BestEffort bestEffort;
+  final bool useMiles;
+
+  @override
+  Widget build(BuildContext context) {
+    final improvement = bestEffort.improvementSeconds;
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.lg),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceRaised,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: AppColors.hairline),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: AppColors.lime,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(
+              Icons.emoji_events_rounded,
+              size: 22,
+              color: AppColors.onLime,
+            ),
+          ),
+          const SizedBox(width: AppSpace.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  count == 1
+                      ? 'Your fastest ${bestEffort.label} ever!'
+                      : '$count personal records!',
+                  style: AppText.bodyStrong.copyWith(fontSize: 13.5),
+                ),
+                if (improvement != null && improvement > 0) ...[
+                  const SizedBox(height: 5),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.lime.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.arrow_drop_down_rounded,
+                          size: 14,
+                          color: AppColors.lime,
+                        ),
+                        Text(
+                          Fmt.duration(Duration(seconds: improvement)),
+                          style: AppText.label.copyWith(
+                            fontSize: 10,
+                            color: AppColors.lime,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Two-column stat grid, Strava's primary summary layout.
+class _StatGrid extends StatelessWidget {
+  const _StatGrid({required this.entries});
+
+  /// (label, value, unit)
+  final List<(String, String, String?)> entries;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = <Widget>[];
+    for (var i = 0; i < entries.length; i += 2) {
+      rows.add(
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpace.lg),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: _cell(entries[i])),
+              const SizedBox(width: AppSpace.lg),
+              Expanded(
+                child: i + 1 < entries.length
+                    ? _cell(entries[i + 1])
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return Column(children: rows);
+  }
+
+  Widget _cell((String, String, String?) entry) {
+    final (label, value, unit) = entry;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: AppText.caption.copyWith(fontSize: 11)),
+        const SizedBox(height: 3),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Flexible(
+              child: Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.metric(size: 24),
+              ),
+            ),
+            if (unit != null) ...[
+              const SizedBox(width: 3),
+              Text(unit, style: AppText.label.copyWith(fontSize: 9)),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// A titled chart block with an info affordance.
+class _ChartSection extends StatelessWidget {
+  const _ChartSection({required this.title, required this.child});
+
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(title, style: AppText.title.copyWith(fontSize: 20)),
+            const Spacer(),
+            const Icon(
+              Icons.info_outline_rounded,
+              size: 16,
+              color: AppColors.textTertiary,
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpace.md),
+        child,
+      ],
+    );
+  }
+}
+
+/// Label / value rows, Strava's secondary detail list.
+class _DetailRows extends StatelessWidget {
+  const _DetailRows({required this.rows});
+
+  /// (label, value, unit)
+  final List<(String, String, String?)> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        for (final (label, value, unit) in rows)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 9),
+            child: Row(
+              children: [
+                Text(label, style: AppText.body.copyWith(fontSize: 13)),
+                const Spacer(),
+                Text(value, style: AppText.bodyStrong.copyWith(fontSize: 13)),
+                if (unit != null) ...[
+                  const SizedBox(width: 3),
+                  Text(unit, style: AppText.label.copyWith(fontSize: 9)),
+                ],
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _LoopTable extends StatelessWidget {
+  const _LoopTable({required this.loops, required this.useMiles});
+
+  final List<Loop> loops;
+  final bool useMiles;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SectionHeader(title: 'Loops (${loops.length})'),
+        AppCard(
+          padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+          child: Column(
+            children: [
+              for (final l in loops)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpace.lg,
+                    vertical: 8,
+                  ),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 24,
+                        child: Text(
+                          '${l.index}',
+                          style: AppText.metric(
+                            size: 14,
+                            color: AppColors.textTertiary,
+                          ),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 62,
+                        child: Text(
+                          '${Fmt.distance(l.distanceMeters, useMiles: useMiles)} '
+                          '${Fmt.unitLabelLower(useMiles: useMiles)}',
+                          style: AppText.bodyStrong.copyWith(fontSize: 12),
+                        ),
+                      ),
+                      Text(
+                        Fmt.duration(l.duration),
+                        style: AppText.body.copyWith(fontSize: 12),
+                      ),
+                      const Spacer(),
+                      Text(
+                        Fmt.pace(l.paceSecondsPerKm, useMiles: useMiles),
+                        style: AppText.metric(size: 16),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _LapTable extends StatelessWidget {
+  const _LapTable({required this.laps, required this.useMiles});
+
+  final List<Lap> laps;
+  final bool useMiles;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SectionHeader(title: 'Manual laps (${laps.length})'),
+        AppCard(
+          padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+          child: Column(
+            children: [
+              for (final l in laps)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpace.lg,
+                    vertical: 8,
+                  ),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 24,
+                        child: Text(
+                          '${l.index}',
+                          style: AppText.metric(
+                            size: 14,
+                            color: AppColors.textTertiary,
+                          ),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 62,
+                        child: Text(
+                          '${Fmt.distance(l.distanceMeters, useMiles: useMiles)} '
+                          '${Fmt.unitLabelLower(useMiles: useMiles)}',
+                          style: AppText.bodyStrong.copyWith(fontSize: 12),
+                        ),
+                      ),
+                      Text(
+                        Fmt.duration(l.duration),
+                        style: AppText.body.copyWith(fontSize: 12),
+                      ),
+                      const Spacer(),
+                      Text(
+                        Fmt.pace(l.paceSecondsPerKm, useMiles: useMiles),
+                        style: AppText.metric(size: 16),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

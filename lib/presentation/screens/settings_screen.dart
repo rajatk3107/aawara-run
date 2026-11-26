@@ -1,0 +1,815 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../application/providers.dart';
+import '../../core/theme/app_theme.dart';
+import 'package:geolocator/geolocator.dart';
+
+import '../../data/maps/tile_prefetcher.dart';
+import '../../data/maps/tile_sources.dart';
+import '../widgets/common.dart';
+
+/// Settings: units, GPS behaviour, loop detection, announcements.
+class SettingsScreen extends ConsumerWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settingsAsync = ref.watch(settingsProvider);
+    final notifier = ref.read(settingsProvider.notifier);
+
+    return Scaffold(
+      backgroundColor: AppColors.bg,
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded, size: 20),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        title: const Text('Settings'),
+      ),
+      body: settingsAsync.when(
+        data: (settings) => ListView(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.lg,
+            AppSpace.sm,
+            AppSpace.lg,
+            AppSpace.xxl,
+          ),
+          children: [
+            const SectionHeader(title: 'Units'),
+            AppCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  _SegmentedRow(
+                    label: 'Distance units',
+                    options: const ['Kilometres', 'Miles'],
+                    selectedIndex: settings.useMiles ? 1 : 0,
+                    onChanged: (i) => notifier.setUseMiles(i == 1),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpace.xl),
+
+            const SectionHeader(title: 'Recording'),
+            AppCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  _SwitchRow(
+                    label: 'Automatic loop detection',
+                    subtitle:
+                        'Detect when you return to your starting point',
+                    value: settings.autoLoopDetection,
+                    onChanged: notifier.setAutoLoop,
+                  ),
+                  const _Divider(),
+                  _SliderRow(
+                    label: 'Loop detection radius',
+                    value: settings.loopRadiusMeters,
+                    min: 1,
+                    max: 60,
+                    suffix: 'm',
+                    onChanged: notifier.setLoopRadius,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpace.xl),
+
+            const SectionHeader(title: 'Map'),
+            AppCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  _SwitchRow(
+                    label: 'Online map tiles',
+                    subtitle: 'Show street maps when internet is available',
+                    value: settings.useOnlineMaps,
+                    onChanged: notifier.setUseOnlineMaps,
+                  ),
+                  const _Divider(),
+                  _MapStyleRow(
+                    selected: settings.mapStyle,
+                    enabled: settings.useOnlineMaps,
+                    onChanged: notifier.setMapStyle,
+                  ),
+                  const _Divider(),
+                  const _TileCacheRow(),
+                  const _Divider(),
+                  const _OfflineAreaRow(),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpace.xl),
+
+            const SectionHeader(title: 'Announcements'),
+            AppCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  _SwitchRow(
+                    label: 'Milestone notifications',
+                    subtitle: 'Show a banner when you cross a milestone',
+                    value: settings.milestoneNotifications,
+                    onChanged: notifier.setMilestoneNotifications,
+                  ),
+                  const _Divider(),
+                  _SwitchRow(
+                    label: 'Voice announcements',
+                    subtitle: 'Speak milestones aloud using local TTS',
+                    value: settings.voiceAnnouncements,
+                    onChanged: notifier.setVoice,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpace.xl),
+
+            const SectionHeader(title: 'Data'),
+            AppCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  _ActionRow(
+                    label: 'Export GPX',
+                    subtitle: 'Save a run as a GPX file',
+                    icon: Icons.file_download_outlined,
+                    onTap: () => _notImplemented(context, 'GPX export'),
+                  ),
+                  const _Divider(),
+                  _ActionRow(
+                    label: 'Backup database',
+                    subtitle: 'Copy all activities and records locally',
+                    icon: Icons.backup_outlined,
+                    onTap: () => _notImplemented(context, 'Backup'),
+                  ),
+                  const _Divider(),
+                  _ActionRow(
+                    label: 'Rebuild records',
+                    subtitle: 'Recompute PRs from stored GPS data',
+                    icon: Icons.refresh_rounded,
+                    onTap: () => _notImplemented(context, 'Rebuild'),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpace.xl),
+
+            const SectionHeader(title: 'About'),
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: AppColors.lime,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(
+                          Icons.directions_run_rounded,
+                          size: 18,
+                          color: AppColors.onLime,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpace.md),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Aawara Run',
+                            style: AppText.bodyStrong.copyWith(fontSize: 14),
+                          ),
+                          Text(
+                            'Version 1.0.0 · Offline only',
+                            style: AppText.caption.copyWith(fontSize: 10.5),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpace.md),
+                  Text(
+                    'All data stays on this device. No account, no cloud, '
+                    'no network required for recording or analytics.',
+                    style: AppText.body.copyWith(fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        loading: () => const Center(
+          child: SizedBox(
+            width: 20,
+            height: 20,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: AppColors.lime,
+            ),
+          ),
+        ),
+        error: (e, _) => Center(child: Text('$e', style: AppText.caption)),
+      ),
+    );
+  }
+
+  void _notImplemented(BuildContext context, String feature) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('$feature is available from the run detail view')),
+    );
+  }
+}
+
+/// Lets the user pre-download the map around their current location so the
+/// area works with no signal — the common case for a repeated home route.
+class _OfflineAreaRow extends ConsumerStatefulWidget {
+  const _OfflineAreaRow();
+
+  @override
+  ConsumerState<_OfflineAreaRow> createState() => _OfflineAreaRowState();
+}
+
+class _OfflineAreaRowState extends ConsumerState<_OfflineAreaRow> {
+  bool _downloading = false;
+  PrefetchProgress? _progress;
+  String? _error;
+
+  Future<void> _download() async {
+    setState(() {
+      _downloading = true;
+      _error = null;
+      _progress = null;
+    });
+
+    try {
+      final cache = await ref.read(tileCacheProvider.future);
+      if (cache == null) {
+        setState(() {
+          _downloading = false;
+          _error = 'Cache unavailable on this device';
+        });
+        return;
+      }
+
+      // Centre on the most recent activity, falling back to the device fix.
+      final centre = await _centrePoint();
+      if (centre == null) {
+        setState(() {
+          _downloading = false;
+          _error = 'No location yet — record a run first';
+        });
+        return;
+      }
+
+      final settings = ref.read(settingsProvider).valueOrNull;
+      final source = TileSource.forStyle(settings?.mapStyle ?? MapStyle.dark);
+      final prefetcher = TilePrefetcher(store: cache.store);
+      final tiles = prefetcher.tilesForArea(
+        lat: centre.$1,
+        lon: centre.$2,
+        radiusMeters: 1500,
+      );
+
+      await for (final progress in prefetcher.download(
+        tiles: tiles,
+        source: source,
+      )) {
+        if (!mounted) return;
+        setState(() => _progress = progress);
+      }
+
+      ref.invalidate(tileCacheStatsProvider);
+      if (!mounted) return;
+      setState(() => _downloading = false);
+
+      // Report the real outcome. Claiming success while tiles failed is how
+      // a broken download looks like a working one.
+      final progress = _progress;
+      final saved = (progress?.done ?? 0) - (progress?.failed ?? 0);
+      final failed = progress?.failed ?? 0;
+
+      final message = failed == 0
+          ? 'Saved $saved tiles for offline use'
+          : saved == 0
+              ? 'Download failed — check your connection'
+              : 'Saved $saved tiles, $failed failed';
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor:
+              failed == 0 ? null : AppColors.warning.withValues(alpha: 0.9),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _downloading = false;
+        _error = 'Download failed';
+      });
+    }
+  }
+
+  /// Uses the newest activity's start point, or the live GPS fix.
+  Future<(double, double)?> _centrePoint() async {
+    final activities = await ref.read(activityRepositoryProvider).allActivities();
+    if (activities.isNotEmpty) {
+      final points =
+          await ref.read(activityRepositoryProvider).pointsFor(activities.first.id);
+      if (points.isNotEmpty) return (points.first.lat, points.first.lon);
+    }
+
+    try {
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.low,
+          timeLimit: Duration(seconds: 8),
+        ),
+      );
+      return (position.latitude, position.longitude);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final progress = _progress;
+    return Padding(
+      padding: const EdgeInsets.all(AppSpace.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Download this area',
+                      style: AppText.bodyStrong.copyWith(fontSize: 13),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _error ??
+                          'Save a 1.5 km radius around your last run for '
+                              'offline maps',
+                      style: AppText.caption.copyWith(
+                        fontSize: 10.5,
+                        color: _error != null
+                            ? AppColors.warning
+                            : AppColors.textTertiary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpace.sm),
+              TextButton(
+                onPressed: _downloading ? null : _download,
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.lime,
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+                  minimumSize: const Size(0, 34),
+                ),
+                child: _downloading
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.lime,
+                        ),
+                      )
+                    : const Text('Download', style: TextStyle(fontSize: 12)),
+              ),
+            ],
+          ),
+          if (progress != null) ...[
+            const SizedBox(height: AppSpace.md),
+            ProgressBar(value: progress.fraction, height: 4),
+            const SizedBox(height: 6),
+            Text(
+              '${progress.done} / ${progress.total} tiles'
+              '${progress.failed > 0 ? ' · ${progress.failed} failed' : ''}',
+              style: AppText.caption.copyWith(fontSize: 10),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Shows how much map data is cached locally and lets the user clear it.
+class _TileCacheRow extends ConsumerStatefulWidget {
+  const _TileCacheRow();
+
+  @override
+  ConsumerState<_TileCacheRow> createState() => _TileCacheRowState();
+}
+
+class _TileCacheRowState extends ConsumerState<_TileCacheRow> {
+  bool _busy = false;
+
+  Future<void> _clear() async {
+    setState(() => _busy = true);
+    final cache = await ref.read(tileCacheProvider.future);
+    await cache?.clear();
+    ref.invalidate(tileCacheStatsProvider);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Cached map tiles cleared')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final stats = ref.watch(tileCacheStatsProvider).valueOrNull;
+    final count = stats?.count ?? 0;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.lg,
+        AppSpace.md,
+        AppSpace.md,
+        AppSpace.md,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Cached map tiles',
+                  style: AppText.bodyStrong.copyWith(fontSize: 13),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  stats == null
+                      ? 'Keeps your usual routes available offline'
+                      : stats.persistent
+                          ? '${stats.sizeLabel} · $count tiles kept for offline use'
+                          : '${stats.sizeLabel} · $count tiles (this session only)',
+                  style: AppText.caption.copyWith(fontSize: 10.5),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpace.sm),
+          TextButton(
+            onPressed: _busy || count == 0 ? null : _clear,
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.lime,
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+              minimumSize: const Size(0, 34),
+            ),
+            child: _busy
+                ? const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AppColors.lime,
+                    ),
+                  )
+                : const Text('Clear', style: TextStyle(fontSize: 12)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MapStyleRow extends StatelessWidget {
+  const _MapStyleRow({
+    required this.selected,
+    required this.enabled,
+    required this.onChanged,
+  });
+
+  final MapStyle selected;
+  final bool enabled;
+  final ValueChanged<MapStyle> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Opacity(
+      opacity: enabled ? 1 : 0.45,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpace.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Map style',
+              style: AppText.bodyStrong.copyWith(fontSize: 13),
+            ),
+            const SizedBox(height: AppSpace.md),
+            Row(
+              children: [
+                for (final style in MapStyle.values) ...[
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: enabled ? () => onChanged(style) : null,
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 160),
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        decoration: BoxDecoration(
+                          color: style == selected
+                              ? AppColors.lime
+                              : AppColors.surfaceHigh,
+                          borderRadius: BorderRadius.circular(AppRadius.md),
+                        ),
+                        child: Center(
+                          child: Text(
+                            TileSource.forStyle(style).label,
+                            style: AppText.caption.copyWith(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: style == selected
+                                  ? AppColors.onLime
+                                  : AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (style != MapStyle.values.last)
+                    const SizedBox(width: AppSpace.sm),
+                ],
+              ],
+            ),
+            const SizedBox(height: AppSpace.sm),
+            Text(
+              'Tiles load from OpenStreetMap-based providers. Without a '
+              'connection the route is drawn from GPS coordinates alone.',
+              style: AppText.caption.copyWith(fontSize: 10.5, height: 1.45),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Divider extends StatelessWidget {
+  const _Divider();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Divider(
+      height: 1,
+      thickness: 1,
+      color: AppColors.hairline,
+      indent: AppSpace.lg,
+      endIndent: AppSpace.lg,
+    );
+  }
+}
+
+class _SwitchRow extends StatelessWidget {
+  const _SwitchRow({
+    required this.label,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String label;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.lg,
+        AppSpace.md,
+        AppSpace.md,
+        AppSpace.md,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: AppText.bodyStrong.copyWith(fontSize: 13),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: AppText.caption.copyWith(fontSize: 10.5),
+                ),
+              ],
+            ),
+          ),
+          Switch.adaptive(
+            value: value,
+            onChanged: onChanged,
+            activeThumbColor: AppColors.onLime,
+            activeTrackColor: AppColors.lime,
+            inactiveThumbColor: AppColors.textTertiary,
+            inactiveTrackColor: AppColors.surfaceHigh,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SegmentedRow extends StatelessWidget {
+  const _SegmentedRow({
+    required this.label,
+    required this.options,
+    required this.selectedIndex,
+    required this.onChanged,
+  });
+
+  final String label;
+  final List<String> options;
+  final int selectedIndex;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(AppSpace.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: AppText.bodyStrong.copyWith(fontSize: 13)),
+          const SizedBox(height: AppSpace.md),
+          Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceHigh,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+            ),
+            child: Row(
+              children: [
+                for (var i = 0; i < options.length; i++)
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () => onChanged(i),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 160),
+                        padding: const EdgeInsets.symmetric(vertical: 9),
+                        decoration: BoxDecoration(
+                          color: i == selectedIndex
+                              ? AppColors.lime
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        child: Center(
+                          child: Text(
+                            options[i],
+                            style: AppText.caption.copyWith(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: i == selectedIndex
+                                  ? AppColors.onLime
+                                  : AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SliderRow extends StatelessWidget {
+  const _SliderRow({
+    required this.label,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.suffix,
+    required this.onChanged,
+  });
+
+  final String label;
+  final double value;
+  final double min;
+  final double max;
+  final String suffix;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.lg,
+        AppSpace.md,
+        AppSpace.lg,
+        AppSpace.sm,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(label, style: AppText.bodyStrong.copyWith(fontSize: 13)),
+              const Spacer(),
+              Text(
+                '${value.round()}$suffix',
+                style: AppText.metric(size: 16, color: AppColors.lime),
+              ),
+            ],
+          ),
+          SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              activeTrackColor: AppColors.lime,
+              inactiveTrackColor: AppColors.surfaceHigh,
+              thumbColor: AppColors.lime,
+              overlayColor: AppColors.lime.withValues(alpha: 0.12),
+              trackHeight: 3,
+            ),
+            child: Slider(
+              value: value.clamp(min, max),
+              min: min,
+              max: max,
+              divisions: (max - min).round(),
+              onChanged: onChanged,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ActionRow extends StatelessWidget {
+  const _ActionRow({
+    required this.label,
+    required this.subtitle,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final String label;
+  final String subtitle;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.lg,
+          vertical: AppSpace.md,
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 17, color: AppColors.textSecondary),
+            const SizedBox(width: AppSpace.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: AppText.bodyStrong.copyWith(fontSize: 13),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: AppText.caption.copyWith(fontSize: 10.5),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(
+              Icons.chevron_right_rounded,
+              size: 16,
+              color: AppColors.textTertiary,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

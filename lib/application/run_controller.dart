@@ -1,0 +1,700 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../core/utils/formatters.dart';
+import '../../data/repositories/activity_repository.dart';
+import '../../data/location/device_location_source.dart';
+import '../../data/repositories/pr_repository.dart';
+import '../../data/voice/voice_announcer.dart';
+import '../../domain/engines/gps_filter.dart';
+import '../../domain/engines/loop_detector.dart';
+import '../../domain/engines/milestone_engine.dart';
+import '../../domain/engines/pr_engine.dart';
+import '../../domain/engines/splits_engine.dart';
+import '../../domain/engines/track_builder.dart';
+import '../../domain/models/activity.dart';
+import '../../data/maps/tile_sources.dart';
+import '../../domain/models/distances.dart';
+import '../../domain/models/gps_point.dart';
+
+/// Where the run controller gets its GPS samples from.
+///
+/// Abstracted so tests and the simulator can drive the engine without a
+/// platform channel.
+abstract class LocationSource {
+  Stream<GpsPoint> get stream;
+  Future<void> start();
+  Future<void> stop();
+}
+
+/// Emits a scripted route — used by the in-app demo mode and by tests.
+class SimulatedLocationSource implements LocationSource {
+  SimulatedLocationSource({
+    required this.points,
+    this.interval = const Duration(milliseconds: 120),
+  });
+
+  final List<GpsPoint> points;
+  final Duration interval;
+  final _controller = StreamController<GpsPoint>.broadcast();
+  Timer? _timer;
+  int _index = 0;
+
+  @override
+  Stream<GpsPoint> get stream => _controller.stream;
+
+  @override
+  Future<void> start() async {
+    _timer?.cancel();
+    _index = 0;
+    _timer = Timer.periodic(interval, (t) {
+      if (_index >= points.length) {
+        t.cancel();
+        return;
+      }
+      _controller.add(points[_index++]);
+    });
+  }
+
+  @override
+  Future<void> stop() async {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  void dispose() {
+    _timer?.cancel();
+    _controller.close();
+  }
+}
+
+/// Settings that affect recording behaviour.
+class RunSettings {
+  const RunSettings({
+    this.useMiles = false,
+    this.autoLoopDetection = true,
+    this.loopRadiusMeters = 20,
+    this.voiceAnnouncements = false,
+    this.milestoneNotifications = true,
+    this.customPrDistances = const [],
+    this.mapStyle = MapStyle.dark,
+    this.useOnlineMaps = true,
+  });
+
+  final bool useMiles;
+  final bool autoLoopDetection;
+  final double loopRadiusMeters;
+  final bool voiceAnnouncements;
+  final bool milestoneNotifications;
+  final List<double> customPrDistances;
+
+  /// Basemap style for the route map.
+  final MapStyle mapStyle;
+
+  /// When false the map always uses the offline coordinate renderer.
+  final bool useOnlineMaps;
+
+  RunSettings copyWith({
+    bool? useMiles,
+    bool? autoLoopDetection,
+    double? loopRadiusMeters,
+    bool? voiceAnnouncements,
+    bool? milestoneNotifications,
+    List<double>? customPrDistances,
+    MapStyle? mapStyle,
+    bool? useOnlineMaps,
+  }) {
+    return RunSettings(
+      useMiles: useMiles ?? this.useMiles,
+      autoLoopDetection: autoLoopDetection ?? this.autoLoopDetection,
+      loopRadiusMeters: loopRadiusMeters ?? this.loopRadiusMeters,
+      voiceAnnouncements: voiceAnnouncements ?? this.voiceAnnouncements,
+      milestoneNotifications:
+          milestoneNotifications ?? this.milestoneNotifications,
+      customPrDistances: customPrDistances ?? this.customPrDistances,
+      mapStyle: mapStyle ?? this.mapStyle,
+      useOnlineMaps: useOnlineMaps ?? this.useOnlineMaps,
+    );
+  }
+}
+
+/// Events emitted for the UI to react to (banners, TTS, notifications).
+sealed class RunEvent {
+  const RunEvent();
+}
+
+class MilestoneReached extends RunEvent {
+  const MilestoneReached(this.milestone);
+  final Milestone milestone;
+}
+
+class LoopCompleted extends RunEvent {
+  const LoopCompleted(this.loop);
+  final Loop loop;
+}
+
+class LapCompleted extends RunEvent {
+  const LapCompleted(this.lap);
+  final Lap lap;
+}
+
+class NewPersonalRecord extends RunEvent {
+  const NewPersonalRecord(this.record);
+  final PersonalRecord record;
+}
+
+/// Orchestrates a single recording session.
+///
+/// Owns the GPS filter, track builder, and every analytics engine. The UI only
+/// reads [stats] and listens to [events]; it never touches GPS directly.
+class RunController extends ChangeNotifier {
+  RunController({
+    required ActivityRepository activities,
+    required PrRepository prs,
+    RunSettings settings = const RunSettings(),
+    VoiceAnnouncer? voice,
+  })  : _activities = activities,
+        _prs = prs,
+        _settings = settings,
+        _voice = voice ?? VoiceAnnouncer();
+
+
+  // ignore_for_file: prefer_initializing_formals
+  final ActivityRepository _activities;
+  final PrRepository _prs;
+  final VoiceAnnouncer _voice;
+
+  RunSettings _settings;
+  RunSettings get settings => _settings;
+
+  final GpsFilter _filter = GpsFilter();
+  final TrackBuilder _track = TrackBuilder();
+  final SplitsEngine _splitsEngine = const SplitsEngine();
+  final PrEngine _prEngine = PrEngine();
+  MilestoneEngine _milestoneEngine = MilestoneEngine();
+  LoopDetector _loopDetector = LoopDetector();
+
+  final _events = StreamController<RunEvent>.broadcast();
+  Stream<RunEvent> get events => _events.stream;
+
+  LocationSource? _source;
+  StreamSubscription<GpsPoint>? _subscription;
+  Timer? _ticker;
+  Timer? _snapshotTimer;
+
+  String? _activityId;
+  DateTime? _startedAt;
+  bool _isRecording = false;
+  bool _isPaused = false;
+  bool _isFinishing = false;
+
+  /// Whether automatic loop detection is active for *this* run.
+  ///
+  /// Chosen at start time and independent of the persisted preference, so a
+  /// runner can do a manual-lap session today and an auto-loop session
+  /// tomorrow without changing settings.
+  bool _autoLoopForRun = true;
+  bool get autoLoopForRun => _autoLoopForRun;
+
+  /// Wall-clock time spent paused, subtracted from elapsed.
+  Duration _pausedTotal = Duration.zero;
+  DateTime? _pausedAt;
+
+  /// Non-null when the run is recording without real GPS (simulated feed or
+  /// a permission problem). Surfaced in the UI so the state is never silent.
+  String? _sourceWarning;
+  String? get sourceWarning => _sourceWarning;
+
+  final List<Lap> _laps = [];
+  final List<Loop> _completedLoops = [];
+  final List<Milestone> _reachedMilestones = [];
+  final List<PersonalRecord> _newPrs = [];
+  Map<int, int> _bestTimes = {};
+
+  double _lastLapMeters = 0;
+  Duration _lastLapMoving = Duration.zero;
+  double _lastLapElevation = 0;
+  DateTime? _lastLapTime;
+
+  LiveStats _stats = LiveStats.idle();
+  LiveStats get stats => _stats;
+
+  List<Lap> get laps => List.unmodifiable(_laps);
+  List<Loop> get loops => List.unmodifiable(_completedLoops);
+  List<Milestone> get milestones => List.unmodifiable(_reachedMilestones);
+  List<PersonalRecord> get newPrs => List.unmodifiable(_newPrs);
+  String? get activityId => _activityId;
+  bool get isRecording => _isRecording;
+  bool get isPaused => _isPaused;
+  TrackBuilder get track => _track;
+
+  /// Splits completed so far in the current run.
+  ///
+  /// Recomputed on demand from the live track so the runner can see each
+  /// kilometre as it closes, rather than only after finishing.
+  List<RunSplit> get liveSplits => const SplitsEngine().compute(
+        _track,
+        unitMeters: _settings.useMiles ? Distances.mile : 1000,
+        unitLabel: _settings.useMiles ? 'mi' : 'km',
+      );
+
+  /// Live PR comparisons for the dashboard.
+  List<LivePrComparison> get liveComparisons => _prEngine.liveComparisons(
+        _track,
+        _bestTimes,
+        distances: _prDistances(),
+      );
+
+  void updateSettings(RunSettings settings) {
+    _settings = settings;
+    // Mid-run, the per-run choice wins: changing the global preference must
+    // not switch loop detection on or off underneath the runner.
+    _loopDetector.config = _loopDetector.config.copyWith(
+      enabled: _isRecording ? _autoLoopForRun : settings.autoLoopDetection,
+      radiusMeters: settings.loopRadiusMeters,
+    );
+    _voice.configure(enabled: settings.voiceAnnouncements);
+    notifyListeners();
+  }
+
+  Future<void> start(
+    LocationSource source, {
+    bool? autoLoopDetection,
+  }) async {
+    if (_isRecording) return;
+
+    _autoLoopForRun = autoLoopDetection ?? _settings.autoLoopDetection;
+
+    _activityId = const Uuid().v4();
+    _startedAt = DateTime.now();
+    _isRecording = true;
+    _isPaused = false;
+    _isFinishing = false;
+
+    _filter.reset();
+    _track.reset();
+    _milestoneEngine = MilestoneEngine();
+    _loopDetector = LoopDetector(
+      config: LoopConfig(
+        enabled: _autoLoopForRun,
+        radiusMeters: _settings.loopRadiusMeters,
+      ),
+    );
+    _laps.clear();
+    _milestoneEngine.reset();
+    _completedLoops.clear();
+    _reachedMilestones.clear();
+    _newPrs.clear();
+    _lastLapMeters = 0;
+    _lastLapMoving = Duration.zero;
+    _lastLapElevation = 0;
+    _lastLapTime = _startedAt;
+    _pausedTotal = Duration.zero;
+    _pausedAt = null;
+    _sourceWarning = null;
+
+    // Switch the UI into the recording state and start the clock *before*
+    // any await. Acquiring a GPS fix can block on a permission dialog, and
+    // the runner must see the timer running immediately either way.
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+    _emitStats();
+
+    _bestTimes = await _prs.bestTimes();
+    await _voice.configure(enabled: _settings.voiceAnnouncements);
+
+    _source = source;
+    _subscription = source.stream.listen(_onPoint);
+    await source.start();
+
+    // A source that failed to start would leave the run recording nothing.
+    // Report it rather than showing a frozen screen.
+    if (source is DeviceLocationSource) {
+      _sourceWarning = source.failureReason;
+    }
+
+    // Snapshot every 10 s so a crash or OS kill loses at most a few seconds.
+    _snapshotTimer = Timer.periodic(
+      const Duration(seconds: 10),
+      (_) => persistActiveSession(),
+    );
+    _emitStats();
+  }
+
+  void _onPoint(GpsPoint point) {
+    if (!_isRecording || _isFinishing) return;
+
+    if (_track.startTime == null) {
+      _track.start(point.timestamp);
+    }
+
+    if (_isPaused) {
+      // While paused we keep the position for the map but credit no distance.
+      return;
+    }
+
+    final result = _filter.add(point);
+    if (!result.isAccepted) return;
+
+    final tp = _track.add(
+      result.point!,
+      creditDistance: result.verdict == GpsVerdict.accepted,
+    );
+    if (tp == null) return;
+
+    // Loop origin is the first accepted fix.
+    if (!_loopDetector.hasStart) {
+      _loopDetector.setStart(tp.lat, tp.lon, at: tp.timestamp);
+    }
+
+    final loop = _loopDetector.add(tp);
+    if (loop != null) {
+      _completedLoops.add(loop);
+      _events.add(LoopCompleted(loop));
+      _voice.announceLoop(loop);
+    }
+
+    final fired = _milestoneEngine.update(_track, bestTimes: _bestTimes);
+    for (final m in fired) {
+      _reachedMilestones.add(m);
+      if (_settings.milestoneNotifications) {
+        _events.add(MilestoneReached(m));
+      }
+      _voice.announceMilestone(m, useMiles: _settings.useMiles);
+    }
+
+    _emitStats();
+  }
+
+  void _tick() {
+    if (!_isRecording) return;
+    _emitStats();
+  }
+
+  void _emitStats() {
+    final total = _track.distanceMeters;
+    final next = _milestoneEngine.nextMilestone(total);
+    final currentSplit = total % 1000.0;
+
+    final lastAccuracy = _track.points.isEmpty
+        ? 0.0
+        : (_track.points.last.accuracy ?? 0);
+
+    // Elapsed is wall-clock time since start, minus paused intervals. It must
+    // tick even when no GPS fix has arrived yet — otherwise the timer appears
+    // frozen while the OS acquires a first fix.
+    final elapsed = _elapsedNow();
+
+    _stats = LiveStats(
+      distanceMeters: total,
+      elapsed: elapsed,
+      moving: _track.moving,
+      currentPaceSecondsPerKm: Fmt.clampPace(_track.currentPace()),
+      avgPaceSecondsPerKm: _track.averagePace,
+      currentSpeedKmh: _track.averageSpeedKmh,
+      elevationGain: _track.points.isEmpty
+          ? 0
+          : _track.points.last.elevationGain,
+      accuracy: lastAccuracy,
+      quality: lastAccuracy <= 8
+          ? GpsQuality.good
+          : lastAccuracy <= 18
+              ? GpsQuality.fair
+              : GpsQuality.poor,
+      pointCount: _track.pointCount,
+      isPaused: _isPaused,
+      isRecording: _isRecording,
+      currentSplitMeters: currentSplit,
+      nextMilestoneMeters: next.meters,
+      nextMilestoneLabel: next.label,
+      loopCount: _completedLoops.length,
+      lapCount: _laps.length,
+      track: _track.points,
+    );
+    notifyListeners();
+  }
+
+  /// Wall-clock elapsed time, excluding paused intervals.
+  Duration _elapsedNow() {
+    final started = _startedAt;
+    if (started == null) return Duration.zero;
+
+    final now = DateTime.now();
+    var elapsed = now.difference(started) - _pausedTotal;
+
+    // While paused, freeze the clock at the moment the pause began.
+    final pausedAt = _pausedAt;
+    if (pausedAt != null) {
+      elapsed -= now.difference(pausedAt);
+    }
+
+    return elapsed.isNegative ? Duration.zero : elapsed;
+  }
+
+  void pause() {
+    if (!_isRecording || _isPaused) return;
+    _isPaused = true;
+    _pausedAt = DateTime.now();
+    _track.pause(_pausedAt!);
+    _emitStats();
+  }
+
+  void resume() {
+    if (!_isRecording || !_isPaused) return;
+    final pausedAt = _pausedAt;
+    if (pausedAt != null) {
+      _pausedTotal += DateTime.now().difference(pausedAt);
+      _pausedAt = null;
+    }
+    _isPaused = false;
+    _track.resume(DateTime.now());
+    _emitStats();
+  }
+
+  /// Records a manual lap at the current position.
+  void lap() {
+    if (!_isRecording || _track.points.isEmpty) return;
+    final last = _track.points.last;
+    final lap = Lap(
+      index: _laps.length + 1,
+      startTime: _lastLapTime ?? last.timestamp,
+      endTime: last.timestamp,
+      startMeters: _lastLapMeters,
+      endMeters: last.cumulativeMeters,
+      startLat: last.lat,
+      startLon: last.lon,
+      endLat: last.lat,
+      endLon: last.lon,
+      duration: last.moving - _lastLapMoving,
+      elevationGain: last.elevationGain - _lastLapElevation,
+    );
+    _laps.add(lap);
+    _lastLapMeters = last.cumulativeMeters;
+    _lastLapMoving = last.moving;
+    _lastLapElevation = last.elevationGain;
+    _lastLapTime = last.timestamp;
+    _events.add(LapCompleted(lap));
+    _emitStats();
+  }
+
+  /// Manually records a loop when automatic detection misses.
+  void manualLoop() {
+    if (!_isRecording || _track.points.isEmpty) return;
+    final loop = _loopDetector.recordManual(_track.points.last);
+    if (loop != null) {
+      _completedLoops.add(loop);
+      _events.add(LoopCompleted(loop));
+      _emitStats();
+    }
+  }
+
+  /// Finishes the run, persists everything, and returns the activity id.
+  Future<String?> finish() async {
+    if (!_isRecording || _isFinishing) return null;
+    _isFinishing = true;
+
+    await _subscription?.cancel();
+    await _source?.stop();
+    _ticker?.cancel();
+    _snapshotTimer?.cancel();
+    await _voice.stop();
+
+    final id = _activityId;
+    if (id == null || _track.points.length < 2) {
+      _reset();
+      return null;
+    }
+
+    final endedAt = DateTime.now();
+    final kmSplits = _splitsEngine.compute(
+      _track,
+      unitMeters: 1000,
+      unitLabel: 'km',
+    );
+    final mileSplits = _splitsEngine.compute(
+      _track,
+      unitMeters: Distances.mile,
+      unitLabel: 'mi',
+    );
+
+    // Rolling PRs are computed over the whole activity, not per split.
+    final efforts = _prEngine.allEfforts(
+      _track,
+      distances: _prDistances(),
+    );
+    // Capture the previous bests before applying, so each effort can be
+    // ranked and captioned the way Strava does.
+    final previousBests = Map<int, int>.from(_bestTimes);
+
+    final improved = await _prs.applyEfforts(
+      activityId: id,
+      achievedAt: endedAt,
+      efforts: efforts,
+    );
+    _newPrs
+      ..clear()
+      ..addAll(improved);
+    for (final pr in improved) {
+      _events.add(NewPersonalRecord(pr));
+    }
+
+    // Rank every effort against the all-time ladder. Ranks are computed from
+    // stored history, so a slower run can still place 2nd or 3rd.
+    final ranks = await _activities.ranksForEfforts({
+      for (final e in efforts.entries) e.key: e.value.seconds,
+    });
+
+    final bestEfforts = <BestEffort>[];
+    for (final entry in efforts.entries) {
+      final meters = entry.key;
+      final seconds = entry.value.seconds;
+      final prev = previousBests[meters.round()];
+
+      bestEfforts.add(
+        BestEffort(
+          distanceMeters: meters,
+          label: Distances.labelFor(meters),
+          seconds: seconds,
+          rank: ranks[meters],
+          previousBestSeconds: prev,
+        ),
+      );
+    }
+    bestEfforts.sort((a, b) => a.distanceMeters.compareTo(b.distanceMeters));
+
+    // Same wall-clock source as the live display, so the saved activity
+    // matches what the runner saw on screen.
+    final elapsed = _elapsedNow();
+
+    final summary = ActivitySummary(
+      distanceMeters: _track.distanceMeters,
+      elapsed: elapsed,
+      moving: _track.moving,
+      elevationGain: _track.points.isEmpty
+          ? 0
+          : _track.points.last.elevationGain,
+      avgPaceSecondsPerKm: _track.averagePace,
+      bestPaceSecondsPerKm: _track.bestPace(),
+      avgSpeedKmh: _track.averageSpeedKmh,
+      calories: Fmt.calories(_track.distanceMeters, _track.moving),
+      loopCount: _completedLoops.length,
+      milestoneCount: _reachedMilestones.length,
+      newPrCount: improved.length,
+      pointCount: _track.pointCount,
+      avgAccuracy: _track.averageAccuracy,
+      maxElevation: _track.maxElevation,
+      minElevation: _track.minElevation,
+      maxSpeedKmh: _track.maxSpeedKmh,
+      fastestSplitSecondsPerKm: _fastestSplit(kmSplits),
+    );
+
+    await _activities.saveCompleted(
+      id: id,
+      name: _defaultName(endedAt),
+      startedAt: _startedAt!,
+      endedAt: endedAt,
+      summary: summary,
+      track: _track.points,
+      kmSplits: kmSplits,
+      mileSplits: mileSplits,
+      laps: _laps,
+      loops: _completedLoops,
+      milestones: _reachedMilestones,
+      bestEfforts: bestEfforts,
+    );
+
+    await _activities.clearActiveSession();
+    _reset();
+    return id;
+  }
+
+  /// Fastest complete split, in seconds per kilometre.
+  double _fastestSplit(List<RunSplit> splits) {
+    // Include partial splits so a short run still reports a real fastest pace
+    // instead of zero.
+    final usable = splits.where((s) => s.distanceMeters > 100).toList();
+    if (usable.isEmpty) return 0;
+    return usable
+        .map((s) => s.paceSecondsPerKm)
+        .reduce((a, b) => a < b ? a : b);
+  }
+
+  /// Default PR distances plus any user-configured extras.
+  List<PrDistance> _prDistances() {
+    final out = <PrDistance>[...Distances.defaultPrDistances];
+    final seen = out.map((d) => d.meters.round()).toSet();
+    for (final meters in _settings.customPrDistances) {
+      if (meters <= 0) continue;
+      if (seen.add(meters.round())) {
+        out.add(PrDistance(meters, Distances.labelFor(meters)));
+      }
+    }
+    out.sort((a, b) => a.meters.compareTo(b.meters));
+    return out;
+  }
+
+  String _defaultName(DateTime at) {
+    final hour = at.hour;
+    if (hour < 11) return 'Morning Run';
+    if (hour < 15) return 'Midday Run';
+    if (hour < 19) return 'Afternoon Run';
+    return 'Evening Run';
+  }
+
+  /// Discards the current session without saving.
+  Future<void> discard() async {
+    await _subscription?.cancel();
+    await _source?.stop();
+    _ticker?.cancel();
+    _snapshotTimer?.cancel();
+    await _voice.stop();
+    await _activities.clearActiveSession();
+    _reset();
+  }
+
+  void _reset() {
+    _isRecording = false;
+    _isPaused = false;
+    _isFinishing = false;
+    _activityId = null;
+    _startedAt = null;
+    _pausedAt = null;
+    _pausedTotal = Duration.zero;
+    _stats = LiveStats.idle();
+    notifyListeners();
+  }
+
+  /// Persists an in-progress session so it can be recovered after a crash.
+  Future<void> persistActiveSession() async {
+    if (!_isRecording || _track.points.isEmpty) return;
+    final id = _activityId;
+    if (id == null) return;
+
+    final payload = jsonEncode({
+      'id': id,
+      'startedAt': _startedAt!.millisecondsSinceEpoch,
+      'points': _track.points.map((p) => p.point.toJson()).toList(),
+      'lapCount': _laps.length,
+      'loopCount': _completedLoops.length,
+    });
+
+    // Stored in the settings table so recovery works before any activity row
+    // exists.
+    await _activities.saveActiveSession(id, payload);
+  }
+
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    _subscription?.cancel();
+    _ticker?.cancel();
+    _snapshotTimer?.cancel();
+    _events.close();
+    super.dispose();
+  }
+}

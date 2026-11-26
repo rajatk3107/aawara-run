@@ -1,0 +1,264 @@
+part of 'app_database.dart';
+
+/// Activities — one row per recorded run.
+@DataClassName('ActivityRow')
+class Activities extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text().withDefault(const Constant('Run'))();
+  DateTimeColumn get startedAt => dateTime()();
+  DateTimeColumn get endedAt => dateTime().nullable()();
+
+  /// Total distance in metres.
+  RealColumn get distanceMeters => real().withDefault(const Constant(0))();
+
+  /// Wall-clock duration including pauses, in milliseconds.
+  IntColumn get elapsedMs => integer().withDefault(const Constant(0))();
+
+  /// Duration excluding pauses, in milliseconds.
+  IntColumn get movingMs => integer().withDefault(const Constant(0))();
+
+  RealColumn get elevationGain => real().withDefault(const Constant(0))();
+  RealColumn get avgPaceSecondsPerKm => real().withDefault(const Constant(0))();
+  RealColumn get bestPaceSecondsPerKm => real().withDefault(const Constant(0))();
+  RealColumn get avgSpeedKmh => real().withDefault(const Constant(0))();
+  IntColumn get calories => integer().withDefault(const Constant(0))();
+  IntColumn get loopCount => integer().withDefault(const Constant(0))();
+  IntColumn get milestoneCount => integer().withDefault(const Constant(0))();
+  IntColumn get newPrCount => integer().withDefault(const Constant(0))();
+  IntColumn get pointCount => integer().withDefault(const Constant(0))();
+  RealColumn get avgAccuracy => real().withDefault(const Constant(0))();
+
+  /// Highest and lowest recorded altitude, in metres.
+  RealColumn get maxElevation => real().withDefault(const Constant(0))();
+  RealColumn get minElevation => real().withDefault(const Constant(0))();
+
+  /// Peak instantaneous speed, in km/h.
+  RealColumn get maxSpeedKmh => real().withDefault(const Constant(0))();
+
+  /// Fastest complete split, in seconds per kilometre.
+  RealColumn get fastestSplitSecondsPerKm =>
+      real().withDefault(const Constant(0))();
+
+  /// `completed`, `active`, or `recovered`.
+  TextColumn get status => text().withDefault(const Constant('completed'))();
+
+  /// JSON-encoded summary of the route bounds for fast list rendering.
+  TextColumn get boundsJson => text().nullable()();
+
+  // ── v3: activity details ────────────────────────────────────────────
+
+  /// `SportType.id`, e.g. `run`, `trail_run`, `ride`.
+  TextColumn get sportType => text().withDefault(const Constant('run'))();
+  TextColumn get description => text().nullable()();
+
+  /// Visible only to the owner; never rendered on share cards.
+  TextColumn get privateNotes => text().nullable()();
+
+  /// `ActivityTag.id`, e.g. `race`, `long_run`.
+  TextColumn get tag => text().nullable()();
+
+  /// Perceived effort, 1 (very easy) … 10 (max).
+  IntColumn get perceivedEffort => integer().nullable()();
+
+  /// Shoe (gear) used. Cleared when the shoe is deleted.
+  TextColumn get gearId => text().nullable()();
+
+  /// Entered by hand rather than recorded with GPS.
+  BoolColumn get isManual => boolean().withDefault(const Constant(false))();
+
+  /// Metres trimmed from the start/end of the route on share images.
+  RealColumn get hideStartMeters => real().withDefault(const Constant(0))();
+  RealColumn get hideEndMeters => real().withDefault(const Constant(0))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Shoes (and later other gear). Distance is derived from activities.
+@DataClassName('GearRow')
+class Gear extends Table {
+  TextColumn get id => text()();
+  TextColumn get kind => text().withDefault(const Constant('shoe'))();
+  TextColumn get name => text()();
+  TextColumn get brand => text().nullable()();
+  TextColumn get model => text().nullable()();
+
+  /// Distance already on the shoe before it was added to the app.
+  RealColumn get startingMeters => real().withDefault(const Constant(0))();
+
+  /// Distance at which to suggest replacing it (default 700 km).
+  RealColumn get alertMeters => real().withDefault(const Constant(700000))();
+  BoolColumn get isDefault => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get retiredAt => dateTime().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Raw GPS points. Never mutated after insert; analytics are reproducible.
+@DataClassName('GpsPointRow')
+class GpsPoints extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get activityId => text().customConstraint(
+        'NOT NULL REFERENCES activities(id) ON DELETE CASCADE',
+      )();
+  IntColumn get sequence => integer()();
+  RealColumn get lat => real()();
+  RealColumn get lon => real()();
+  DateTimeColumn get timestamp => dateTime()();
+  RealColumn get altitude => real().nullable()();
+  RealColumn get accuracy => real().nullable()();
+  RealColumn get speed => real().nullable()();
+  RealColumn get bearing => real().nullable()();
+
+  /// Cumulative distance at this point, in metres.
+  RealColumn get cumulativeMeters => real().withDefault(const Constant(0))();
+
+  /// Moving time at this point, in milliseconds.
+  IntColumn get movingMs => integer().withDefault(const Constant(0))();
+
+  /// True when the point was recorded while paused (position only).
+  BoolColumn get isPaused => boolean().withDefault(const Constant(false))();
+}
+
+/// Fixed-distance splits (km and mile).
+@DataClassName('SplitRow')
+class Splits extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get activityId => text().customConstraint(
+        'NOT NULL REFERENCES activities(id) ON DELETE CASCADE',
+      )();
+  IntColumn get index => integer()();
+
+  /// `km` or `mi`.
+  TextColumn get unit => text()();
+  RealColumn get startMeters => real()();
+  RealColumn get endMeters => real()();
+  DateTimeColumn get startTime => dateTime()();
+  DateTimeColumn get endTime => dateTime()();
+  IntColumn get durationMs => integer()();
+  RealColumn get elevationGain => real().withDefault(const Constant(0))();
+  TextColumn get quality => text().withDefault(const Constant('fair'))();
+  BoolColumn get isPartial => boolean().withDefault(const Constant(false))();
+}
+
+/// Manual laps.
+@DataClassName('LapRow')
+class Laps extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get activityId => text().customConstraint(
+        'NOT NULL REFERENCES activities(id) ON DELETE CASCADE',
+      )();
+  IntColumn get index => integer()();
+  DateTimeColumn get startTime => dateTime()();
+  DateTimeColumn get endTime => dateTime()();
+  RealColumn get startMeters => real()();
+  RealColumn get endMeters => real()();
+  RealColumn get startLat => real()();
+  RealColumn get startLon => real()();
+  RealColumn get endLat => real()();
+  RealColumn get endLon => real()();
+  IntColumn get durationMs => integer()();
+  RealColumn get elevationGain => real().withDefault(const Constant(0))();
+}
+
+/// Automatically detected and manually recorded loops.
+@DataClassName('LoopRow')
+class Loops extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get activityId => text().customConstraint(
+        'NOT NULL REFERENCES activities(id) ON DELETE CASCADE',
+      )();
+  IntColumn get index => integer()();
+  DateTimeColumn get startTime => dateTime()();
+  DateTimeColumn get endTime => dateTime()();
+  RealColumn get startMeters => real()();
+  RealColumn get endMeters => real()();
+  RealColumn get startLat => real()();
+  RealColumn get startLon => real()();
+  IntColumn get durationMs => integer()();
+  RealColumn get elevationGain => real().withDefault(const Constant(0))();
+  BoolColumn get autoDetected => boolean().withDefault(const Constant(true))();
+}
+
+/// Milestone crossings.
+@DataClassName('MilestoneRow')
+class Milestones extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get activityId => text().customConstraint(
+        'NOT NULL REFERENCES activities(id) ON DELETE CASCADE',
+      )();
+  RealColumn get meters => real()();
+  TextColumn get label => text()();
+  DateTimeColumn get crossedAt => dateTime()();
+  IntColumn get movingMs => integer()();
+  RealColumn get paceSecondsPerKm => real()();
+  RealColumn get speedKmh => real()();
+  IntColumn get previousBestSeconds => integer().nullable()();
+  BoolColumn get isPersonalRecord =>
+      boolean().withDefault(const Constant(false))();
+}
+
+/// Best efforts achieved in a specific activity, with their all-time rank.
+///
+/// Distinct from `personal_records`, which holds only the current best per
+/// distance. This table records what each activity achieved, so the detail
+/// screen can show "5K — 35:50 — New best of all-time!".
+@DataClassName('BestEffortRow')
+class BestEfforts extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get activityId => text().customConstraint(
+        'NOT NULL REFERENCES activities(id) ON DELETE CASCADE',
+      )();
+  RealColumn get distanceMeters => real()();
+  TextColumn get label => text()();
+  IntColumn get seconds => integer()();
+
+  /// 1 = all-time best, 2 = second best, null = outside the top ranks.
+  IntColumn get rank => integer().nullable()();
+  IntColumn get previousBestSeconds => integer().nullable()();
+}
+
+/// Current personal records, one row per distance.
+@DataClassName('PersonalRecordRow')
+class PersonalRecords extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  RealColumn get distanceMeters => real()();
+  TextColumn get label => text()();
+  IntColumn get bestSeconds => integer()();
+  DateTimeColumn get achievedAt => dateTime()();
+  TextColumn get activityId => text()();
+  IntColumn get previousBestSeconds => integer().nullable()();
+  DateTimeColumn get previousAchievedAt => dateTime().nullable()();
+  RealColumn get startMetersInActivity =>
+      real().withDefault(const Constant(0))();
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+        {distanceMeters},
+      ];
+}
+
+/// Append-only history of PR changes.
+@DataClassName('PersonalRecordHistoryRow')
+class PersonalRecordHistory extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  RealColumn get distanceMeters => real()();
+  TextColumn get label => text()();
+  IntColumn get bestSeconds => integer()();
+  IntColumn get previousBestSeconds => integer().nullable()();
+  DateTimeColumn get achievedAt => dateTime()();
+  TextColumn get activityId => text()();
+  IntColumn get improvementSeconds => integer().nullable()();
+}
+
+/// Key/value user settings.
+@DataClassName('UserSettingRow')
+class UserSettings extends Table {
+  TextColumn get key => text()();
+  TextColumn get value => text()();
+
+  @override
+  Set<Column> get primaryKey => {key};
+}

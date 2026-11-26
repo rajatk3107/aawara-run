@@ -1,0 +1,344 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../application/run_controller.dart';
+import '../data/database/app_database.dart';
+import '../data/location/device_location_source.dart';
+import '../data/maps/tile_cache.dart';
+import '../data/maps/tile_sources.dart';
+import '../data/repositories/activity_repository.dart';
+import '../data/repositories/pr_repository.dart';
+import '../data/repositories/settings_repository.dart';
+import '../domain/engines/splits_engine.dart';
+import '../domain/engines/track_builder.dart';
+import '../domain/models/activity.dart';
+import '../domain/models/gps_point.dart';
+
+/// Single database instance for the app.
+final databaseProvider = Provider<AppDatabase>((ref) {
+  final db = AppDatabase();
+  ref.onDispose(db.close);
+  return db;
+});
+
+final activityRepositoryProvider = Provider<ActivityRepository>((ref) {
+  return ActivityRepository(ref.watch(databaseProvider));
+});
+
+final prRepositoryProvider = Provider<PrRepository>((ref) {
+  return PrRepository(ref.watch(databaseProvider));
+});
+
+final settingsRepositoryProvider = Provider<SettingsRepository>((ref) {
+  return SettingsRepository(ref.watch(databaseProvider));
+});
+
+/// Persistent tile cache, opened once at startup.
+///
+/// Null when the platform cannot provide a writable directory, in which case
+/// maps fall back to uncached network tiles.
+final tileCacheProvider = FutureProvider<TileCache?>((ref) async {
+  return TileCache.open();
+});
+
+/// Cached tile statistics, refreshed after downloads and clears.
+final tileCacheStatsProvider =
+    FutureProvider<TileCacheStats>((ref) async {
+  final cache = await ref.watch(tileCacheProvider.future);
+  if (cache == null) {
+    return const TileCacheStats(bytes: 0, count: 0, persistent: false);
+  }
+  return TileCacheStats(
+    bytes: await cache.sizeBytes(),
+    count: await cache.entryCount(),
+    persistent: cache.isPersistent,
+  );
+});
+
+class TileCacheStats {
+  const TileCacheStats({
+    required this.bytes,
+    required this.count,
+    required this.persistent,
+  });
+
+  final int bytes;
+  final int count;
+  final bool persistent;
+
+  String get sizeLabel {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(0)} KB';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+}
+
+/// User settings, loaded once and mutated through the notifier.
+final settingsProvider =
+    AsyncNotifierProvider<SettingsNotifier, RunSettings>(SettingsNotifier.new);
+
+class SettingsNotifier extends AsyncNotifier<RunSettings> {
+  @override
+  Future<RunSettings> build() async {
+    return ref.watch(settingsRepositoryProvider).load();
+  }
+
+  Future<void> mutate(RunSettings Function(RunSettings) transform) async {
+    final current = state.valueOrNull ?? const RunSettings();
+    final next = transform(current);
+    state = AsyncData(next);
+    await ref.read(settingsRepositoryProvider).save(next);
+  }
+
+  Future<void> setUseMiles(bool value) =>
+      mutate((s) => s.copyWith(useMiles: value));
+
+  Future<void> setAutoLoop(bool value) =>
+      mutate((s) => s.copyWith(autoLoopDetection: value));
+
+  Future<void> setLoopRadius(double value) =>
+      mutate((s) => s.copyWith(loopRadiusMeters: value));
+
+  Future<void> setVoice(bool value) =>
+      mutate((s) => s.copyWith(voiceAnnouncements: value));
+
+  Future<void> setMilestoneNotifications(bool value) =>
+      mutate((s) => s.copyWith(milestoneNotifications: value));
+
+  Future<void> setMapStyle(MapStyle value) =>
+      mutate((s) => s.copyWith(mapStyle: value));
+
+  Future<void> setUseOnlineMaps(bool value) =>
+      mutate((s) => s.copyWith(useOnlineMaps: value));
+}
+
+/// Builds the location source used when a run starts.
+///
+/// Overridable so tests can script permission outcomes without a platform
+/// channel.
+final locationSourceFactoryProvider = Provider<DeviceLocationSource Function()>(
+  (ref) => DeviceLocationSource.new,
+);
+
+/// The active run controller.
+final runControllerProvider = ChangeNotifierProvider<RunController>((ref) {
+  final controller = RunController(
+    activities: ref.watch(activityRepositoryProvider),
+    prs: ref.watch(prRepositoryProvider),
+    settings: ref.read(settingsProvider).valueOrNull ?? const RunSettings(),
+  );
+
+  // Settings load asynchronously and can change at any time. Push them into
+  // the existing controller rather than watching the provider: watching would
+  // rebuild this provider when settings resolve, disposing a controller that
+  // may be mid-run and leaving listeners holding a dead instance.
+  ref.listen(settingsProvider, (_, next) {
+    final value = next.valueOrNull;
+    if (value != null) controller.updateSettings(value);
+  });
+
+  // ChangeNotifierProvider disposes the notifier itself; adding an explicit
+  // ref.onDispose(controller.dispose) would dispose it twice.
+  return controller;
+});
+
+/// Live stats from the active run.
+final liveStatsProvider = Provider<LiveStats>((ref) {
+  final controller = ref.watch(runControllerProvider);
+  return controller.stats;
+});
+
+/// All activities, newest first.
+final activitiesProvider = StreamProvider<List<ActivityRow>>((ref) {
+  return ref.watch(activityRepositoryProvider).watchActivities();
+});
+
+/// Current personal records.
+final personalRecordsProvider = StreamProvider<List<PersonalRecord>>((ref) {
+  return ref.watch(prRepositoryProvider).watchAll();
+});
+
+/// Weekly volume for the home dashboard.
+final weeklyVolumeProvider = FutureProvider<List<(DateTime, double)>>((ref) {
+  ref.watch(activitiesProvider);
+  return ref.watch(activityRepositoryProvider).weeklyVolume();
+});
+
+/// Total lifetime distance.
+final totalDistanceProvider = FutureProvider<double>((ref) {
+  ref.watch(activitiesProvider);
+  return ref.watch(activityRepositoryProvider).totalDistance();
+});
+
+/// A single activity row.
+final activityProvider = FutureProvider.family<ActivityRow?, String>((ref, id) {
+  return ref.watch(activityRepositoryProvider).activityById(id);
+});
+
+/// The GPS track for an activity, rebuilt into annotated track points.
+final activityTrackProvider =
+    FutureProvider.family<List<TrackPoint>, String>((ref, id) async {
+  final repo = ref.watch(activityRepositoryProvider);
+  final raw = await repo.pointsFor(id);
+  if (raw.isEmpty) return const [];
+  final builder = TrackBuilder();
+  builder.start(raw.first.timestamp);
+  for (final p in raw) {
+    builder.add(p);
+  }
+  return builder.points;
+});
+
+/// Splits for an activity in a given unit.
+final activitySplitsProvider =
+    FutureProvider.family<List<RunSplit>, (String, String)>((ref, args) {
+  return ref.watch(activityRepositoryProvider).splitsFor(args.$1, unit: args.$2);
+});
+
+/// Loops for an activity.
+final activityLoopsProvider =
+    FutureProvider.family<List<Loop>, String>((ref, id) {
+  return ref.watch(activityRepositoryProvider).loopsFor(id);
+});
+
+/// Laps for an activity.
+final activityLapsProvider =
+    FutureProvider.family<List<Lap>, String>((ref, id) {
+  return ref.watch(activityRepositoryProvider).lapsFor(id);
+});
+
+/// Milestones for an activity.
+final activityMilestonesProvider =
+    FutureProvider.family<List<Milestone>, String>((ref, id) {
+  return ref.watch(activityRepositoryProvider).milestonesFor(id);
+});
+
+/// An unfinished session recovered from a previous app run, if any.
+final recoverableSessionProvider =
+    FutureProvider<RecoveredSession?>((ref) async {
+  final repo = ref.watch(activityRepositoryProvider);
+  final payload = await repo.loadActiveSession();
+  if (payload == null) return null;
+
+  final points = (payload['points'] as List)
+      .map((e) => GpsPoint.fromJson(e as Map<String, dynamic>))
+      .toList();
+  if (points.length < 2) return null;
+
+  return RecoveredSession(
+    id: payload['id'] as String,
+    startedAt:
+        DateTime.fromMillisecondsSinceEpoch(payload['startedAt'] as int),
+    points: points,
+  );
+});
+
+/// A session that was interrupted before it could be saved.
+class RecoveredSession {
+  const RecoveredSession({
+    required this.id,
+    required this.startedAt,
+    required this.points,
+  });
+
+  final String id;
+  final DateTime startedAt;
+  final List<GpsPoint> points;
+
+  double get distanceMeters {
+    final builder = TrackBuilder();
+    builder.start(points.first.timestamp);
+    for (final p in points) {
+      builder.add(p);
+    }
+    return builder.distanceMeters;
+  }
+}
+
+/// Best efforts recorded for an activity.
+final activityBestEffortsProvider =
+    FutureProvider.family<List<BestEffort>, String>((ref, id) {
+  return ref.watch(activityRepositoryProvider).bestEffortsFor(id);
+});
+
+/// Pace series for an activity's chart.
+final activityPaceSeriesProvider =
+    FutureProvider.family<List<(double, double)>, String>((ref, id) async {
+  final track = await ref.watch(activityTrackProvider(id).future);
+  if (track.length < 2) return const [];
+  final builder = TrackBuilder();
+  builder.start(track.first.timestamp);
+  for (final p in track) {
+    builder.add(p.point);
+  }
+  return builder.paceSeries(stepMeters: 50);
+});
+
+/// Elevation series for an activity's chart.
+final activityElevationSeriesProvider =
+    FutureProvider.family<List<(double, double)>, String>((ref, id) async {
+  final track = await ref.watch(activityTrackProvider(id).future);
+  if (track.length < 2) return const [];
+  final builder = TrackBuilder();
+  builder.start(track.first.timestamp);
+  for (final p in track) {
+    builder.add(p.point);
+  }
+  return builder.elevationSeries(maxPoints: 160);
+});
+
+/// Track-derived stats for activities saved before schema v2.
+///
+/// Those rows have 0 in the newer columns (max elevation, peak speed, fastest
+/// split). Rather than show a misleading zero, recompute them from the stored
+/// GPS points when the column is empty.
+final activityDerivedStatsProvider =
+    FutureProvider.family<ActivityDerivedStats, String>((ref, id) async {
+  final track = await ref.watch(activityTrackProvider(id).future);
+  if (track.length < 2) return ActivityDerivedStats.empty();
+
+  final builder = TrackBuilder();
+  builder.start(track.first.timestamp);
+  for (final p in track) {
+    builder.add(p.point);
+  }
+
+  final kmSplits = const SplitsEngine().compute(
+    builder,
+    unitMeters: 1000,
+    unitLabel: 'km',
+  );
+  // Include partial splits: a short run still has a meaningful fastest pace,
+  // and showing "--:--" for a real effort is misleading.
+  final usable = kmSplits.where((s) => s.distanceMeters > 100).toList();
+  final fastest = usable.isEmpty
+      ? 0.0
+      : usable.map((s) => s.paceSecondsPerKm).reduce((a, b) => a < b ? a : b);
+
+  return ActivityDerivedStats(
+    maxElevation: builder.maxElevation,
+    minElevation: builder.minElevation,
+    maxSpeedKmh: builder.maxSpeedKmh,
+    fastestSplitSecondsPerKm: fastest,
+  );
+});
+
+class ActivityDerivedStats {
+  const ActivityDerivedStats({
+    required this.maxElevation,
+    required this.minElevation,
+    required this.maxSpeedKmh,
+    required this.fastestSplitSecondsPerKm,
+  });
+
+  final double maxElevation;
+  final double minElevation;
+  final double maxSpeedKmh;
+  final double fastestSplitSecondsPerKm;
+
+  static ActivityDerivedStats empty() => const ActivityDerivedStats(
+        maxElevation: 0,
+        minElevation: 0,
+        maxSpeedKmh: 0,
+        fastestSplitSecondsPerKm: 0,
+      );
+}
