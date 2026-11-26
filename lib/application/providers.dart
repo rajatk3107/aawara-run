@@ -6,11 +6,14 @@ import '../data/location/device_location_source.dart';
 import '../data/maps/tile_cache.dart';
 import '../data/maps/tile_sources.dart';
 import '../data/repositories/activity_repository.dart';
+import '../data/repositories/gear_repository.dart';
 import '../data/repositories/pr_repository.dart';
+import '../data/repositories/profile_repository.dart';
 import '../data/repositories/settings_repository.dart';
 import '../domain/engines/splits_engine.dart';
 import '../domain/engines/track_builder.dart';
 import '../domain/models/activity.dart';
+import '../domain/models/activity_track.dart';
 import '../domain/models/gps_point.dart';
 
 /// Single database instance for the app.
@@ -30,6 +33,31 @@ final prRepositoryProvider = Provider<PrRepository>((ref) {
 
 final settingsRepositoryProvider = Provider<SettingsRepository>((ref) {
   return SettingsRepository(ref.watch(databaseProvider));
+});
+
+final gearRepositoryProvider = Provider<GearRepository>((ref) {
+  return GearRepository(ref.watch(databaseProvider));
+});
+
+final profileRepositoryProvider = Provider<ProfileRepository>((ref) {
+  return ProfileRepository(ref.watch(databaseProvider));
+});
+
+/// Active shoes with their total distance.
+final shoesProvider = StreamProvider<List<GearWithDistance>>((ref) {
+  return ref.watch(gearRepositoryProvider).watchShoes(includeRetired: true);
+});
+
+/// Every recorded route, thinned for the Maps heatmap. Refreshes whenever
+/// activities change.
+final heatmapTracksProvider = FutureProvider<List<ActivityTrack>>((ref) {
+  ref.watch(activitiesProvider);
+  return ref.watch(activityRepositoryProvider).allTracks();
+});
+
+/// The local profile. Invalidate after saving.
+final profileProvider = FutureProvider<Profile>((ref) {
+  return ref.watch(profileRepositoryProvider).load();
 });
 
 /// Persistent tile cache, opened once at startup.

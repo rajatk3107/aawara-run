@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/theme/app_theme.dart';
-import 'screens/history_screen.dart';
+import 'app_tabs.dart';
+import 'screens/heatmap_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/records_screen.dart';
 import 'screens/run_screen.dart';
 import 'screens/settings_screen.dart';
+import 'screens/you_screen.dart';
 
 /// Index of the currently selected bottom-navigation tab.
 ///
@@ -14,7 +16,8 @@ import 'screens/settings_screen.dart';
 /// card needs to jump to the Run tab.
 final selectedTabProvider = StateProvider<int>((ref) => 0);
 
-/// Root shell with the four-tab bottom navigation.
+/// Root shell with the five-tab bottom navigation:
+/// Home · Maps · Record · Progress · You. Indices live in [AppTab].
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key});
 
@@ -23,13 +26,15 @@ class AppShell extends ConsumerStatefulWidget {
 }
 
 class _AppShellState extends ConsumerState<AppShell> {
-  int _index = 0;
+  int _index = AppTab.home;
 
   static const _tabs = [
     _TabSpec('Home', Icons.home_outlined, Icons.home_rounded),
-    _TabSpec('Run', Icons.play_circle_outline_rounded, Icons.play_circle_rounded),
-    _TabSpec('Records', Icons.emoji_events_outlined, Icons.emoji_events_rounded),
-    _TabSpec('History', Icons.timeline_rounded, Icons.timeline_rounded),
+    _TabSpec('Maps', Icons.map_outlined, Icons.map_rounded),
+    _TabSpec('Record', Icons.fiber_manual_record, Icons.fiber_manual_record,
+        isRecord: true),
+    _TabSpec('Progress', Icons.insights_outlined, Icons.insights_rounded),
+    _TabSpec('You', Icons.person_outline_rounded, Icons.person_rounded),
   ];
 
   @override
@@ -42,11 +47,13 @@ class _AppShellState extends ConsumerState<AppShell> {
       backgroundColor: AppColors.bg,
       body: IndexedStack(
         index: _index,
+        // Order must match [AppTab].
         children: const [
           HomeScreen(),
+          HeatmapScreen(),
           RunScreen(),
           RecordsScreen(),
-          HistoryScreen(),
+          YouScreen(),
         ],
       ),
       bottomNavigationBar: _BottomBar(
@@ -62,10 +69,14 @@ class _AppShellState extends ConsumerState<AppShell> {
 }
 
 class _TabSpec {
-  const _TabSpec(this.label, this.icon, this.activeIcon);
+  const _TabSpec(this.label, this.icon, this.activeIcon,
+      {this.isRecord = false});
   final String label;
   final IconData icon;
   final IconData activeIcon;
+
+  /// Drawn as the large lime circle in the centre of the bar.
+  final bool isRecord;
 }
 
 class _BottomBar extends StatelessWidget {
@@ -82,6 +93,7 @@ class _BottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
+      key: const Key('bottom-bar'),
       decoration: const BoxDecoration(
         color: AppColors.bg,
         border: Border(top: BorderSide(color: AppColors.hairline, width: 1)),
@@ -89,16 +101,22 @@ class _BottomBar extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: 62,
+          height: 66,
           child: Row(
             children: [
               for (var i = 0; i < tabs.length; i++)
                 Expanded(
-                  child: _TabButton(
-                    spec: tabs[i],
-                    selected: i == index,
-                    onTap: () => onSelect(i),
-                  ),
+                  child: tabs[i].isRecord
+                      ? _RecordButton(
+                          spec: tabs[i],
+                          selected: i == index,
+                          onTap: () => onSelect(i),
+                        )
+                      : _TabButton(
+                          spec: tabs[i],
+                          selected: i == index,
+                          onTap: () => onSelect(i),
+                        ),
                 ),
             ],
           ),
@@ -152,6 +170,60 @@ class _TabButton extends StatelessWidget {
               letterSpacing: 0.3,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
               color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The centre Record button: a lime circle that stands out from the tabs.
+class _RecordButton extends StatelessWidget {
+  const _RecordButton({
+    required this.spec,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final _TabSpec spec;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      splashColor: Colors.transparent,
+      highlightColor: Colors.transparent,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            key: const Key('tab-record'),
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: AppColors.lime,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.lime.withValues(alpha: selected ? 0.45 : 0.2),
+                  blurRadius: selected ? 14 : 8,
+                ),
+              ],
+            ),
+            child: const Icon(Icons.fiber_manual_record,
+                size: 18, color: AppColors.onLime),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            spec.label,
+            style: AppText.caption.copyWith(
+              fontSize: 9.5,
+              letterSpacing: 0.3,
+              fontWeight: FontWeight.w700,
+              color: AppColors.lime,
             ),
           ),
         ],

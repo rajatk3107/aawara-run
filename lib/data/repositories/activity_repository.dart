@@ -2,8 +2,12 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 
+import '../../domain/engines/track_sampler.dart';
 import '../../domain/models/activity.dart';
+import '../../domain/models/activity_details.dart';
+import '../../domain/models/activity_track.dart';
 import '../../domain/models/gps_point.dart';
+import '../../domain/models/sport.dart';
 import '../database/app_database.dart';
 
 /// Persistence for activities and all derived analytics.
@@ -303,6 +307,42 @@ class ActivityRepository {
         .getSingleOrNull();
   }
 
+  /// The user-editable details of an activity, or null if it doesn't exist.
+  Future<ActivityDetails?> detailsFor(String id) async {
+    final row = await activityById(id);
+    if (row == null) return null;
+    return ActivityDetails(
+      name: row.name,
+      sport: SportType.fromId(row.sportType),
+      description: row.description,
+      privateNotes: row.privateNotes,
+      tag: ActivityTag.fromId(row.tag),
+      perceivedEffort: row.perceivedEffort,
+      gearId: row.gearId,
+      hideStartMeters: row.hideStartMeters,
+      hideEndMeters: row.hideEndMeters,
+    );
+  }
+
+  /// Writes the editable details. Throws [ArgumentError] (and writes
+  /// nothing) when a value is out of range.
+  Future<void> updateDetails(String id, ActivityDetails d) async {
+    d.validate();
+    await (_db.update(_db.activities)..where((t) => t.id.equals(id))).write(
+      ActivitiesCompanion(
+        name: Value(d.name),
+        sportType: Value(d.sport.id),
+        description: Value(d.description),
+        privateNotes: Value(d.privateNotes),
+        tag: Value(d.tag?.id),
+        perceivedEffort: Value(d.perceivedEffort),
+        gearId: Value(d.gearId),
+        hideStartMeters: Value(d.hideStartMeters),
+        hideEndMeters: Value(d.hideEndMeters),
+      ),
+    );
+  }
+
   Future<List<GpsPoint>> pointsFor(String activityId) async {
     final rows = await (_db.select(_db.gpsPoints)
           ..where((t) => t.activityId.equals(activityId))
@@ -321,6 +361,28 @@ class ActivityRepository {
           ),
         )
         .toList();
+  }
+
+  /// Every activity's route, thinned for drawing, oldest first. Activities
+  /// with fewer than two GPS points (manual entries, aborted starts) have no
+  /// line to draw and are skipped.
+  Future<List<ActivityTrack>> allTracks({double minSpacingMeters = 15}) async {
+    final acts = await (_db.select(_db.activities)
+          ..orderBy([(t) => OrderingTerm.asc(t.startedAt)]))
+        .get();
+    final tracks = <ActivityTrack>[];
+    for (final a in acts) {
+      final pts = await pointsFor(a.id);
+      if (pts.length < 2) continue;
+      tracks.add(ActivityTrack(
+        activityId: a.id,
+        name: a.name,
+        sport: SportType.fromId(a.sportType),
+        startedAt: a.startedAt,
+        points: downsampleTrack(pts, minSpacingMeters: minSpacingMeters),
+      ));
+    }
+    return tracks;
   }
 
   Future<List<RunSplit>> splitsFor(String activityId, {String unit = 'km'}) async {

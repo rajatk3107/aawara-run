@@ -1,0 +1,114 @@
+import 'package:aawara_run/application/providers.dart';
+import 'package:aawara_run/core/theme/app_theme.dart';
+import 'package:aawara_run/data/database/app_database.dart';
+import 'package:aawara_run/data/location/device_location_source.dart';
+import 'package:aawara_run/presentation/app_shell.dart';
+import 'package:aawara_run/presentation/app_tabs.dart';
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// Grants permission and never emits a fix, so a run "starts" with no GPS.
+class _GrantedSilentSource extends DeviceLocationSource {
+  @override
+  Future<bool> ensurePermission() async => true;
+
+  @override
+  Future<bool> locationServicesEnabled() async => true;
+
+  @override
+  Future<void> start() async {}
+
+  @override
+  Future<void> stop() async {}
+}
+
+void main() {
+  late AppDatabase db;
+  late ProviderContainer container;
+
+  setUp(() {
+    db = AppDatabase.forTesting(NativeDatabase.memory());
+    container = ProviderContainer(overrides: [
+      databaseProvider.overrideWithValue(db),
+      locationSourceFactoryProvider.overrideWithValue(_GrantedSilentSource.new),
+    ]);
+  });
+
+  tearDown(() async {
+    final run = container.read(runControllerProvider);
+    if (run.isRecording) await run.discard();
+    container.dispose();
+    await db.close();
+  });
+
+  Future<void> pumpShell(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2316);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(theme: AppTheme.dark(), home: const AppShell()),
+    ));
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+
+  Finder tabLabel(String label) => find.descendant(
+        of: find.byKey(const Key('bottom-bar')),
+        matching: find.text(label),
+      );
+
+  testWidgets('bottom bar shows Home, Maps, Record, Progress, You left to right',
+      (tester) async {
+    await pumpShell(tester);
+    final xs = [
+      for (final l in ['Home', 'Maps', 'Record', 'Progress', 'You'])
+        tester.getCenter(tabLabel(l)).dx,
+    ];
+    for (var i = 1; i < xs.length; i++) {
+      expect(xs[i], greaterThan(xs[i - 1]), reason: 'tab $i out of order');
+    }
+  });
+
+  testWidgets('Record sits in the middle as a lime circle', (tester) async {
+    await pumpShell(tester);
+    final circle = tester.widget<Container>(find.byKey(const Key('tab-record')));
+    final deco = circle.decoration! as BoxDecoration;
+    expect(deco.shape, BoxShape.circle);
+    expect(deco.color, AppColors.lime);
+  });
+
+  testWidgets('selecting AppTab.record shows the run screen', (tester) async {
+    await pumpShell(tester);
+    container.read(selectedTabProvider.notifier).state = AppTab.record;
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('READY').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('Progress shows records and You shows the profile',
+      (tester) async {
+    await pumpShell(tester);
+    await tester.tap(tabLabel('Progress'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('PERSONAL RECORDS').hitTestable(), findsOneWidget);
+    await tester.tap(tabLabel('You'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('YOU').hitTestable(), findsOneWidget);
+    expect(find.text('Edit profile').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('Home quick start lands on the Record tab', (tester) async {
+    await pumpShell(tester);
+    await tester.tap(find.text('QUICK START'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(container.read(selectedTabProvider), AppTab.record);
+    expect(container.read(runControllerProvider).isRecording, isTrue);
+
+    // Stop the run's clock before the widget tree is torn down. Discard
+    // touches the database, so it must run on the real event loop.
+    await tester.runAsync(
+        () => container.read(runControllerProvider).discard());
+    await tester.pump(const Duration(milliseconds: 300));
+  });
+}

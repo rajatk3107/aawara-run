@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../application/providers.dart';
 import '../../application/start_run.dart';
 import '../app_shell.dart';
+import '../app_tabs.dart';
 import '../../domain/engines/pr_engine.dart';
 import '../../domain/engines/splits_engine.dart';
 import '../../domain/engines/track_builder.dart';
@@ -564,11 +565,11 @@ extension on _QuickStartCard {
     // Only jump to the live dashboard once recording actually began;
     // otherwise the runner lands on an idle screen with no explanation.
     if (outcome == StartOutcome.started) {
-      ref.read(selectedTabProvider.notifier).state = 1;
+      ref.read(selectedTabProvider.notifier).state = AppTab.record;
       return;
     }
     if (outcome == StartOutcome.alreadyRecording) {
-      ref.read(selectedTabProvider.notifier).state = 1;
+      ref.read(selectedTabProvider.notifier).state = AppTab.record;
       return;
     }
 

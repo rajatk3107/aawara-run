@@ -828,18 +828,22 @@ class _SmallStat extends StatelessWidget {
       children: [
         Text(label.toUpperCase(), style: AppText.label.copyWith(fontSize: 9)),
         const SizedBox(height: 4),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          children: [
-            Text(value, style: AppText.metric(size: 22)),
-            if (unit != null)
-              Text(
-                unit!,
-                style: AppText.label.copyWith(fontSize: 9),
-              ),
-          ],
+        // Scale down rather than overflow on narrow phones (~384 dp wide).
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(value, style: AppText.metric(size: 22)),
+              if (unit != null)
+                Text(
+                  unit!,
+                  style: AppText.label.copyWith(fontSize: 9),
+                ),
+            ],
+          ),
         ),
       ],
     );

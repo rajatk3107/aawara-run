@@ -240,33 +240,43 @@ class MetricBlock extends StatelessWidget {
           style: AppText.label.copyWith(color: labelColor),
         ),
         const SizedBox(height: 6),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              value,
-              style: AppText.metric(
-                size: valueSize,
-                color: valueColor ?? AppColors.textPrimary,
-              ),
-            ),
-            if (unit != null) ...[
-              const SizedBox(width: 4),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Text(
-                  unit!,
-                  style: AppText.label.copyWith(
-                    fontSize: 11,
-                    color: AppColors.textTertiary,
-                    letterSpacing: 0.8,
-                  ),
+        // Scale down instead of overflowing in narrow columns (~385 dp
+        // phones with three metrics side by side).
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: switch (align) {
+            CrossAxisAlignment.center => Alignment.center,
+            CrossAxisAlignment.end => Alignment.centerRight,
+            _ => Alignment.centerLeft,
+          },
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                value,
+                style: AppText.metric(
+                  size: valueSize,
+                  color: valueColor ?? AppColors.textPrimary,
                 ),
               ),
+              if (unit != null) ...[
+                const SizedBox(width: 4),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text(
+                    unit!,
+                    style: AppText.label.copyWith(
+                      fontSize: 11,
+                      color: AppColors.textTertiary,
+                      letterSpacing: 0.8,
+                    ),
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ],
     );
