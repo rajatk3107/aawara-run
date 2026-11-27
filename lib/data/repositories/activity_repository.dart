@@ -1,10 +1,14 @@
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../core/utils/formatters.dart';
 
 import '../../domain/engines/track_sampler.dart';
 import '../../domain/models/activity.dart';
 import '../../domain/models/activity_details.dart';
+import '../../domain/models/activity_naming.dart';
 import '../../domain/models/activity_track.dart';
 import '../../domain/models/gps_point.dart';
 import '../../domain/models/sport.dart';
@@ -315,6 +319,61 @@ class ActivityRepository {
   Future<ActivityRow?> activityById(String id) {
     return (_db.select(_db.activities)..where((t) => t.id.equals(id)))
         .getSingleOrNull();
+  }
+
+  /// Logs an activity entered by hand (treadmill, gym, yoga …). There is no
+  /// GPS track, so no splits, routes or best efforts. Throws [ArgumentError]
+  /// for a zero duration, a distance outside 0–1000 km, or a start time
+  /// more than five minutes in the future; nothing is written in that case.
+  Future<String> saveManual({
+    required ActivityDetails details,
+    required DateTime startedAt,
+    required Duration duration,
+    double distanceMeters = 0,
+    double? weightKg,
+  }) async {
+    if (duration < const Duration(seconds: 1)) {
+      throw ArgumentError.value(duration, 'duration', 'must be at least 1 s');
+    }
+    if (distanceMeters < 0 || distanceMeters > 1000000) {
+      throw ArgumentError.value(
+          distanceMeters, 'distanceMeters', 'must be 0–1000 km');
+    }
+    if (startedAt.isAfter(DateTime.now().add(const Duration(minutes: 5)))) {
+      throw ArgumentError.value(startedAt, 'startedAt', 'is in the future');
+    }
+    details.validate();
+
+    final typed = details.name.trim();
+    final name =
+        typed.isEmpty ? defaultActivityName(details.sport, startedAt) : typed;
+    final km = distanceMeters / 1000.0;
+    final seconds = duration.inMilliseconds / 1000.0;
+    final id = const Uuid().v4();
+
+    await _db.into(_db.activities).insert(
+          ActivitiesCompanion.insert(
+            id: id,
+            name: Value(name),
+            startedAt: startedAt,
+            endedAt: Value(startedAt.add(duration)),
+            distanceMeters: Value(distanceMeters),
+            elapsedMs: Value(duration.inMilliseconds),
+            movingMs: Value(duration.inMilliseconds),
+            avgPaceSecondsPerKm: Value(km > 0 ? seconds / km : 0),
+            avgSpeedKmh: Value(km > 0 ? km / (seconds / 3600.0) : 0),
+            calories: Value(
+                Fmt.calories(distanceMeters, duration, weightKg: weightKg ?? 70)),
+            isManual: const Value(true),
+            sportType: Value(details.sport.id),
+            description: Value(details.description),
+            privateNotes: Value(details.privateNotes),
+            tag: Value(details.tag?.id),
+            perceivedEffort: Value(details.perceivedEffort),
+            gearId: Value(details.gearId),
+          ),
+        );
+    return id;
   }
 
   /// The user-editable details of an activity, or null if it doesn't exist.
