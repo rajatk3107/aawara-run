@@ -8,19 +8,66 @@ import '../../data/database/app_database.dart';
 import '../screens/activity_detail_screen.dart';
 import 'common.dart';
 import 'route_map.dart';
+import '../../domain/models/activity_details.dart';
+import '../../domain/models/activity_filter.dart';
+import '../../domain/models/sport.dart';
 
 /// Every activity as a sliver list of cards, newest first, with the
 /// rename / delete menu. Shared by the History screen and the You tab.
 class ActivityListSliver extends ConsumerWidget {
-  const ActivityListSliver({super.key});
+  const ActivityListSliver({
+    super.key,
+    this.filter = const ActivityFilter(),
+    this.onClearFilters,
+  });
+
+  final ActivityFilter filter;
+  final VoidCallback? onClearFilters;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final activities = ref.watch(activitiesProvider);
     final settings = ref.watch(settingsProvider).valueOrNull;
     final useMiles = settings?.useMiles ?? false;
+    final now = ref.watch(clockProvider)();
     return activities.when(
-      data: (rows) {
+      data: (all) {
+        final rows = filter.isActive
+            ? [
+                for (final r in all)
+                  if (filter.matches(
+                    name: r.name,
+                    description: r.description,
+                    sport: SportType.fromId(r.sportType),
+                    distanceMeters: r.distanceMeters,
+                    startedAt: r.startedAt,
+                    tag: ActivityTag.fromId(r.tag),
+                    now: now,
+                  ))
+                    r,
+              ]
+            : all;
+        if (all.isNotEmpty && rows.isEmpty) {
+          return SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpace.xxl),
+              child: Column(
+                children: [
+                  const Icon(Icons.search_off_rounded,
+                      size: 40, color: AppColors.textTertiary),
+                  const SizedBox(height: AppSpace.md),
+                  Text('No activities match', style: AppText.title),
+                  const SizedBox(height: AppSpace.lg),
+                  GhostButton(
+                    label: 'Clear filters',
+                    height: 40,
+                    onPressed: onClearFilters,
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
         if (rows.isEmpty) {
           return const SliverFillRemaining(
             hasScrollBody: false,

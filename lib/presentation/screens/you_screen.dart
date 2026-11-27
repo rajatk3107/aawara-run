@@ -6,6 +6,9 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/repositories/gear_repository.dart';
 import '../../data/repositories/profile_repository.dart';
+import '../../domain/models/activity_details.dart';
+import '../../domain/models/activity_filter.dart';
+import '../../domain/models/sport.dart';
 import '../widgets/activity_list.dart';
 import '../widgets/common.dart';
 import '../widgets/profile_avatar.dart';
@@ -26,6 +29,122 @@ class YouScreen extends ConsumerStatefulWidget {
 
 class _YouScreenState extends ConsumerState<YouScreen> {
   _YouSection _section = _YouSection.activities;
+  ActivityFilter _filter = const ActivityFilter();
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _clearFilters() {
+    _search.clear();
+    setState(() => _filter = const ActivityFilter());
+  }
+
+  /// A chip that opens a menu of [options]; [selected] marks a non-default
+  /// choice.
+  Widget _menuChip<T>({
+    required String key,
+    required String label,
+    required bool selected,
+    required List<(T, String)> options,
+    required void Function(T value) onPick,
+  }) =>
+      Padding(
+        padding: const EdgeInsets.only(right: AppSpace.sm),
+        child: PopupMenuButton<int>(
+          key: Key(key),
+          color: AppColors.surfaceHigh,
+          onSelected: (i) => onPick(options[i].$1),
+          itemBuilder: (_) => [
+            for (var i = 0; i < options.length; i++)
+              PopupMenuItem(
+                  value: i, child: Text(options[i].$2, style: AppText.body)),
+          ],
+          child: AppChip(label: label, selected: selected, trailing: '▾'),
+        ),
+      );
+
+  Widget _filterBar() {
+    final rows = ref.watch(activitiesProvider).valueOrNull ?? const [];
+    final sports = {for (final r in rows) SportType.fromId(r.sportType)}.toList()
+      ..sort((a, b) => a.index.compareTo(b.index));
+    final f = _filter;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          key: const Key('activity-search'),
+          controller: _search,
+          style: AppText.body,
+          decoration: InputDecoration(
+            hintText: 'Search activities',
+            prefixIcon: const Icon(Icons.search_rounded, size: 20),
+            suffixIcon: f.query.isEmpty
+                ? null
+                : IconButton(
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                    onPressed: () {
+                      _search.clear();
+                      setState(() => _filter = _filter.copyWith(query: ''));
+                    },
+                  ),
+            isDense: true,
+          ),
+          onChanged: (q) => setState(() => _filter = _filter.copyWith(query: q)),
+        ),
+        const SizedBox(height: AppSpace.sm),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              _menuChip<SportType?>(
+                key: 'filter-sport',
+                label: f.sport?.label ?? 'All sports',
+                selected: f.sport != null,
+                options: [
+                  (null, 'All sports'),
+                  for (final sp in sports) (sp, sp.label),
+                ],
+                onPick: (v) => setState(() => _filter = v == null
+                    ? _filter.copyWith(clearSport: true)
+                    : _filter.copyWith(sport: v)),
+              ),
+              _menuChip<DistanceBand>(
+                key: 'filter-distance',
+                label: f.distance.label,
+                selected: f.distance != DistanceBand.any,
+                options: [for (final b in DistanceBand.values) (b, b.label)],
+                onPick: (v) =>
+                    setState(() => _filter = _filter.copyWith(distance: v)),
+              ),
+              _menuChip<DateWindow>(
+                key: 'filter-date',
+                label: f.date.label,
+                selected: f.date != DateWindow.any,
+                options: [for (final w in DateWindow.values) (w, w.label)],
+                onPick: (v) => setState(() => _filter = _filter.copyWith(date: v)),
+              ),
+              _menuChip<ActivityTag?>(
+                key: 'filter-tag',
+                label: f.tag?.label ?? 'Any tag',
+                selected: f.tag != null,
+                options: [
+                  (null, 'Any tag'),
+                  for (final t in ActivityTag.values) (t, t.label),
+                ],
+                onPick: (v) => setState(() => _filter = v == null
+                    ? _filter.copyWith(clearTag: true)
+                    : _filter.copyWith(tag: v)),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -151,7 +270,12 @@ class _YouScreenState extends ConsumerState<YouScreen> {
                 ),
               ),
             ),
-            const ActivityListSliver(),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(
+                  AppSpace.lg, 0, AppSpace.lg, AppSpace.md),
+              sliver: SliverToBoxAdapter(child: _filterBar()),
+            ),
+            ActivityListSliver(filter: _filter, onClearFilters: _clearFilters),
           ] else
             const _ShoesSliver(),
           const SliverToBoxAdapter(child: SizedBox(height: AppSpace.xxl)),

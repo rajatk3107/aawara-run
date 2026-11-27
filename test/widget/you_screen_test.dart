@@ -129,4 +129,50 @@ void main() {
     final saved = await tester.runAsync(() => ProfileRepository(db).load());
     expect(saved!.weightKg, isNull);
   });
+
+  Future<void> addActivity(WidgetTester tester, String id, String name,
+          {String sport = 'run'}) =>
+      tester.runAsync(() => db.into(db.activities).insert(
+            ActivitiesCompanion.insert(
+              id: id,
+              name: Value(name),
+              startedAt: DateTime(2026, 11, 1, 7),
+              distanceMeters: const Value(5000),
+              sportType: Value(sport),
+            ),
+          ));
+
+  testWidgets('search narrows the list and a no-match offers to clear',
+      (tester) async {
+    await addActivity(tester, 'a', 'Tempo Tuesday');
+    await addActivity(tester, 'b', 'Easy Sunday');
+    await pumpYou(tester);
+    final search = find.byKey(const Key('activity-search'));
+    await tester.enterText(search, '  TEMPO ');
+    await settle(tester);
+    expect(find.text('Tempo Tuesday'), findsOneWidget);
+    expect(find.text('Easy Sunday'), findsNothing);
+
+    await tester.enterText(search, 'zzz');
+    await settle(tester);
+    expect(find.text('No activities match'), findsOneWidget);
+    await tester.tap(find.text('Clear filters'));
+    await settle(tester);
+    expect(find.text('Tempo Tuesday'), findsOneWidget);
+    expect(find.text('Easy Sunday'), findsOneWidget);
+  });
+
+  testWidgets('the sport chip lists only your sports and filters by one',
+      (tester) async {
+    await addActivity(tester, 'a', 'Run a');
+    await addActivity(tester, 'b', 'Ride b', sport: 'ride');
+    await pumpYou(tester);
+    await tester.tap(find.byKey(const Key('filter-sport')));
+    await tester.pumpAndSettle();
+    expect(find.text('Walk'), findsNothing);
+    await tester.tap(find.text('Ride').last);
+    await settle(tester);
+    expect(find.text('Ride b'), findsOneWidget);
+    expect(find.text('Run a'), findsNothing);
+  });
 }
