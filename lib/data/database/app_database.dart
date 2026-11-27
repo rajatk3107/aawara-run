@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
 part 'tables.dart';
@@ -23,6 +26,9 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
   AppDatabase.forTesting(super.executor);
+
+  /// Opens a database file directly, e.g. a backup copy being restored.
+  AppDatabase.file(File file) : super(NativeDatabase(file));
 
   @override
   int get schemaVersion => 3;
