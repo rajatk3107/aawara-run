@@ -11,6 +11,7 @@ import '../widgets/goal_sheet.dart';
 import '../widgets/progress_chart.dart';
 import '../widgets/streak_calendar_sheet.dart';
 import 'best_efforts_screen.dart';
+import 'monthly_recap_screen.dart';
 import 'training_log_screen.dart';
 
 const _rangeLabels = {
@@ -74,6 +75,31 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
                 const SizedBox(width: AppSpace.md),
                 Expanded(child: _logCard()),
               ],
+            ),
+            const SizedBox(height: AppSpace.md),
+            AppCard(
+              key: const Key('recap-card'),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => const MonthlyRecapScreen())),
+              child: Row(
+                children: [
+                  const Icon(Icons.auto_awesome_rounded,
+                      color: AppColors.lime, size: 20),
+                  const SizedBox(width: AppSpace.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Monthly recap', style: AppText.bodyStrong),
+                        Text('Your month as a story to share',
+                            style: AppText.caption),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right_rounded,
+                      color: AppColors.textTertiary),
+                ],
+              ),
             ),
             const SizedBox(height: AppSpace.xl),
             SectionHeader(

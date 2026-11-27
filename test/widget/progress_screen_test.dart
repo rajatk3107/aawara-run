@@ -5,6 +5,7 @@ import 'package:aawara_run/data/repositories/goal_repository.dart';
 import 'package:aawara_run/domain/models/goal.dart';
 import 'package:aawara_run/presentation/screens/best_efforts_screen.dart';
 import 'package:aawara_run/presentation/screens/home_screen.dart';
+import 'package:aawara_run/presentation/screens/monthly_recap_screen.dart';
 import 'package:aawara_run/presentation/screens/progress_screen.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
@@ -190,6 +191,16 @@ void main() {
             of: find.byType(AppBar), matching: find.text('Training log')),
         findsOneWidget);
     expect(find.byKey(const Key('log-bubble')), findsNWidgets(3));
+  });
+
+  testWidgets('the monthly recap card opens the recap', (tester) async {
+    await tester.runAsync(() => run('a', DateTime(2026, 11, 25, 7)));
+    await pump(tester, const ProgressScreen());
+    final card = find.byKey(const Key('recap-card'));
+    await tester.ensureVisible(card);
+    await tester.tap(card);
+    await settle(tester);
+    expect(find.byType(MonthlyRecapScreen), findsOneWidget);
   });
 
   testWidgets('Home shows the streak and the first goal', (tester) async {
