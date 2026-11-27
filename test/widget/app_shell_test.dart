@@ -33,6 +33,7 @@ void main() {
     container = ProviderContainer(overrides: [
       databaseProvider.overrideWithValue(db),
       locationSourceFactoryProvider.overrideWithValue(_GrantedSilentSource.new),
+      startupRecordsCheckProvider.overrideWithValue(false),
     ]);
   });
 
@@ -110,5 +111,34 @@ void main() {
     await tester.runAsync(
         () => container.read(runControllerProvider).discard());
     await tester.pump(const Duration(milliseconds: 300));
+  });
+
+  testWidgets('on start the shell repairs a record left by a deleted run',
+      (tester) async {
+    container.dispose();
+    container = ProviderContainer(overrides: [
+      databaseProvider.overrideWithValue(db),
+      locationSourceFactoryProvider.overrideWithValue(_GrantedSilentSource.new),
+    ]);
+    await tester.runAsync(() => db.into(db.personalRecords).insert(
+          PersonalRecordsCompanion.insert(
+            distanceMeters: 1000,
+            label: '1K',
+            bestSeconds: 300,
+            achievedAt: DateTime(2026, 11, 6),
+            activityId: 'deleted-run',
+          ),
+        ));
+    await pumpShell(tester);
+    var left = 1;
+    for (var i = 0; i < 100 && left > 0; i++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump();
+      left = (await tester.runAsync(
+              () => db.select(db.personalRecords).get()))!
+          .length;
+    }
+    expect(left, 0);
   });
 }

@@ -82,6 +82,24 @@ class RecordsService {
     return replayed;
   }
 
+  /// Bump when the PR ladder or the effort maths change, so every existing
+  /// install rebuilds its records once after updating.
+  static const int recordsVersion = 1;
+
+  /// Rebuilds records if this database predates [recordsVersion] or holds a
+  /// record for a run that no longer exists (older builds deleted runs
+  /// without touching their records). Returns whether it rebuilt.
+  Future<bool> ensureConsistent({
+    List<double> customDistances = const [],
+    void Function(int done, int total)? onProgress,
+  }) async {
+    final stale = await prs.recordsVersion() < recordsVersion;
+    if (!stale && !await prs.hasOrphanRecords()) return false;
+    await rebuildAll(customDistances: customDistances, onProgress: onProgress);
+    await prs.setRecordsVersion(recordsVersion);
+    return true;
+  }
+
   /// Deletes an activity. If it counted toward records, they're rebuilt so
   /// a PR it held falls back to the next-best effort.
   Future<void> deleteActivity(String id,

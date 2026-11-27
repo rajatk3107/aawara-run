@@ -167,4 +167,38 @@ void main() {
       expect(seen[i].$1, greaterThanOrEqualTo(seen[i - 1].$1));
     }
   });
+
+  test('a record pointing at a deleted run is repaired by the check',
+      () async {
+    final sim = SimRoute(startLat: 12.9716, startLon: 77.5946);
+    final slow = await record(sim.straight(
+        meters: 1200, paceSecondsPerKm: 330, startAt: DateTime(2026, 11, 1, 7)));
+    final fast = await record(sim.straight(
+        meters: 1200, paceSecondsPerKm: 300, startAt: DateTime(2026, 11, 8, 7)));
+    expect(await service.ensureConsistent(), isTrue,
+        reason: 'first check after updating');
+    expect(await service.ensureConsistent(), isFalse,
+        reason: 'nothing to repair');
+
+    // Older builds deleted the run without touching its records.
+    await activities.delete(fast);
+    expect(await service.ensureConsistent(), isTrue);
+    final holder =
+        (await prs.all()).firstWhere((p) => p.label == '1K').activityId;
+    expect(holder, slow);
+  });
+
+  test('the first check after updating fills in new PR distances', () async {
+    final sim = SimRoute(startLat: 12.9716, startLon: 77.5946);
+    await record(sim.straight(meters: 1200, paceSecondsPerKm: 300));
+    // A database from before 400 m was on the PR ladder.
+    await db.customStatement(
+        'DELETE FROM best_efforts WHERE distance_meters < 500');
+    await db.customStatement(
+        'DELETE FROM personal_records WHERE distance_meters < 500');
+    expect((await prs.all()).map((p) => p.label), isNot(contains('400M')));
+
+    expect(await service.ensureConsistent(), isTrue);
+    expect((await prs.all()).map((p) => p.label), contains('400M'));
+  });
 }

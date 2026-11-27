@@ -147,4 +147,11 @@ void main() {
     expect(find.descendant(of: find.byType(ShareCard), matching: find.text('5K')),
         findsOneWidget);
   });
+
+  test('the best-over-time line sits mid-chart when the best never changed',
+      () {
+    expect(progressionY(382, fast: 382, slow: 382, height: 140), 70);
+    expect(progressionY(300, fast: 300, slow: 400, height: 140), 12);
+    expect(progressionY(400, fast: 300, slow: 400, height: 140), 128);
+  });
 }

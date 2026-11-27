@@ -47,6 +47,10 @@ final settingsRepositoryProvider = Provider<SettingsRepository>((ref) {
   return SettingsRepository(ref.watch(databaseProvider));
 });
 
+/// Whether the app checks and repairs records on start. Tests that don't
+/// exercise it turn it off.
+final startupRecordsCheckProvider = Provider<bool>((ref) => true);
+
 final recordsServiceProvider = Provider<RecordsService>((ref) {
   return RecordsService(
     activities: ref.watch(activityRepositoryProvider),

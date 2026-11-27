@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../application/providers.dart';
 import '../core/theme/app_theme.dart';
 import 'app_tabs.dart';
 import 'screens/heatmap_screen.dart';
@@ -9,6 +10,7 @@ import 'screens/progress_screen.dart';
 import 'screens/run_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/you_screen.dart';
+import 'widgets/rebuild_progress.dart';
 
 /// Index of the currently selected bottom-navigation tab.
 ///
@@ -27,6 +29,31 @@ class AppShell extends ConsumerStatefulWidget {
 
 class _AppShellState extends ConsumerState<AppShell> {
   int _index = AppTab.home;
+
+  @override
+  void initState() {
+    super.initState();
+    if (ref.read(startupRecordsCheckProvider)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _checkRecords());
+    }
+  }
+
+  /// Repairs records left inconsistent by older builds; a no-op otherwise.
+  Future<void> _checkRecords() async {
+    try {
+      final settings = await ref.read(settingsProvider.future);
+      if (!mounted) return;
+      await withRebuildProgress(
+        context,
+        (onProgress) => ref.read(recordsServiceProvider).ensureConsistent(
+              customDistances: settings.customPrDistances,
+              onProgress: onProgress,
+            ),
+      );
+    } catch (_) {
+      // Never block start-up; Settings › Rebuild records is the fallback.
+    }
+  }
 
   static const _tabs = [
     _TabSpec('Home', Icons.home_outlined, Icons.home_rounded),

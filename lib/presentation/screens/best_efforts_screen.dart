@@ -360,6 +360,14 @@ class _Empty extends ConsumerWidget {
   }
 }
 
+/// Vertical position for a best time: faster sits higher, with 12 px of
+/// margin. When the best never changed, the line sits mid-chart.
+double progressionY(int seconds,
+    {required double fast, required double slow, required double height}) {
+  if ((slow - fast).abs() < 1) return height / 2;
+  return 12 + (height - 24) * ((seconds - fast) / (slow - fast));
+}
+
 /// Best-so-far time across dates: a step line that only ever improves.
 class _ProgressionPainter extends CustomPainter {
   _ProgressionPainter(this.efforts);
@@ -381,13 +389,11 @@ class _ProgressionPainter extends CustomPainter {
     final t1 = points.last.$1.millisecondsSinceEpoch.toDouble();
     final slow = points.first.$2.toDouble();
     final fast = points.last.$2.toDouble();
-    final span = (slow - fast).abs() < 1 ? 1.0 : slow - fast;
     Offset at((DateTime, int) p) => Offset(
           t1 == t0
               ? size.width / 2
               : size.width * (p.$1.millisecondsSinceEpoch - t0) / (t1 - t0),
-          // Faster (smaller) times sit higher.
-          12 + (size.height - 24) * ((p.$2 - fast) / span),
+          progressionY(p.$2, fast: fast, slow: slow, height: size.height),
         );
 
     final grid = Paint()

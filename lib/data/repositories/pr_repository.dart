@@ -140,6 +140,30 @@ class PrRepository {
   /// Recomputes every PR from stored activities.
   ///
   /// Used by the "rebuild records" maintenance action and after a restore.
+  static const _versionKey = 'records_version';
+
+  /// Which records format this database was last rebuilt with (0 = never).
+  Future<int> recordsVersion() async {
+    final row = await (_db.select(_db.userSettings)
+          ..where((s) => s.key.equals(_versionKey)))
+        .getSingleOrNull();
+    return int.tryParse(row?.value ?? '') ?? 0;
+  }
+
+  Future<void> setRecordsVersion(int version) =>
+      _db.into(_db.userSettings).insertOnConflictUpdate(
+          UserSettingsCompanion.insert(key: _versionKey, value: '$version'));
+
+  /// Whether any record points at an activity that no longer exists.
+  Future<bool> hasOrphanRecords() async {
+    final row = await _db.customSelect(
+      'SELECT COUNT(*) AS n FROM personal_records p '
+      'WHERE NOT EXISTS (SELECT 1 FROM activities a WHERE a.id = p.activity_id)',
+      readsFrom: {_db.personalRecords, _db.activities},
+    ).getSingle();
+    return row.read<int>('n') > 0;
+  }
+
   Future<void> clear() async {
     await _db.transaction(() async {
       await _db.delete(_db.personalRecords).go();
