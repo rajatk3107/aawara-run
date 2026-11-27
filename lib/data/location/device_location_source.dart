@@ -61,15 +61,21 @@ class DeviceLocationSource implements LocationSource {
   /// of the tap silently doing nothing.
   Future<bool> ensurePermission() async {
     try {
-      final servicesOn = await Geolocator.isLocationServiceEnabled()
-          .timeout(_permissionTimeout, onTimeout: () => false);
+      final servicesOn = await Geolocator.isLocationServiceEnabled().timeout(
+        _permissionTimeout,
+        onTimeout: () => false,
+      );
       if (!servicesOn) return false;
 
-      var permission = await Geolocator.checkPermission()
-          .timeout(_permissionTimeout, onTimeout: () => LocationPermission.denied);
+      var permission = await Geolocator.checkPermission().timeout(
+        _permissionTimeout,
+        onTimeout: () => LocationPermission.denied,
+      );
       if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission()
-            .timeout(_permissionTimeout, onTimeout: () => LocationPermission.denied);
+        permission = await Geolocator.requestPermission().timeout(
+          _permissionTimeout,
+          onTimeout: () => LocationPermission.denied,
+        );
       }
       return permission == LocationPermission.always ||
           permission == LocationPermission.whileInUse;
@@ -109,25 +115,24 @@ class DeviceLocationSource implements LocationSource {
       allowBackgroundLocationUpdates: true,
     );
 
-    _positionSub = Geolocator.getPositionStream(
-      locationSettings:
-          Platform.isAndroid ? androidSettings : appleSettings,
-    ).listen(
-      (position) {
-        _controller.add(
-          GpsPoint(
-            lat: position.latitude,
-            lon: position.longitude,
-            timestamp: position.timestamp,
-            altitude: position.altitude,
-            accuracy: position.accuracy,
-            speed: position.speed,
-            bearing: position.heading,
-          ),
-        );
-      },
-      onError: (Object _) {},
-    );
+    _positionSub =
+        Geolocator.getPositionStream(
+          locationSettings: Platform.isAndroid
+              ? androidSettings
+              : appleSettings,
+        ).listen((position) {
+          _controller.add(
+            GpsPoint(
+              lat: position.latitude,
+              lon: position.longitude,
+              timestamp: position.timestamp,
+              altitude: position.altitude,
+              accuracy: position.accuracy,
+              speed: position.speed,
+              bearing: position.heading,
+            ),
+          );
+        }, onError: (Object _) {});
   }
 
   @override

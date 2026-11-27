@@ -21,6 +21,7 @@ class SettingsRepository {
   static const _kAutoPauseRide = 'auto_pause_ride';
   static const _kAudioCueInterval = 'audio_cue_interval';
   static const _kAnnounceStatus = 'announce_status';
+  static const _kKeepScreenOn = 'keep_screen_on';
 
   Future<Map<String, String>> _all() async {
     final rows = await _db.select(_db.userSettings).get();
@@ -28,7 +29,9 @@ class SettingsRepository {
   }
 
   Future<void> _set(String key, String value) async {
-    await _db.into(_db.userSettings).insertOnConflictUpdate(
+    await _db
+        .into(_db.userSettings)
+        .insertOnConflictUpdate(
           UserSettingsCompanion.insert(key: key, value: value),
         );
   }
@@ -58,6 +61,7 @@ class SettingsRepository {
       audioCueIntervalMeters:
           double.tryParse(map[_kAudioCueInterval] ?? '') ?? 1000,
       announceStatus: map[_kAnnounceStatus] != 'false',
+      keepScreenOn: map[_kKeepScreenOn] != 'false',
     );
   }
 
@@ -70,17 +74,14 @@ class SettingsRepository {
       _kMilestoneNotifications,
       settings.milestoneNotifications.toString(),
     );
-    await _set(
-      _kCustomPrDistances,
-      settings.customPrDistances.join(','),
-    );
+    await _set(_kCustomPrDistances, settings.customPrDistances.join(','));
     await _set(_kMapStyle, settings.mapStyle.name);
     await _set(_kUseOnlineMaps, settings.useOnlineMaps.toString());
     await _set(_kAutoPauseRun, settings.autoPauseRun.toString());
     await _set(_kAutoPauseRide, settings.autoPauseRide.toString());
-    await _set(
-        _kAudioCueInterval, settings.audioCueIntervalMeters.toString());
+    await _set(_kAudioCueInterval, settings.audioCueIntervalMeters.toString());
     await _set(_kAnnounceStatus, settings.announceStatus.toString());
+    await _set(_kKeepScreenOn, settings.keepScreenOn.toString());
   }
 
   Future<bool> isOnboarded() async {

@@ -9,10 +9,16 @@ class DocumentPicker {
   static const _channel = MethodChannel('aawara/files');
 
   /// Asks where to save [path] as [name]; false when the user cancels.
-  Future<bool> saveAs(String path,
-      {required String name, String mime = 'application/zip'}) async {
-    final saved = await _channel.invokeMethod<bool>(
-        'saveAs', {'path': path, 'name': name, 'mime': mime});
+  Future<bool> saveAs(
+    String path, {
+    required String name,
+    String mime = 'application/zip',
+  }) async {
+    final saved = await _channel.invokeMethod<bool>('saveAs', {
+      'path': path,
+      'name': name,
+      'mime': mime,
+    });
     return saved ?? false;
   }
 
@@ -24,6 +30,5 @@ class DocumentPicker {
       'application/x-zip-compressed',
       'application/octet-stream',
     ],
-  }) =>
-      _channel.invokeMethod<String>('open', {'mimes': mimes});
+  }) => _channel.invokeMethod<String>('open', {'mimes': mimes});
 }

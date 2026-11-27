@@ -34,7 +34,9 @@ class GearRepository {
     final id = const Uuid().v4();
     await _db.transaction(() async {
       if (makeDefault) await _clearDefault();
-      await _db.into(_db.gear).insert(
+      await _db
+          .into(_db.gear)
+          .insert(
             GearCompanion.insert(
               id: id,
               name: name.trim(),
@@ -60,18 +62,21 @@ class GearRepository {
   Future<void> setDefault(String id) async {
     await _db.transaction(() async {
       await _clearDefault();
-      await (_db.update(_db.gear)..where((g) => g.id.equals(id)))
-          .write(const GearCompanion(isDefault: Value(true)));
+      await (_db.update(_db.gear)..where((g) => g.id.equals(id))).write(
+        const GearCompanion(isDefault: Value(true)),
+      );
     });
   }
 
-  Future<void> retire(String id) => (_db.update(_db.gear)
-        ..where((g) => g.id.equals(id)))
-      .write(GearCompanion(retiredAt: Value(DateTime.now())));
+  Future<void> retire(String id) =>
+      (_db.update(_db.gear)..where((g) => g.id.equals(id))).write(
+        GearCompanion(retiredAt: Value(DateTime.now())),
+      );
 
-  Future<void> unretire(String id) => (_db.update(_db.gear)
-        ..where((g) => g.id.equals(id)))
-      .write(const GearCompanion(retiredAt: Value(null)));
+  Future<void> unretire(String id) =>
+      (_db.update(_db.gear)..where((g) => g.id.equals(id))).write(
+        const GearCompanion(retiredAt: Value(null)),
+      );
 
   /// Removes the gear. Activities that used it are kept; their gear link
   /// is cleared first so nothing points at a missing row.
@@ -96,32 +101,36 @@ class GearRepository {
   /// Shoes with their total distance, active first then by name.
   Stream<List<GearWithDistance>> watchShoes({bool includeRetired = false}) {
     final used = _db.activities.distanceMeters.sum();
-    final query = _db.select(_db.gear).join([
-      leftOuterJoin(
-        _db.activities,
-        _db.activities.gearId.equalsExp(_db.gear.id),
-        useColumns: false,
-      ),
-    ])
-      ..addColumns([used])
-      ..groupBy([_db.gear.id])
-      ..orderBy([
-        OrderingTerm.asc(_db.gear.retiredAt.isNotNull()),
-        OrderingTerm.asc(_db.gear.name),
-      ]);
+    final query =
+        _db.select(_db.gear).join([
+            leftOuterJoin(
+              _db.activities,
+              _db.activities.gearId.equalsExp(_db.gear.id),
+              useColumns: false,
+            ),
+          ])
+          ..addColumns([used])
+          ..groupBy([_db.gear.id])
+          ..orderBy([
+            OrderingTerm.asc(_db.gear.retiredAt.isNotNull()),
+            OrderingTerm.asc(_db.gear.name),
+          ]);
     if (!includeRetired) query.where(_db.gear.retiredAt.isNull());
 
-    return query.watch().map((rows) => [
-          for (final r in rows)
-            GearWithDistance(
-              gear: r.readTable(_db.gear),
-              totalMeters:
-                  r.readTable(_db.gear).startingMeters + (r.read(used) ?? 0),
-            ),
-        ]);
+    return query.watch().map(
+      (rows) => [
+        for (final r in rows)
+          GearWithDistance(
+            gear: r.readTable(_db.gear),
+            totalMeters:
+                r.readTable(_db.gear).startingMeters + (r.read(used) ?? 0),
+          ),
+      ],
+    );
   }
 
-  Future<void> _clearDefault() => (_db.update(_db.gear)
-        ..where((g) => g.isDefault.equals(true)))
-      .write(const GearCompanion(isDefault: Value(false)));
+  Future<void> _clearDefault() =>
+      (_db.update(_db.gear)..where((g) => g.isDefault.equals(true))).write(
+        const GearCompanion(isDefault: Value(false)),
+      );
 }

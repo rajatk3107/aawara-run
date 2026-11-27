@@ -59,7 +59,8 @@ class TileSource {
         'https://server.arcgisonline.com/ArcGIS/rest/services/'
         'Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
     attribution: 'Tiles © Esri — Esri, DeLorme, NAVTEQ',
-    attributionUrl: 'https://www.esri.com/en-us/arcgis/products/'
+    attributionUrl:
+        'https://www.esri.com/en-us/arcgis/products/'
         'arcgis-living-atlas/mapping-basemaps',
     maxZoom: 16,
     dark: true,
@@ -90,10 +91,10 @@ class TileSource {
   static const all = [esriDark, osm, openTopo];
 
   static TileSource forStyle(MapStyle style) => switch (style) {
-        MapStyle.dark => esriDark,
-        MapStyle.light => osm,
-        MapStyle.terrain => openTopo,
-      };
+    MapStyle.dark => esriDark,
+    MapStyle.light => osm,
+    MapStyle.terrain => openTopo,
+  };
 
   static TileSource byId(String id) =>
       all.firstWhere((s) => s.id == id, orElse: () => esriDark);

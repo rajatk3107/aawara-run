@@ -79,6 +79,15 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                   const _Divider(),
                   _SwitchRow(
+                    key: const Key('setting-keep-awake'),
+                    label: 'Keep screen on while recording',
+                    subtitle: 'Stops the phone sleeping mid-run',
+                    value: settings.keepScreenOn,
+                    onChanged: (v) =>
+                        notifier.mutate((s) => s.copyWith(keepScreenOn: v)),
+                  ),
+                  const _Divider(),
+                  _SwitchRow(
                     label: 'Automatic loop detection',
                     subtitle: 'Detect when you return to your starting point',
                     value: settings.autoLoopDetection,
@@ -198,8 +207,9 @@ class SettingsScreen extends ConsumerWidget {
                         (onProgress) => ref
                             .read(recordsServiceProvider)
                             .rebuildAll(
-                                customDistances: custom,
-                                onProgress: onProgress),
+                              customDistances: custom,
+                              onProgress: onProgress,
+                            ),
                       );
                       messenger.showSnackBar(
                         SnackBar(
@@ -224,7 +234,8 @@ class SettingsScreen extends ConsumerWidget {
                     key: const Key('backup-now'),
                     label: 'Back up now',
                     subtitle: lastBackupLabel(
-                        ref.watch(lastBackupProvider).valueOrNull),
+                      ref.watch(lastBackupProvider).valueOrNull,
+                    ),
                     icon: Icons.backup_outlined,
                     onTap: () => runBackup(context, ref),
                   ),

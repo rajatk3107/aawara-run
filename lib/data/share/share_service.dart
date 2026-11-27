@@ -27,15 +27,20 @@ String safeFileStem(String name) {
   return stem.isEmpty ? 'activity' : stem;
 }
 
-typedef SheetSharer = Future<void> Function(String path,
-    {String? text, String mime});
+typedef SheetSharer =
+    Future<void> Function(String path, {String? text, String mime});
 
-Future<void> _systemSheet(String path,
-    {String? text, String mime = 'image/png'}) async {
-  await SharePlus.instance.share(ShareParams(
-    files: [XFile(path, mimeType: mime)],
-    text: text,
-  ));
+Future<void> _systemSheet(
+  String path, {
+  String? text,
+  String mime = 'image/png',
+}) async {
+  await SharePlus.instance.share(
+    ShareParams(
+      files: [XFile(path, mimeType: mime)],
+      text: text,
+    ),
+  );
 }
 
 /// Sends exported files to Instagram, WhatsApp, the gallery or the share
@@ -47,8 +52,8 @@ class ShareService {
     SheetSharer? sheet,
     Future<Directory> Function()? tempDir,
     this.facebookAppId = config.facebookAppId,
-  })  : _sheet = sheet ?? _systemSheet,
-        _tempDir = tempDir ?? getTemporaryDirectory;
+  }) : _sheet = sheet ?? _systemSheet,
+       _tempDir = tempDir ?? getTemporaryDirectory;
 
   static const _channel = MethodChannel('aawara/share');
 
@@ -82,8 +87,11 @@ class ShareService {
     }
   }
 
-  Future<ShareOutcome> shareSheet(String path,
-      {String? text, String mime = 'image/png'}) async {
+  Future<ShareOutcome> shareSheet(
+    String path, {
+    String? text,
+    String mime = 'image/png',
+  }) async {
     await _sheet(path, text: text, mime: mime);
     return ShareOutcome.sheet;
   }

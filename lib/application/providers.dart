@@ -8,6 +8,7 @@ import '../application/share_data_loader.dart';
 import '../data/backup/backup_service.dart';
 import '../data/backup/document_picker.dart';
 import '../data/database/app_database.dart';
+import '../data/device/screen_awake.dart';
 import '../data/location/device_location_source.dart';
 import '../data/maps/tile_cache.dart';
 import '../data/maps/tile_sources.dart';
@@ -585,3 +586,6 @@ void reloadAllData(WidgetRef ref) {
     ref.invalidate(p);
   }
 }
+
+/// Keeps the screen on while recording. Overridden in tests.
+final screenAwakeProvider = Provider<ScreenAwake>((ref) => const ScreenAwake());

@@ -3,7 +3,11 @@ import '../database/app_database.dart';
 /// The local athlete profile. There are no accounts; this is only used to
 /// personalise the app and share cards, and weight improves calories.
 class Profile {
-  const Profile({this.displayName = defaultName, this.photoPath, this.weightKg});
+  const Profile({
+    this.displayName = defaultName,
+    this.photoPath,
+    this.weightKg,
+  });
 
   static const String defaultName = 'Runner';
   static const double minWeightKg = 20;
@@ -36,9 +40,9 @@ class ProfileRepository {
   static const _kWeight = 'profile.weight';
 
   Future<Profile> load() async {
-    final rows = await (_db.select(_db.userSettings)
-          ..where((s) => s.key.isIn([_kName, _kPhoto, _kWeight])))
-        .get();
+    final rows = await (_db.select(
+      _db.userSettings,
+    )..where((s) => s.key.isIn([_kName, _kPhoto, _kWeight]))).get();
     final map = {for (final r in rows) r.key: r.value};
     final name = map[_kName];
     return Profile(
@@ -67,15 +71,17 @@ class ProfileRepository {
     });
   }
 
-  Future<void> _put(String key, String value) =>
-      _db.into(_db.userSettings).insertOnConflictUpdate(
-            UserSettingsCompanion.insert(key: key, value: value),
-          );
+  Future<void> _put(String key, String value) => _db
+      .into(_db.userSettings)
+      .insertOnConflictUpdate(
+        UserSettingsCompanion.insert(key: key, value: value),
+      );
 
   Future<void> _putOrDelete(String key, String? value) async {
     if (value == null || value.isEmpty) {
-      await (_db.delete(_db.userSettings)..where((s) => s.key.equals(key)))
-          .go();
+      await (_db.delete(
+        _db.userSettings,
+      )..where((s) => s.key.equals(key))).go();
     } else {
       await _put(key, value);
     }

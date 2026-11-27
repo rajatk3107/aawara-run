@@ -22,9 +22,7 @@ class MemoryCacheStore extends CacheStore {
     RegExp pathPattern, {
     Map<String, String?>? queryParams,
   }) async {
-    return _entries.values
-        .where((e) => pathPattern.hasMatch(e.url))
-        .toList();
+    return _entries.values.where((e) => pathPattern.hasMatch(e.url)).toList();
   }
 
   @override

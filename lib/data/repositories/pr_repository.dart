@@ -13,9 +13,9 @@ class PrRepository {
 
   /// Current PR for every configured distance.
   Future<List<PersonalRecord>> all() async {
-    final rows = await (_db.select(_db.personalRecords)
-          ..orderBy([(t) => OrderingTerm.asc(t.distanceMeters)]))
-        .get();
+    final rows = await (_db.select(
+      _db.personalRecords,
+    )..orderBy([(t) => OrderingTerm.asc(t.distanceMeters)])).get();
     return rows.map(_toRecord).toList();
   }
 
@@ -27,15 +27,15 @@ class PrRepository {
   }
 
   PersonalRecord _toRecord(PersonalRecordRow r) => PersonalRecord(
-        distanceMeters: r.distanceMeters,
-        label: r.label,
-        bestSeconds: r.bestSeconds,
-        achievedAt: r.achievedAt,
-        activityId: r.activityId,
-        previousBestSeconds: r.previousBestSeconds,
-        previousAchievedAt: r.previousAchievedAt,
-        startMetersInActivity: r.startMetersInActivity,
-      );
+    distanceMeters: r.distanceMeters,
+    label: r.label,
+    bestSeconds: r.bestSeconds,
+    achievedAt: r.achievedAt,
+    activityId: r.activityId,
+    previousBestSeconds: r.previousBestSeconds,
+    previousAchievedAt: r.previousAchievedAt,
+    startMetersInActivity: r.startMetersInActivity,
+  );
 
   /// Best known time per distance, keyed by rounded metres.
   Future<Map<int, int>> bestTimes() async {
@@ -61,9 +61,9 @@ class PrRepository {
         final seconds = effort.seconds;
         if (seconds <= 0) continue;
 
-        final existing = await (_db.select(_db.personalRecords)
-              ..where((t) => t.distanceMeters.equals(meters)))
-            .getSingleOrNull();
+        final existing = await (_db.select(
+          _db.personalRecords,
+        )..where((t) => t.distanceMeters.equals(meters))).getSingleOrNull();
 
         if (existing != null && existing.bestSeconds <= seconds) continue;
 
@@ -71,7 +71,9 @@ class PrRepository {
         final previousBest = existing?.bestSeconds;
         final previousAt = existing?.achievedAt;
 
-        await _db.into(_db.personalRecords).insert(
+        await _db
+            .into(_db.personalRecords)
+            .insert(
               PersonalRecordsCompanion.insert(
                 distanceMeters: meters,
                 label: label,
@@ -85,7 +87,9 @@ class PrRepository {
               mode: InsertMode.insertOrReplace,
             );
 
-        await _db.into(_db.personalRecordHistory).insert(
+        await _db
+            .into(_db.personalRecordHistory)
+            .insert(
               PersonalRecordHistoryCompanion.insert(
                 distanceMeters: meters,
                 label: label,
@@ -119,10 +123,11 @@ class PrRepository {
 
   /// Full change history for a distance, newest first.
   Future<List<PersonalRecord>> history(double distanceMeters) async {
-    final rows = await (_db.select(_db.personalRecordHistory)
-          ..where((t) => t.distanceMeters.equals(distanceMeters))
-          ..orderBy([(t) => OrderingTerm.desc(t.achievedAt)]))
-        .get();
+    final rows =
+        await (_db.select(_db.personalRecordHistory)
+              ..where((t) => t.distanceMeters.equals(distanceMeters))
+              ..orderBy([(t) => OrderingTerm.desc(t.achievedAt)]))
+            .get();
     return rows
         .map(
           (r) => PersonalRecord(
@@ -144,23 +149,27 @@ class PrRepository {
 
   /// Which records format this database was last rebuilt with (0 = never).
   Future<int> recordsVersion() async {
-    final row = await (_db.select(_db.userSettings)
-          ..where((s) => s.key.equals(_versionKey)))
-        .getSingleOrNull();
+    final row = await (_db.select(
+      _db.userSettings,
+    )..where((s) => s.key.equals(_versionKey))).getSingleOrNull();
     return int.tryParse(row?.value ?? '') ?? 0;
   }
 
-  Future<void> setRecordsVersion(int version) =>
-      _db.into(_db.userSettings).insertOnConflictUpdate(
-          UserSettingsCompanion.insert(key: _versionKey, value: '$version'));
+  Future<void> setRecordsVersion(int version) => _db
+      .into(_db.userSettings)
+      .insertOnConflictUpdate(
+        UserSettingsCompanion.insert(key: _versionKey, value: '$version'),
+      );
 
   /// Whether any record points at an activity that no longer exists.
   Future<bool> hasOrphanRecords() async {
-    final row = await _db.customSelect(
-      'SELECT COUNT(*) AS n FROM personal_records p '
-      'WHERE NOT EXISTS (SELECT 1 FROM activities a WHERE a.id = p.activity_id)',
-      readsFrom: {_db.personalRecords, _db.activities},
-    ).getSingle();
+    final row = await _db
+        .customSelect(
+          'SELECT COUNT(*) AS n FROM personal_records p '
+          'WHERE NOT EXISTS (SELECT 1 FROM activities a WHERE a.id = p.activity_id)',
+          readsFrom: {_db.personalRecords, _db.activities},
+        )
+        .getSingle();
     return row.read<int>('n') > 0;
   }
 

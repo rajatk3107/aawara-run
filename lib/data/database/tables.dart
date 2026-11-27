@@ -19,7 +19,8 @@ class Activities extends Table {
 
   RealColumn get elevationGain => real().withDefault(const Constant(0))();
   RealColumn get avgPaceSecondsPerKm => real().withDefault(const Constant(0))();
-  RealColumn get bestPaceSecondsPerKm => real().withDefault(const Constant(0))();
+  RealColumn get bestPaceSecondsPerKm =>
+      real().withDefault(const Constant(0))();
   RealColumn get avgSpeedKmh => real().withDefault(const Constant(0))();
   IntColumn get calories => integer().withDefault(const Constant(0))();
   IntColumn get loopCount => integer().withDefault(const Constant(0))();
@@ -101,8 +102,8 @@ class Gear extends Table {
 class GpsPoints extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get activityId => text().customConstraint(
-        'NOT NULL REFERENCES activities(id) ON DELETE CASCADE',
-      )();
+    'NOT NULL REFERENCES activities(id) ON DELETE CASCADE',
+  )();
   IntColumn get sequence => integer()();
   RealColumn get lat => real()();
   RealColumn get lon => real()();
@@ -127,8 +128,8 @@ class GpsPoints extends Table {
 class Splits extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get activityId => text().customConstraint(
-        'NOT NULL REFERENCES activities(id) ON DELETE CASCADE',
-      )();
+    'NOT NULL REFERENCES activities(id) ON DELETE CASCADE',
+  )();
   IntColumn get index => integer()();
 
   /// `km` or `mi`.
@@ -148,8 +149,8 @@ class Splits extends Table {
 class Laps extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get activityId => text().customConstraint(
-        'NOT NULL REFERENCES activities(id) ON DELETE CASCADE',
-      )();
+    'NOT NULL REFERENCES activities(id) ON DELETE CASCADE',
+  )();
   IntColumn get index => integer()();
   DateTimeColumn get startTime => dateTime()();
   DateTimeColumn get endTime => dateTime()();
@@ -168,8 +169,8 @@ class Laps extends Table {
 class Loops extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get activityId => text().customConstraint(
-        'NOT NULL REFERENCES activities(id) ON DELETE CASCADE',
-      )();
+    'NOT NULL REFERENCES activities(id) ON DELETE CASCADE',
+  )();
   IntColumn get index => integer()();
   DateTimeColumn get startTime => dateTime()();
   DateTimeColumn get endTime => dateTime()();
@@ -187,8 +188,8 @@ class Loops extends Table {
 class Milestones extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get activityId => text().customConstraint(
-        'NOT NULL REFERENCES activities(id) ON DELETE CASCADE',
-      )();
+    'NOT NULL REFERENCES activities(id) ON DELETE CASCADE',
+  )();
   RealColumn get meters => real()();
   TextColumn get label => text()();
   DateTimeColumn get crossedAt => dateTime()();
@@ -209,8 +210,8 @@ class Milestones extends Table {
 class BestEfforts extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get activityId => text().customConstraint(
-        'NOT NULL REFERENCES activities(id) ON DELETE CASCADE',
-      )();
+    'NOT NULL REFERENCES activities(id) ON DELETE CASCADE',
+  )();
   RealColumn get distanceMeters => real()();
   TextColumn get label => text()();
   IntColumn get seconds => integer()();
@@ -236,8 +237,8 @@ class PersonalRecords extends Table {
 
   @override
   List<Set<Column>> get uniqueKeys => [
-        {distanceMeters},
-      ];
+    {distanceMeters},
+  ];
 }
 
 /// Append-only history of PR changes.
@@ -269,8 +270,8 @@ class UserSettings extends Table {
 class ActivityPhotos extends Table {
   TextColumn get id => text()();
   TextColumn get activityId => text().customConstraint(
-        'NOT NULL REFERENCES activities(id) ON DELETE CASCADE',
-      )();
+    'NOT NULL REFERENCES activities(id) ON DELETE CASCADE',
+  )();
   TextColumn get path => text()();
   DateTimeColumn get addedAt => dateTime()();
   IntColumn get sortOrder => integer().withDefault(const Constant(0))();

@@ -12,7 +12,7 @@ import '../../domain/models/activity.dart';
 /// in a headless test).
 class VoiceAnnouncer {
   VoiceAnnouncer({FlutterTts Function()? factory})
-      : _factory = factory ?? FlutterTts.new;
+    : _factory = factory ?? FlutterTts.new;
 
   final FlutterTts Function() _factory;
   FlutterTts? _tts;

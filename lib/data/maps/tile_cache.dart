@@ -48,10 +48,7 @@ class TileCache {
 
     try {
       final dir = (await getApplicationSupportDirectory()).path;
-      final store = DbCacheStore(
-        databasePath: dir,
-        databaseName: 'tile_cache',
-      );
+      final store = DbCacheStore(databasePath: dir, databaseName: 'tile_cache');
       _instance = TileCache._(store, isPersistent: true);
       return _instance;
     } catch (error, stack) {
@@ -102,8 +99,10 @@ class TileCache {
   Future<List<CacheResponse>> _tileEntries() {
     // Matches every tile URL from the bundled providers.
     return store.getFromPath(
-      RegExp(r'https://(server\.arcgisonline\.com|tile\.openstreetmap\.org|'
-          r'[a-c]\.tile\.opentopomap\.org)/'),
+      RegExp(
+        r'https://(server\.arcgisonline\.com|tile\.openstreetmap\.org|'
+        r'[a-c]\.tile\.opentopomap\.org)/',
+      ),
     );
   }
 

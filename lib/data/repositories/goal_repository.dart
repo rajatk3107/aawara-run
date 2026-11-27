@@ -11,9 +11,9 @@ class GoalRepository {
   static const _key = 'goals';
 
   Future<List<Goal>> load() async {
-    final row = await (_db.select(_db.userSettings)
-          ..where((s) => s.key.equals(_key)))
-        .getSingleOrNull();
+    final row = await (_db.select(
+      _db.userSettings,
+    )..where((s) => s.key.equals(_key))).getSingleOrNull();
     if (row == null) return const [];
     try {
       final list = jsonDecode(row.value) as List;
@@ -26,11 +26,12 @@ class GoalRepository {
     }
   }
 
-  Future<void> save(List<Goal> goals) =>
-      _db.into(_db.userSettings).insertOnConflictUpdate(
-            UserSettingsCompanion.insert(
-              key: _key,
-              value: jsonEncode([for (final g in goals) g.toJson()]),
-            ),
-          );
+  Future<void> save(List<Goal> goals) => _db
+      .into(_db.userSettings)
+      .insertOnConflictUpdate(
+        UserSettingsCompanion.insert(
+          key: _key,
+          value: jsonEncode([for (final g in goals) g.toJson()]),
+        ),
+      );
 }

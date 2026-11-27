@@ -34,9 +34,15 @@ Future<ShareData?> loadShareData(
     avgPaceSecondsPerKm: row.avgPaceSecondsPerKm,
     avgSpeedKmh: row.avgSpeedKmh,
     calories: row.calories,
-    route: visibleRoute(points,
-        hideStartMeters: row.hideStartMeters, hideEndMeters: row.hideEndMeters),
-    splits: [for (final s in splits) if (!s.isPartial) s.duration],
+    route: visibleRoute(
+      points,
+      hideStartMeters: row.hideStartMeters,
+      hideEndMeters: row.hideEndMeters,
+    ),
+    splits: [
+      for (final s in splits)
+        if (!s.isPartial) s.duration,
+    ],
     prs: [
       for (final e in efforts)
         if (e.isPersonalRecord) SharePr(label: e.label, seconds: e.seconds),

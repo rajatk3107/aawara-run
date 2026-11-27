@@ -9,7 +9,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 /// and falls back to the offline renderer regardless of what this reports.
 class ConnectivityService {
   ConnectivityService({Connectivity? connectivity})
-      : _connectivity = connectivity ?? Connectivity();
+    : _connectivity = connectivity ?? Connectivity();
 
   final Connectivity _connectivity;
   StreamSubscription<List<ConnectivityResult>>? _sub;
@@ -31,16 +31,13 @@ class ConnectivityService {
       _online = true;
     }
 
-    _sub = _connectivity.onConnectivityChanged.listen(
-      (results) {
-        final next = _hasRoute(results);
-        if (next != _online) {
-          _online = next;
-          _controller.add(next);
-        }
-      },
-      onError: (Object _) {},
-    );
+    _sub = _connectivity.onConnectivityChanged.listen((results) {
+      final next = _hasRoute(results);
+      if (next != _online) {
+        _online = next;
+        _controller.add(next);
+      }
+    }, onError: (Object _) {});
   }
 
   bool _hasRoute(List<ConnectivityResult> results) {

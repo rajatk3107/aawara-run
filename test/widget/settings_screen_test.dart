@@ -18,7 +18,8 @@ void main() {
   Future<void> settle(WidgetTester tester) async {
     for (var i = 0; i < 4; i++) {
       await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 40)));
+        () => Future<void>.delayed(const Duration(milliseconds: 40)),
+      );
       await tester.pump();
     }
   }
@@ -27,13 +28,18 @@ void main() {
     tester.view.physicalSize = const Size(1080, 2316);
     tester.view.devicePixelRatio = 2.8;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        databaseProvider.overrideWithValue(db),
-        tileCacheProvider.overrideWith((ref) async => null),
-      ],
-      child: MaterialApp(theme: AppTheme.dark(), home: const SettingsScreen()),
-    ));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          tileCacheProvider.overrideWith((ref) async => null),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.dark(),
+          home: const SettingsScreen(),
+        ),
+      ),
+    );
     await settle(tester);
   }
 
@@ -44,11 +50,19 @@ void main() {
     // scrollUntilVisible only scrolls down, so finding each in turn proves
     // the order.
     for (final h in const [
-      'UNITS', 'RECORDING', 'VOICE AND ALERTS', 'MAP', 'RECORDS', 'BACKUP',
+      'UNITS',
+      'RECORDING',
+      'VOICE AND ALERTS',
+      'MAP',
+      'RECORDS',
+      'BACKUP',
       'ABOUT',
     ]) {
-      await tester.scrollUntilVisible(find.text(h), 200,
-          scrollable: scrollable());
+      await tester.scrollUntilVisible(
+        find.text(h),
+        200,
+        scrollable: scrollable(),
+      );
     }
     expect(find.text('Backup database'), findsNothing);
     expect(find.text('Export GPX'), findsNothing);
@@ -65,11 +79,16 @@ void main() {
   });
 
   testWidgets('the 2 km audio cue persists once voice is on', (tester) async {
-    await tester.runAsync(() => SettingsRepository(db)
-        .save(const RunSettings(voiceAnnouncements: true)));
+    await tester.runAsync(
+      () => SettingsRepository(
+        db,
+      ).save(const RunSettings(voiceAnnouncements: true)),
+    );
     await pump(tester);
     final option = find.text('2 km');
     await tester.scrollUntilVisible(option, 200, scrollable: scrollable());
+    await tester.ensureVisible(option);
+    await tester.pumpAndSettle();
     await tester.tap(option);
     await settle(tester);
     final saved = await tester.runAsync(() => SettingsRepository(db).load());
@@ -80,6 +99,8 @@ void main() {
     await pump(tester);
     final option = find.text('2 km');
     await tester.scrollUntilVisible(option, 200, scrollable: scrollable());
+    await tester.ensureVisible(option);
+    await tester.pumpAndSettle();
     await tester.tap(option);
     await settle(tester);
     final saved = await tester.runAsync(() => SettingsRepository(db).load());
@@ -87,11 +108,16 @@ void main() {
   });
 
   testWidgets('in miles the cue steps are miles', (tester) async {
-    await tester.runAsync(() => SettingsRepository(db).save(
-        const RunSettings(useMiles: true, voiceAnnouncements: true)));
+    await tester.runAsync(
+      () => SettingsRepository(
+        db,
+      ).save(const RunSettings(useMiles: true, voiceAnnouncements: true)),
+    );
     await pump(tester);
     final option = find.text('2 mi');
     await tester.scrollUntilVisible(option, 200, scrollable: scrollable());
+    await tester.ensureVisible(option);
+    await tester.pumpAndSettle();
     await tester.tap(option);
     await settle(tester);
     final saved = await tester.runAsync(() => SettingsRepository(db).load());
@@ -99,13 +125,33 @@ void main() {
   });
 
   testWidgets('switching to miles keeps the cue step', (tester) async {
-    await tester.runAsync(() => SettingsRepository(db).save(
-        const RunSettings(voiceAnnouncements: true, audioCueIntervalMeters: 2000)));
+    await tester.runAsync(
+      () => SettingsRepository(db).save(
+        const RunSettings(
+          voiceAnnouncements: true,
+          audioCueIntervalMeters: 2000,
+        ),
+      ),
+    );
     await pump(tester);
     await tester.tap(find.text('Miles'));
     await settle(tester);
     final saved = await tester.runAsync(() => SettingsRepository(db).load());
     expect(saved!.useMiles, isTrue);
     expect(saved.audioCueIntervalMeters, closeTo(3218.688, 1e-6));
+  });
+
+  testWidgets('keep screen on is on by default and persists when turned off', (
+    tester,
+  ) async {
+    await pump(tester);
+    final row = find.byKey(const Key('setting-keep-awake'));
+    await tester.scrollUntilVisible(row, 200, scrollable: scrollable());
+    final toggle = find.descendant(of: row, matching: find.byType(Switch));
+    expect(tester.widget<Switch>(toggle).value, isTrue);
+    await tester.tap(toggle);
+    await settle(tester);
+    final saved = await tester.runAsync(() => SettingsRepository(db).load());
+    expect(saved!.keepScreenOn, isFalse);
   });
 }

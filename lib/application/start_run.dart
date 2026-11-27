@@ -59,7 +59,10 @@ Future<StartOutcome> startRunWith(
         : StartOutcome.servicesDisabled;
   }
 
-  await controller.start(device,
-      autoLoopDetection: autoLoopDetection, sport: sport);
+  await controller.start(
+    device,
+    autoLoopDetection: autoLoopDetection,
+    sport: sport,
+  );
   return StartOutcome.started;
 }

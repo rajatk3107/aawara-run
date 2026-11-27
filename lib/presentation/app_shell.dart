@@ -45,7 +45,9 @@ class _AppShellState extends ConsumerState<AppShell> {
       if (!mounted) return;
       await withRebuildProgress(
         context,
-        (onProgress) => ref.read(recordsServiceProvider).ensureConsistent(
+        (onProgress) => ref
+            .read(recordsServiceProvider)
+            .ensureConsistent(
               customDistances: settings.customPrDistances,
               onProgress: onProgress,
             ),
@@ -58,17 +60,36 @@ class _AppShellState extends ConsumerState<AppShell> {
   static const _tabs = [
     _TabSpec('Home', Icons.home_outlined, Icons.home_rounded),
     _TabSpec('Maps', Icons.map_outlined, Icons.map_rounded),
-    _TabSpec('Record', Icons.fiber_manual_record, Icons.fiber_manual_record,
-        isRecord: true),
+    _TabSpec(
+      'Record',
+      Icons.fiber_manual_record,
+      Icons.fiber_manual_record,
+      isRecord: true,
+    ),
     _TabSpec('Progress', Icons.insights_outlined, Icons.insights_rounded),
     _TabSpec('You', Icons.person_outline_rounded, Icons.person_rounded),
   ];
+
+  bool? _awake;
+
+  /// Keeps the screen on while a recording is live or paused, when the
+  /// setting allows; releases it otherwise.
+  void _syncAwake() {
+    final want =
+        ref.read(runControllerProvider).isRecording &&
+        (ref.read(settingsProvider).valueOrNull?.keepScreenOn ?? true);
+    if (want == _awake) return;
+    _awake = want;
+    ref.read(screenAwakeProvider).set(want);
+  }
 
   @override
   Widget build(BuildContext context) {
     ref.listen<int>(selectedTabProvider, (previous, next) {
       if (next != _index) setState(() => _index = next);
     });
+    ref.listen(runControllerProvider, (_, _) => _syncAwake());
+    ref.listen(settingsProvider, (_, _) => _syncAwake());
 
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -96,8 +117,12 @@ class _AppShellState extends ConsumerState<AppShell> {
 }
 
 class _TabSpec {
-  const _TabSpec(this.label, this.icon, this.activeIcon,
-      {this.isRecord = false});
+  const _TabSpec(
+    this.label,
+    this.icon,
+    this.activeIcon, {
+    this.isRecord = false,
+  });
   final String label;
   final IconData icon;
   final IconData activeIcon;
@@ -235,13 +260,18 @@ class _RecordButton extends StatelessWidget {
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
-                  color: AppColors.lime.withValues(alpha: selected ? 0.45 : 0.2),
+                  color: AppColors.lime.withValues(
+                    alpha: selected ? 0.45 : 0.2,
+                  ),
                   blurRadius: selected ? 14 : 8,
                 ),
               ],
             ),
-            child: const Icon(Icons.fiber_manual_record,
-                size: 18, color: AppColors.onLime),
+            child: const Icon(
+              Icons.fiber_manual_record,
+              size: 18,
+              color: AppColors.onLime,
+            ),
           ),
           const SizedBox(height: 3),
           Text(

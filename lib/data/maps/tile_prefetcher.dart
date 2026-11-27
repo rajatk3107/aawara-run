@@ -34,19 +34,20 @@ class PrefetchProgress {
 /// a prefetched area is served from cache instantly on the next run.
 class TilePrefetcher {
   TilePrefetcher({required this.store, Dio? dio})
-      : _dio = dio ??
-            Dio(
-              BaseOptions(
-                connectTimeout: const Duration(seconds: 15),
-                receiveTimeout: const Duration(seconds: 20),
-                // Tile providers require an identifying User-Agent and will
-                // throttle or block generic clients. Browsers refuse to set
-                // this header, so it is only applied on native platforms.
-                headers: kIsWeb
-                    ? null
-                    : const {'User-Agent': 'AawaraRun/1.0 (running app)'},
-              ),
-            ) {
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              connectTimeout: const Duration(seconds: 15),
+              receiveTimeout: const Duration(seconds: 20),
+              // Tile providers require an identifying User-Agent and will
+              // throttle or block generic clients. Browsers refuse to set
+              // this header, so it is only applied on native platforms.
+              headers: kIsWeb
+                  ? null
+                  : const {'User-Agent': 'AawaraRun/1.0 (running app)'},
+            ),
+          ) {
     // The interceptor is what actually writes responses into the store.
     // Without it the per-request CacheOptions are inert and nothing is cached.
     _dio.interceptors.add(
@@ -83,14 +84,13 @@ class TilePrefetcher {
     required double radiusMeters,
     int minZoom = 13,
     int maxZoom = 16,
-  }) =>
-      tilesForAreaStatic(
-        lat: lat,
-        lon: lon,
-        radiusMeters: radiusMeters,
-        minZoom: minZoom,
-        maxZoom: maxZoom,
-      );
+  }) => tilesForAreaStatic(
+    lat: lat,
+    lon: lon,
+    radiusMeters: radiusMeters,
+    minZoom: minZoom,
+    maxZoom: maxZoom,
+  );
 
   /// Pure tile enumeration — no cache or network involved, so it is directly
   /// unit-testable.
@@ -131,8 +131,8 @@ class TilePrefetcher {
 
   static int _latToTileY(double lat, int n) {
     final rad = lat * math.pi / 180.0;
-    final y = ((1.0 -
-                math.log(math.tan(rad) + 1.0 / math.cos(rad)) / math.pi) /
+    final y =
+        ((1.0 - math.log(math.tan(rad) + 1.0 / math.cos(rad)) / math.pi) /
             2.0) *
         n;
     return y.floor().clamp(0, n - 1);

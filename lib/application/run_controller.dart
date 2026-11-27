@@ -91,6 +91,7 @@ class RunSettings {
     this.autoPauseRide = true,
     this.audioCueIntervalMeters = 1000,
     this.announceStatus = true,
+    this.keepScreenOn = true,
   });
 
   final bool useMiles;
@@ -118,6 +119,9 @@ class RunSettings {
   /// Speak start / pause / resume / finish.
   final bool announceStatus;
 
+  /// Keep the screen awake while a recording is live or paused.
+  final bool keepScreenOn;
+
   RunSettings copyWith({
     bool? useMiles,
     bool? autoLoopDetection,
@@ -131,6 +135,7 @@ class RunSettings {
     bool? autoPauseRide,
     double? audioCueIntervalMeters,
     bool? announceStatus,
+    bool? keepScreenOn,
   }) {
     return RunSettings(
       useMiles: useMiles ?? this.useMiles,
@@ -147,6 +152,7 @@ class RunSettings {
       audioCueIntervalMeters:
           audioCueIntervalMeters ?? this.audioCueIntervalMeters,
       announceStatus: announceStatus ?? this.announceStatus,
+      keepScreenOn: keepScreenOn ?? this.keepScreenOn,
     );
   }
 }
@@ -186,11 +192,10 @@ class RunController extends ChangeNotifier {
     required PrRepository prs,
     RunSettings settings = const RunSettings(),
     VoiceAnnouncer? voice,
-  })  : _activities = activities,
-        _prs = prs,
-        _settings = settings,
-        _voice = voice ?? VoiceAnnouncer();
-
+  }) : _activities = activities,
+       _prs = prs,
+       _settings = settings,
+       _voice = voice ?? VoiceAnnouncer();
 
   // ignore_for_file: prefer_initializing_formals
   final ActivityRepository _activities;
@@ -282,17 +287,14 @@ class RunController extends ChangeNotifier {
   /// Recomputed on demand from the live track so the runner can see each
   /// kilometre as it closes, rather than only after finishing.
   List<RunSplit> get liveSplits => const SplitsEngine().compute(
-        _track,
-        unitMeters: _settings.useMiles ? Distances.mile : 1000,
-        unitLabel: _settings.useMiles ? 'mi' : 'km',
-      );
+    _track,
+    unitMeters: _settings.useMiles ? Distances.mile : 1000,
+    unitLabel: _settings.useMiles ? 'mi' : 'km',
+  );
 
   /// Live PR comparisons for the dashboard.
-  List<LivePrComparison> get liveComparisons => _prEngine.liveComparisons(
-        _track,
-        _bestTimes,
-        distances: _prDistances(),
-      );
+  List<LivePrComparison> get liveComparisons =>
+      _prEngine.liveComparisons(_track, _bestTimes, distances: _prDistances());
 
   void updateSettings(RunSettings settings) {
     _settings = settings;
@@ -316,11 +318,13 @@ class RunController extends ChangeNotifier {
     _sport = sport;
     _autoPaused = false;
     _awaitingSave = false;
-    final autoPauseOn =
-        sport.showsSpeed ? _settings.autoPauseRide : _settings.autoPauseRun;
+    final autoPauseOn = sport.showsSpeed
+        ? _settings.autoPauseRide
+        : _settings.autoPauseRun;
     _autoPause = autoPauseOn
         ? AutoPauseDetector(
-            sport.showsSpeed ? AutoPauseConfig.ride : AutoPauseConfig.run)
+            sport.showsSpeed ? AutoPauseConfig.ride : AutoPauseConfig.run,
+          )
         : null;
     _cues = AudioCueEngine(
       intervalMeters: _settings.audioCueIntervalMeters,
@@ -487,8 +491,8 @@ class RunController extends ChangeNotifier {
       quality: lastAccuracy <= 8
           ? GpsQuality.good
           : lastAccuracy <= 18
-              ? GpsQuality.fair
-              : GpsQuality.poor,
+          ? GpsQuality.fair
+          : GpsQuality.poor,
       pointCount: _track.pointCount,
       isPaused: _isPaused,
       isRecording: _isRecording,
@@ -743,8 +747,11 @@ class RunController extends ChangeNotifier {
       avgPaceSecondsPerKm: _track.averagePace,
       bestPaceSecondsPerKm: _track.bestPace(),
       avgSpeedKmh: _track.averageSpeedKmh,
-      calories: Fmt.calories(_track.distanceMeters, _track.moving,
-          weightKg: weightKg ?? 70),
+      calories: Fmt.calories(
+        _track.distanceMeters,
+        _track.moving,
+        weightKg: weightKg ?? 70,
+      ),
       loopCount: _completedLoops.length,
       milestoneCount: _reachedMilestones.length,
       newPrCount: improved.length,
@@ -806,7 +813,6 @@ class RunController extends ChangeNotifier {
     out.sort((a, b) => a.meters.compareTo(b.meters));
     return out;
   }
-
 
   /// Discards the current session without saving.
   Future<void> discard() async {
