@@ -13,6 +13,7 @@ import '../widgets/common.dart';
 import '../widgets/route_map_view.dart';
 import '../widgets/results_section.dart';
 import '../widgets/splits_table.dart';
+import 'crop_activity_screen.dart';
 import 'save_activity_screen.dart';
 
 /// Full activity detail, modelled on Strava's activity view:
@@ -121,6 +122,8 @@ class _DetailBody extends ConsumerWidget {
             onExport: () => _exportGpx(context, ref, id),
             onEdit: () => Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => SaveActivityScreen.edit(activityId: id))),
+            onCrop: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => CropActivityScreen(activityId: id))),
           ),
         ),
 
@@ -338,6 +341,7 @@ class _MapHeader extends ConsumerWidget {
     required this.onBack,
     required this.onExport,
     required this.onEdit,
+    required this.onCrop,
   });
 
   final String activityId;
@@ -346,6 +350,7 @@ class _MapHeader extends ConsumerWidget {
   final VoidCallback onBack;
   final VoidCallback onExport;
   final VoidCallback onEdit;
+  final VoidCallback onCrop;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -374,6 +379,14 @@ class _MapHeader extends ConsumerWidget {
               children: [
                 _CircleButton(icon: Icons.arrow_back_rounded, onTap: onBack),
                 const Spacer(),
+                if (track.length >= 2) ...[
+                  _CircleButton(
+                    icon: Icons.content_cut_rounded,
+                    tooltip: 'Crop activity',
+                    onTap: onCrop,
+                  ),
+                  const SizedBox(width: AppSpace.sm),
+                ],
                 _CircleButton(
                   icon: Icons.edit_outlined,
                   tooltip: 'Edit activity',

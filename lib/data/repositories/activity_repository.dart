@@ -5,11 +5,14 @@ import 'package:uuid/uuid.dart';
 
 import '../../core/utils/formatters.dart';
 
+import '../../domain/engines/splits_engine.dart';
+import '../../domain/engines/track_builder.dart';
 import '../../domain/engines/track_sampler.dart';
 import '../../domain/models/activity.dart';
 import '../../domain/models/activity_details.dart';
 import '../../domain/models/activity_naming.dart';
 import '../../domain/models/activity_track.dart';
+import '../../domain/models/distances.dart';
 import '../../domain/models/gps_point.dart';
 import '../../domain/models/sport.dart';
 import '../database/app_database.dart';
@@ -230,6 +233,129 @@ class ActivityRepository {
           ),
         );
       }
+    });
+  }
+
+  /// Keeps only stored points [startIndex]..[endIndex] (inclusive) and
+  /// recomputes everything derived from them: distance, times, pace,
+  /// elevation, splits and bounds. Laps and loops outside the kept window
+  /// are removed and the rest shifted to the new start; milestones are
+  /// recording-time crossings and are dropped. Best efforts must be rebuilt
+  /// afterwards with `RecordsService.rebuildAll()`.
+  ///
+  /// Throws [ArgumentError] (changing nothing) for invalid indices, fewer
+  /// than two kept points, or less than 50 m kept.
+  Future<void> cropActivity(
+    String id, {
+    required int startIndex,
+    required int endIndex,
+  }) async {
+    final all = await trackPointsFor(id);
+    if (startIndex < 0 || endIndex >= all.length || endIndex <= startIndex) {
+      throw ArgumentError('Invalid crop range $startIndex..$endIndex '
+          'for ${all.length} points');
+    }
+    final kept = all.sublist(startIndex, endIndex + 1);
+    final first = kept.first;
+    final rebased = [
+      for (final p in kept)
+        TrackPoint(
+          point: p.point,
+          cumulativeMeters: p.cumulativeMeters - first.cumulativeMeters,
+          elapsed: p.timestamp.difference(first.timestamp),
+          moving: p.moving - first.moving,
+        ),
+    ];
+    final distance = rebased.last.cumulativeMeters;
+    if (distance < 50) {
+      throw ArgumentError.value(distance, 'distance', 'crop keeps under 50 m');
+    }
+
+    final track = TrackBuilder()..restoreAnnotated(rebased);
+    // Elevation is recomputed from altitudes; it isn't stored per point.
+    final elevation = TrackBuilder()
+      ..restore([for (final p in kept) p.point]);
+    const splitter = SplitsEngine();
+    final kmSplits =
+        splitter.compute(track, unitMeters: 1000, unitLabel: 'km');
+    final mileSplits = splitter.compute(track,
+        unitMeters: Distances.mile, unitLabel: 'mi');
+    final usable = kmSplits.where((s) => s.distanceMeters > 100);
+    final fastest = usable.isEmpty
+        ? 0.0
+        : usable.map((s) => s.paceSecondsPerKm).reduce((a, b) => a < b ? a : b);
+
+    final moving = rebased.last.moving;
+    final elapsed = rebased.last.timestamp.difference(first.timestamp);
+    final km = distance / 1000;
+    final startAt = first.timestamp;
+    final endAt = rebased.last.timestamp;
+    final offset = first.cumulativeMeters;
+
+    await _db.transaction(() async {
+      await (_db.delete(_db.gpsPoints)..where((t) => t.activityId.equals(id)))
+          .go();
+      await _insertPoints(id, rebased);
+      await (_db.delete(_db.splits)..where((t) => t.activityId.equals(id)))
+          .go();
+      await _insertSplits(id, [...kmSplits, ...mileSplits]);
+      await (_db.delete(_db.milestones)..where((t) => t.activityId.equals(id)))
+          .go();
+
+      await (_db.delete(_db.laps)
+            ..where((t) =>
+                t.activityId.equals(id) &
+                (t.startTime.isSmallerThanValue(startAt) |
+                    t.endTime.isBiggerThanValue(endAt))))
+          .go();
+      await _db.customStatement(
+        'UPDATE laps SET start_meters = start_meters - ?, '
+        'end_meters = end_meters - ? WHERE activity_id = ?',
+        [offset, offset, id],
+      );
+      await (_db.delete(_db.loops)
+            ..where((t) =>
+                t.activityId.equals(id) &
+                (t.startTime.isSmallerThanValue(startAt) |
+                    t.endTime.isBiggerThanValue(endAt))))
+          .go();
+      await _db.customStatement(
+        'UPDATE loops SET start_meters = start_meters - ?, '
+        'end_meters = end_meters - ? WHERE activity_id = ?',
+        [offset, offset, id],
+      );
+      final loopCount = await (_db.select(_db.loops)
+            ..where((t) => t.activityId.equals(id)))
+          .get()
+          .then((r) => r.length);
+
+      await (_db.update(_db.activities)..where((t) => t.id.equals(id))).write(
+        ActivitiesCompanion(
+          startedAt: Value(startAt),
+          endedAt: Value(endAt),
+          distanceMeters: Value(distance),
+          elapsedMs: Value(elapsed.inMilliseconds),
+          movingMs: Value(moving.inMilliseconds),
+          avgPaceSecondsPerKm:
+              Value(km > 0 ? moving.inMilliseconds / 1000 / km : 0),
+          bestPaceSecondsPerKm: Value(track.bestPace()),
+          avgSpeedKmh: Value(moving.inMilliseconds > 0
+              ? km / (moving.inMilliseconds / 3600000)
+              : 0),
+          calories: Value(Fmt.calories(distance, moving)),
+          elevationGain: Value(elevation.points.isEmpty
+              ? 0
+              : elevation.points.last.elevationGain),
+          maxElevation: Value(elevation.maxElevation),
+          minElevation: Value(elevation.minElevation),
+          maxSpeedKmh: Value(elevation.maxSpeedKmh),
+          fastestSplitSecondsPerKm: Value(fastest),
+          pointCount: Value(rebased.length),
+          milestoneCount: const Value(0),
+          loopCount: Value(loopCount),
+          boundsJson: Value(_boundsJson(rebased)),
+        ),
+      );
     });
   }
 
