@@ -71,7 +71,8 @@ class _ShareActivityScreenState extends ConsumerState<ShareActivityScreen> {
 
   Future<void> _send(ShareTarget target, ShareTemplate template) async {
     setState(() => _busy = true);
-    final stem = 'aawara-${template.name}-'
+    final stem =
+        'aawara-${template.name}-'
         '${DateFormat('yyyyMMdd-HHmmss').format(DateTime.now())}';
     await sendCard(
       context,
@@ -88,13 +89,20 @@ class _ShareActivityScreenState extends ConsumerState<ShareActivityScreen> {
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
-      final track = await ref.read(activityTrackProvider(data.activityId).future);
-      final gpx = const GpxExporter()
-          .export(name: data.name, startedAt: data.startedAt, track: track);
+      final track = await ref.read(
+        activityTrackProvider(data.activityId).future,
+      );
+      final gpx = const GpxExporter().export(
+        name: data.name,
+        startedAt: data.startedAt,
+        track: track,
+      );
       final service = ref.read(shareServiceProvider);
       final stem = safeFileStem(data.name);
       final path = await service.writeTemp(
-          Uint8List.fromList(gpx.codeUnits), '$stem.gpx');
+        Uint8List.fromList(gpx.codeUnits),
+        '$stem.gpx',
+      );
       await service.shareSheet(path, mime: 'application/gpx+xml');
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text("Couldn't export: $e")));
@@ -113,7 +121,8 @@ class _ShareActivityScreenState extends ConsumerState<ShareActivityScreen> {
       body = _body(data);
     } else if (async.isLoading) {
       body = const Center(
-          child: CircularProgressIndicator(color: AppColors.lime));
+        child: CircularProgressIndicator(color: AppColors.lime),
+      );
     } else {
       body = Center(
         child: Padding(
@@ -172,7 +181,11 @@ class _ShareActivityScreenState extends ConsumerState<ShareActivityScreen> {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(
-                AppSpace.lg, AppSpace.sm, AppSpace.lg, 0),
+              AppSpace.lg,
+              AppSpace.sm,
+              AppSpace.lg,
+              0,
+            ),
             child: Row(
               children: [
                 Expanded(
@@ -186,7 +199,8 @@ class _ShareActivityScreenState extends ConsumerState<ShareActivityScreen> {
                               label: 'Clear',
                               selected: _background == _Background.transparent,
                               onTap: () => setState(
-                                  () => _background = _Background.transparent),
+                                () => _background = _Background.transparent,
+                              ),
                             ),
                             AppChip(
                               key: const Key('bg-photo'),
@@ -200,7 +214,8 @@ class _ShareActivityScreenState extends ConsumerState<ShareActivityScreen> {
                               label: 'Dark',
                               selected: _background == _Background.dark,
                               onTap: () => setState(
-                                  () => _background = _Background.dark),
+                                () => _background = _Background.dark,
+                              ),
                             ),
                           ],
                   ),
@@ -210,8 +225,11 @@ class _ShareActivityScreenState extends ConsumerState<ShareActivityScreen> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.person_outline_rounded,
-                          size: 18, color: AppColors.textSecondary),
+                      const Icon(
+                        Icons.person_outline_rounded,
+                        size: 18,
+                        color: AppColors.textSecondary,
+                      ),
                       Switch(
                         key: const Key('athlete-toggle'),
                         value: _showAthlete,
@@ -226,7 +244,9 @@ class _ShareActivityScreenState extends ConsumerState<ShareActivityScreen> {
           ),
           Padding(
             padding: const EdgeInsets.symmetric(
-                horizontal: AppSpace.md, vertical: AppSpace.sm),
+              horizontal: AppSpace.md,
+              vertical: AppSpace.sm,
+            ),
             child: ShareTargetsBar(
               busy: _busy,
               onTarget: (t) => _send(t, template),
@@ -267,8 +287,11 @@ class _ShareActivityScreenState extends ConsumerState<ShareActivityScreen> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Image.file(File(photo),
-                key: const Key('photo-background'), fit: BoxFit.cover),
+            Image.file(
+              File(photo),
+              key: const Key('photo-background'),
+              fit: BoxFit.cover,
+            ),
             Transform.translate(
               offset: _offset,
               child: Transform.scale(scale: _scale, child: card),
@@ -284,22 +307,33 @@ class _ShareActivityScreenState extends ConsumerState<ShareActivityScreen> {
 
     return AspectRatio(
       aspectRatio: 9 / 16,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        child: FittedBox(
-          child: SizedBox.fromSize(
-            size: shareCardSize,
-            child: Stack(
-              children: [
-                // Shows where the image is see-through; not exported.
-                Positioned.fill(
-                    child: CustomPaint(painter: CheckerboardPainter())),
-                RepaintBoundary(
-                  key: _captureKey,
-                  child: SizedBox.fromSize(
-                      size: shareCardSize, child: ClipRect(child: composition)),
-                ),
-              ],
+      child: Container(
+        key: const Key('share-preview-frame'),
+        // Keeps the frame visible when the card is as dark as the page.
+        foregroundDecoration: BoxDecoration(
+          border: Border.all(color: AppColors.hairline),
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          child: FittedBox(
+            child: SizedBox.fromSize(
+              size: shareCardSize,
+              child: Stack(
+                children: [
+                  // Shows where the image is see-through; not exported.
+                  Positioned.fill(
+                    child: CustomPaint(painter: CheckerboardPainter()),
+                  ),
+                  RepaintBoundary(
+                    key: _captureKey,
+                    child: SizedBox.fromSize(
+                      size: shareCardSize,
+                      child: ClipRect(child: composition),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

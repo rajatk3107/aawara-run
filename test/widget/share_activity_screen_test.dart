@@ -254,4 +254,14 @@ void main() {
     );
     expect(find.byKey(const Key('target-gpx')), findsOneWidget);
   });
+
+  testWidgets('the preview frame stays visible on a dark background',
+      (tester) async {
+    await pump(tester);
+    await tapKey(tester, 'bg-dark');
+    final frame = tester.widget<Container>(
+        find.byKey(const Key('share-preview-frame')));
+    final border = (frame.foregroundDecoration as BoxDecoration).border;
+    expect(border, isNotNull);
+  });
 }

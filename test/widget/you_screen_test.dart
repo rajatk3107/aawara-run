@@ -175,4 +175,21 @@ void main() {
     expect(find.text('Ride b'), findsOneWidget);
     expect(find.text('Run a'), findsNothing);
   });
+
+  testWidgets('tapping away from search closes the keyboard for good',
+      (tester) async {
+    await addActivity(tester, 'a', 'Run a');
+    await pumpYou(tester);
+    final search = find.byKey(const Key('activity-search'));
+    EditableText field() => tester.widget<EditableText>(
+        find.descendant(of: search, matching: find.byType(EditableText)));
+    await tester.tap(search);
+    await tester.pump();
+    expect(field().focusNode.hasFocus, isTrue);
+    // A tap anywhere else (here the header) must drop focus, so returning
+    // from another screen can't bring the keyboard back.
+    await tester.tapAt(const Offset(150, 30));
+    await tester.pump();
+    expect(field().focusNode.hasFocus, isFalse);
+  });
 }

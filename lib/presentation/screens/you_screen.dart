@@ -79,6 +79,10 @@ class _YouScreenState extends ConsumerState<YouScreen> {
         TextField(
           key: const Key('activity-search'),
           controller: _search,
+          textInputAction: TextInputAction.search,
+          // Without this the field keeps focus after you tap elsewhere, and
+          // the keyboard comes back whenever you return to this tab.
+          onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
           style: AppText.body,
           decoration: InputDecoration(
             hintText: 'Search activities',

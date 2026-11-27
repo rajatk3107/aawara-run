@@ -1,3 +1,6 @@
+import 'package:aawara_run/domain/models/sport.dart';
+import 'package:aawara_run/domain/models/gps_point.dart';
+import 'package:aawara_run/domain/models/activity_track.dart';
 import 'package:aawara_run/application/providers.dart';
 import 'package:aawara_run/core/theme/app_theme.dart';
 import 'package:aawara_run/data/database/app_database.dart';
@@ -45,5 +48,39 @@ void main() {
     await tester.tap(find.text('Start a run'));
     await tester.pump();
     expect(container.read(selectedTabProvider), AppTab.record);
+  });
+
+  testWidgets('the header sits on a dark scrim over the map', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2316);
+    tester.view.devicePixelRatio = 2.8;
+    addTearDown(tester.view.reset);
+    final track = ActivityTrack(
+      activityId: 'a',
+      name: 'Run',
+      sport: SportType.run,
+      startedAt: DateTime(2026, 11, 1),
+      points: [
+        for (var i = 0; i < 20; i++)
+          GpsPoint(
+              lat: 12.97 + i * 0.0002,
+              lon: 77.59,
+              timestamp: DateTime(2026, 11, 1).add(Duration(seconds: i))),
+      ],
+    );
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        tileCacheProvider.overrideWith((ref) async => null),
+        heatmapTracksProvider.overrideWith((ref) async => [track]),
+      ],
+      child: MaterialApp(
+        theme: AppTheme.dark(),
+        home: const Scaffold(body: HeatmapScreen()),
+      ),
+    ));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('YOUR HEATMAP'), findsOneWidget);
+    expect(find.byKey(const Key('heatmap-header-scrim')), findsOneWidget);
   });
 }

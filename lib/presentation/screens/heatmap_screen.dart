@@ -96,6 +96,23 @@ class _HeatmapScreenState extends ConsumerState<HeatmapScreen> {
             ),
           ],
         ),
+        // Keeps the header and status bar readable over light map tiles.
+        IgnorePointer(
+          child: Container(
+            key: const Key('heatmap-header-scrim'),
+            height: 170,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  AppColors.bg.withValues(alpha: 0.88),
+                  AppColors.bg.withValues(alpha: 0),
+                ],
+              ),
+            ),
+          ),
+        ),
         SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(
