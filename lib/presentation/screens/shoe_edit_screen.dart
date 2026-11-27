@@ -170,7 +170,7 @@ class _ShoeEditScreenState extends ConsumerState<ShoeEditScreen> {
           const SizedBox(height: AppSpace.md),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            activeColor: AppColors.lime,
+            activeThumbColor: AppColors.lime,
             title: const Text('Default for new runs'),
             value: _isDefault,
             onChanged: (v) => setState(() => _isDefault = v),

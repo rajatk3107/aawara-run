@@ -1,5 +1,4 @@
 import 'package:aawara_run/data/database/app_database.dart';
-import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift_dev/api/migrations_native.dart';
 import 'package:flutter_test/flutter_test.dart';
 

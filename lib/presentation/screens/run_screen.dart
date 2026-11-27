@@ -1407,14 +1407,12 @@ class _ControlButton extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
-    this.danger = false,
     this.primary = false,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
-  final bool danger;
   final bool primary;
 
   @override
@@ -1441,7 +1439,7 @@ class _ControlButton extends StatelessWidget {
                 size: 15,
                 color: primary
                     ? AppColors.onLime
-                    : (danger ? AppColors.danger : AppColors.textSecondary),
+                    : AppColors.textSecondary,
               ),
               const SizedBox(width: 5),
               Text(
@@ -1450,7 +1448,7 @@ class _ControlButton extends StatelessWidget {
                   fontSize: 9.5,
                   color: primary
                       ? AppColors.onLime
-                      : (danger ? AppColors.danger : AppColors.textSecondary),
+                      : AppColors.textSecondary,
                 ),
               ),
             ],
