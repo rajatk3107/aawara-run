@@ -164,6 +164,22 @@ class TrackBuilder {
     }
   }
 
+  /// Loads already-computed track points (as stored in the database) without
+  /// re-crediting distance. A live recording credits distance in batches
+  /// through the GPS noise filter; replaying raw fixes would shift effort
+  /// times by a second or so, so analysis of saved runs uses this instead.
+  void restoreAnnotated(List<TrackPoint> points) {
+    reset();
+    if (points.isEmpty) return;
+    _points.addAll(points);
+    _startTime = points.first.timestamp;
+    _lastTimestamp = points.last.timestamp;
+    _lastCredited = points.last;
+    _distance = points.last.cumulativeMeters;
+    _moving = points.last.moving;
+    _elevationGain = points.last.elevationGain;
+  }
+
   void reset() {
     _points.clear();
     _lastCredited = null;

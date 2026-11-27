@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../application/records_service.dart';
 import '../application/run_controller.dart';
 import '../data/database/app_database.dart';
 import '../data/location/device_location_source.dart';
@@ -33,6 +34,13 @@ final prRepositoryProvider = Provider<PrRepository>((ref) {
 
 final settingsRepositoryProvider = Provider<SettingsRepository>((ref) {
   return SettingsRepository(ref.watch(databaseProvider));
+});
+
+final recordsServiceProvider = Provider<RecordsService>((ref) {
+  return RecordsService(
+    activities: ref.watch(activityRepositoryProvider),
+    prs: ref.watch(prRepositoryProvider),
+  );
 });
 
 final gearRepositoryProvider = Provider<GearRepository>((ref) {

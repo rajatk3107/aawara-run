@@ -1,0 +1,123 @@
+import 'dart:async';
+
+import 'package:aawara_run/application/records_service.dart';
+import 'package:aawara_run/application/run_controller.dart';
+import 'package:aawara_run/data/database/app_database.dart';
+import 'package:aawara_run/data/repositories/activity_repository.dart';
+import 'package:aawara_run/data/repositories/pr_repository.dart';
+import 'package:aawara_run/data/voice/voice_announcer.dart';
+import 'package:aawara_run/domain/models/activity_details.dart';
+import 'package:aawara_run/domain/models/distances.dart';
+import 'package:aawara_run/domain/models/gps_point.dart';
+import 'package:aawara_run/domain/models/sport.dart';
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../support/sim_route.dart';
+
+class _Src implements LocationSource {
+  final _c = StreamController<GpsPoint>.broadcast();
+  @override
+  Stream<GpsPoint> get stream => _c.stream;
+  @override
+  Future<void> start() async {}
+  @override
+  Future<void> stop() async {}
+  Future<void> feed(List<GpsPoint> pts) async {
+    for (final p in pts) {
+      _c.add(p);
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+  }
+}
+
+class _Silent extends VoiceAnnouncer {
+  @override
+  Future<void> configure({required bool enabled}) async {}
+  @override
+  Future<void> speak(String text) async {}
+  @override
+  Future<void> stop() async {}
+}
+
+void main() {
+  late AppDatabase db;
+  late ActivityRepository activities;
+  late PrRepository prs;
+  late RecordsService service;
+
+  setUp(() {
+    db = AppDatabase.forTesting(NativeDatabase.memory());
+    activities = ActivityRepository(db);
+    prs = PrRepository(db);
+    service = RecordsService(activities: activities, prs: prs);
+  });
+  tearDown(() => db.close());
+
+  Future<String> record(List<GpsPoint> pts,
+      {SportType sport = SportType.run}) async {
+    final c = RunController(activities: activities, prs: prs, voice: _Silent());
+    final src = _Src();
+    await c.start(src, sport: sport);
+    await src.feed(pts);
+    return (await c.finish())!;
+  }
+
+  test('default ladder spans 400M to MARATHON with stable labels', () {
+    final labels = Distances.defaultPrDistances.map((d) => d.label).toList();
+    expect(labels, [
+      '400M', '½MI', '1K', '1MI', '2K', '3K', '2MI', '5K', '10K',
+      '15K', '10MI', '20K', 'HALF', '30K', 'MARATHON',
+    ]);
+    for (final d in Distances.defaultPrDistances) {
+      expect(Distances.labelFor(d.meters), d.label);
+    }
+  });
+
+  test('rebuild with no activities clears records and returns 0', () async {
+    expect(await service.rebuildAll(), 0);
+    expect(await prs.all(), isEmpty);
+  });
+
+  test('rebuild reproduces the PRs and ranks a live recording produced',
+      () async {
+    final sim = SimRoute(startLat: 12.9716, startLon: 77.5946);
+    final first = await record(sim.straight(
+        meters: 5200, paceSecondsPerKm: 330, startAt: DateTime(2026, 11, 1, 7)));
+    final second = await record(sim.straight(
+        meters: 5200, paceSecondsPerKm: 300, startAt: DateTime(2026, 11, 8, 7)));
+
+    Future<Map<String, Object>> snapshot() async => {
+          'prs': [
+            for (final p in await prs.all()) '${p.label}:${p.bestSeconds}',
+          ]..sort(),
+          'first': [
+            for (final e in await activities.bestEffortsFor(first))
+              '${e.label}:${e.seconds}:${e.rank}',
+          ]..sort(),
+          'second': [
+            for (final e in await activities.bestEffortsFor(second))
+              '${e.label}:${e.seconds}:${e.rank}',
+          ]..sort(),
+        };
+
+    final before = await snapshot();
+    expect(await service.rebuildAll(), 2);
+    final after = await snapshot();
+    expect(after, before);
+  });
+
+  test('rebuild ignores rides and manual activities', () async {
+    final sim = SimRoute(startLat: 12.9716, startLon: 77.5946);
+    await record(sim.straight(meters: 3000, paceSecondsPerKm: 150),
+        sport: SportType.ride);
+    await activities.saveManual(
+      details: const ActivityDetails(name: 'Treadmill', sport: SportType.run),
+      startedAt: DateTime(2026, 11, 2, 7),
+      duration: const Duration(minutes: 30),
+      distanceMeters: 5000,
+    );
+    expect(await service.rebuildAll(), 0);
+    expect(await prs.all(), isEmpty);
+  });
+}

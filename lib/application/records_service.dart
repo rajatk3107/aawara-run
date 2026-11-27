@@ -1,0 +1,84 @@
+import '../data/repositories/activity_repository.dart';
+import '../data/repositories/pr_repository.dart';
+import '../domain/engines/pr_engine.dart';
+import '../domain/engines/track_builder.dart';
+import '../domain/models/activity.dart';
+import '../domain/models/distances.dart';
+import '../domain/models/sport.dart';
+
+/// Recomputes every best effort and personal record from stored GPS points.
+///
+/// Activities are replayed oldest first and ranked against what came before
+/// them, exactly as a live recording is, so a rebuild reproduces the same
+/// PRs, ranks and captions. Used by Settings › Rebuild records and after a
+/// crop changes an activity's track.
+class RecordsService {
+  RecordsService({required this.activities, required this.prs});
+
+  final ActivityRepository activities;
+  final PrRepository prs;
+
+  /// Returns how many runs were replayed.
+  Future<int> rebuildAll({List<double> customDistances = const []}) async {
+    await activities.clearAllBestEfforts();
+    await prs.clear();
+
+    final distances = _distances(customDistances);
+    final engine = PrEngine();
+    final rows = await activities.allActivities()
+      ..sort((a, b) => a.startedAt.compareTo(b.startedAt));
+
+    var replayed = 0;
+    for (final a in rows) {
+      final sport = SportType.fromId(a.sportType);
+      if (!sport.countsTowardRunRecords || a.isManual) {
+        await activities.setNewPrCount(a.id, 0);
+        continue;
+      }
+      final points = await activities.trackPointsFor(a.id);
+      if (points.length < 2) continue;
+
+      final track = TrackBuilder()..restoreAnnotated(points);
+      final efforts = engine.allEfforts(track, distances: distances);
+      replayed++;
+      if (efforts.isEmpty) {
+        await activities.setNewPrCount(a.id, 0);
+        continue;
+      }
+
+      final previous = await prs.bestTimes();
+      final ranks = await activities.ranksForEfforts({
+        for (final e in efforts.entries) e.key: e.value.seconds,
+      });
+      final improved = await prs.applyEfforts(
+        activityId: a.id,
+        achievedAt: a.endedAt ?? a.startedAt,
+        efforts: efforts,
+      );
+      final best = [
+        for (final e in efforts.entries)
+          BestEffort(
+            distanceMeters: e.key,
+            label: Distances.labelFor(e.key),
+            seconds: e.value.seconds,
+            rank: ranks[e.key],
+            previousBestSeconds: previous[e.key.round()],
+          ),
+      ]..sort((x, y) => x.distanceMeters.compareTo(y.distanceMeters));
+      await activities.replaceBestEfforts(a.id, best);
+      await activities.setNewPrCount(a.id, improved.length);
+    }
+    return replayed;
+  }
+
+  static List<PrDistance> _distances(List<double> custom) {
+    final out = <PrDistance>[...Distances.defaultPrDistances];
+    final seen = out.map((d) => d.meters.round()).toSet();
+    for (final m in custom) {
+      if (m > 0 && seen.add(m.round())) {
+        out.add(PrDistance(m, Distances.labelFor(m)));
+      }
+    }
+    return out..sort((a, b) => a.meters.compareTo(b.meters));
+  }
+}

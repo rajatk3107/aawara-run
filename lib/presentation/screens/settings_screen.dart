@@ -150,7 +150,21 @@ class SettingsScreen extends ConsumerWidget {
                     label: 'Rebuild records',
                     subtitle: 'Recompute PRs from stored GPS data',
                     icon: Icons.refresh_rounded,
-                    onTap: () => _notImplemented(context, 'Rebuild'),
+                    onTap: () async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      final custom = ref
+                              .read(settingsProvider)
+                              .valueOrNull
+                              ?.customPrDistances ??
+                          const <double>[];
+                      final n = await ref
+                          .read(recordsServiceProvider)
+                          .rebuildAll(customDistances: custom);
+                      messenger.showSnackBar(SnackBar(
+                        content: Text(
+                            'Rebuilt records from $n ${n == 1 ? 'run' : 'runs'}'),
+                      ));
+                    },
                   ),
                 ],
               ),

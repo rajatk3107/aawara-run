@@ -19,6 +19,8 @@ class Distances {
 
   /// Distances tracked as personal records by default.
   static const List<PrDistance> defaultPrDistances = [
+    PrDistance(400, '400M'),
+    PrDistance(804.672, '½MI'),
     PrDistance(1000, '1K'),
     PrDistance(1609.344, '1MI'),
     PrDistance(2000, '2K'),
@@ -26,6 +28,12 @@ class Distances {
     PrDistance(3218.688, '2MI'),
     PrDistance(5000, '5K'),
     PrDistance(10000, '10K'),
+    PrDistance(15000, '15K'),
+    PrDistance(16093.44, '10MI'),
+    PrDistance(20000, '20K'),
+    PrDistance(21097.5, 'HALF'),
+    PrDistance(30000, '30K'),
+    PrDistance(42195, 'MARATHON'),
   ];
 
   /// Expands the ladder with every whole km/mile beyond the fixed entries.
@@ -59,6 +67,10 @@ class Distances {
   }
 
   static String labelFor(double meters) {
+    if ((meters - 400).abs() < 1) return '400M';
+    if ((meters - 804.672).abs() < 1) return '½MI';
+    if ((meters - 21097.5).abs() < 1) return 'HALF';
+    if ((meters - 42195).abs() < 1) return 'MARATHON';
     if ((meters - 1000).abs() < 1) return '1K';
     if ((meters - 1609.344).abs() < 1) return '1MI';
     if ((meters - 2000).abs() < 1) return '2K';

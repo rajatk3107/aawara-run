@@ -233,6 +233,24 @@ class ActivityRepository {
     });
   }
 
+  /// Replaces an activity's stored best efforts (used by the records
+  /// rebuild and by crop).
+  Future<void> replaceBestEfforts(String activityId, List<BestEffort> efforts) {
+    return _db.transaction(() async {
+      await (_db.delete(_db.bestEfforts)
+            ..where((t) => t.activityId.equals(activityId)))
+          .go();
+      await _insertBestEfforts(activityId, efforts);
+    });
+  }
+
+  /// Removes every stored best effort, before a full records rebuild.
+  Future<void> clearAllBestEfforts() => _db.delete(_db.bestEfforts).go();
+
+  Future<void> setNewPrCount(String activityId, int count) =>
+      (_db.update(_db.activities)..where((t) => t.id.equals(activityId)))
+          .write(ActivitiesCompanion(newPrCount: Value(count)));
+
   Future<void> _insertBestEfforts(
     String activityId,
     List<BestEffort> efforts,
@@ -410,6 +428,34 @@ class ActivityRepository {
         hideEndMeters: Value(d.hideEndMeters),
       ),
     );
+  }
+
+  /// Stored track points with the distance and moving time computed during
+  /// the recording, for exact re-analysis (records rebuild, crop).
+  Future<List<TrackPoint>> trackPointsFor(String activityId) async {
+    final rows = await (_db.select(_db.gpsPoints)
+          ..where((t) => t.activityId.equals(activityId))
+          ..orderBy([(t) => OrderingTerm.asc(t.sequence)]))
+        .get();
+    if (rows.isEmpty) return const [];
+    final t0 = rows.first.timestamp;
+    return [
+      for (final r in rows)
+        TrackPoint(
+          point: GpsPoint(
+            lat: r.lat,
+            lon: r.lon,
+            timestamp: r.timestamp,
+            altitude: r.altitude,
+            accuracy: r.accuracy,
+            speed: r.speed,
+            bearing: r.bearing,
+          ),
+          cumulativeMeters: r.cumulativeMeters,
+          elapsed: r.timestamp.difference(t0),
+          moving: Duration(milliseconds: r.movingMs),
+        ),
+    ];
   }
 
   Future<List<GpsPoint>> pointsFor(String activityId) async {
