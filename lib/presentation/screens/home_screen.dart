@@ -16,6 +16,7 @@ import '../../data/database/app_database.dart';
 import '../widgets/common.dart';
 import '../widgets/route_map.dart';
 import 'activity_detail_screen.dart';
+import 'manual_activity_screen.dart';
 import 'settings_screen.dart';
 
 /// Home dashboard: greeting, weekly volume, quick start, last session.
@@ -295,6 +296,26 @@ class _Header extends StatelessWidget {
             ],
           ),
         ),
+        Tooltip(
+          message: 'Add manual activity',
+          child: GestureDetector(
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const ManualActivityScreen()),
+            ),
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: AppColors.surfaceRaised,
+                shape: BoxShape.circle,
+                border: Border.all(color: AppColors.hairline),
+              ),
+              child: const Icon(Icons.add_rounded,
+                  size: 20, color: AppColors.textPrimary),
+            ),
+          ),
+        ),
+        const SizedBox(width: AppSpace.sm),
         GestureDetector(
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => const SettingsScreen()),

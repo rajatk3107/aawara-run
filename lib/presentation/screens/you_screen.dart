@@ -9,6 +9,7 @@ import '../../data/repositories/profile_repository.dart';
 import '../widgets/activity_list.dart';
 import '../widgets/common.dart';
 import '../widgets/profile_avatar.dart';
+import 'manual_activity_screen.dart';
 import 'profile_edit_screen.dart';
 import 'settings_screen.dart';
 import 'shoe_edit_screen.dart';
@@ -134,9 +135,24 @@ class _YouScreenState extends ConsumerState<YouScreen> {
               ),
             ),
           ),
-          if (_section == _YouSection.activities)
-            const ActivityListSliver()
-          else
+          if (_section == _YouSection.activities) ...[
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(
+                  AppSpace.lg, 0, AppSpace.lg, AppSpace.md),
+              sliver: SliverToBoxAdapter(
+                child: GhostButton(
+                  label: 'Add manual activity',
+                  icon: Icons.add_rounded,
+                  height: 44,
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                        builder: (_) => const ManualActivityScreen()),
+                  ),
+                ),
+              ),
+            ),
+            const ActivityListSliver(),
+          ] else
             const _ShoesSliver(),
           const SliverToBoxAdapter(child: SizedBox(height: AppSpace.xxl)),
         ],
