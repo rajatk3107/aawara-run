@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/maps/tile_cache.dart';
 import '../../data/maps/tile_sources.dart';
+import '../../domain/engines/replay_timeline.dart';
 import '../../domain/models/gps_point.dart';
 import 'route_map.dart';
 
@@ -31,6 +32,7 @@ class RouteMapView extends StatefulWidget {
     this.padding = const EdgeInsets.all(28),
     this.tileCache,
     this.offline = false,
+    this.replayProgress,
   });
 
   final List<TrackPoint> points;
@@ -50,6 +52,10 @@ class RouteMapView extends StatefulWidget {
   /// Always use the drawn fallback ("Use online maps" is off).
   final bool offline;
 
+  /// 0..1 while replaying: the route is drawn up to this moment with a
+  /// marker; null shows the whole route.
+  final double? replayProgress;
+
   @override
   State<RouteMapView> createState() => _RouteMapViewState();
 }
@@ -59,6 +65,16 @@ class _RouteMapViewState extends State<RouteMapView> {
   bool _tilesFailed = false;
   bool _mapReady = false;
   int _lastPointCount = 0;
+  ReplayTimeline? _timelineCache;
+  List<TrackPoint>? _timelineFor;
+
+  ReplayTimeline get _timeline {
+    if (!identical(_timelineFor, widget.points)) {
+      _timelineFor = widget.points;
+      _timelineCache = ReplayTimeline(widget.points);
+    }
+    return _timelineCache!;
+  }
 
   @override
   void didUpdateWidget(covariant RouteMapView oldWidget) {
@@ -129,6 +145,11 @@ class _RouteMapViewState extends State<RouteMapView> {
 
     final coords = _latLngs;
     final overlay = MapOverlayColors.forSource(widget.source);
+    final progress = widget.replayProgress;
+    final frame = progress == null ? null : _timeline.at(progress);
+    final drawn = frame == null
+        ? coords
+        : [...coords.take(frame.index + 1), LatLng(frame.lat, frame.lon)];
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(widget.borderRadius),
@@ -188,9 +209,18 @@ class _RouteMapViewState extends State<RouteMapView> {
                   ),
                 PolylineLayer(
                   polylines: [
+                    // In a replay the whole route stays faint underneath.
+                    if (frame != null)
+                      Polyline(
+                        points: coords,
+                        strokeWidth: 3.4,
+                        color: overlay.route.withValues(alpha: 0.3),
+                        strokeCap: StrokeCap.round,
+                        strokeJoin: StrokeJoin.round,
+                      ),
                     // Glow pass.
                     Polyline(
-                      points: coords,
+                      points: drawn,
                       strokeWidth: 9,
                       color: overlay.routeGlow,
                       strokeCap: StrokeCap.round,
@@ -198,7 +228,7 @@ class _RouteMapViewState extends State<RouteMapView> {
                     ),
                     // Core line.
                     Polyline(
-                      points: coords,
+                      points: drawn,
                       strokeWidth: 3.4,
                       color: overlay.route,
                       strokeCap: StrokeCap.round,
@@ -214,12 +244,34 @@ class _RouteMapViewState extends State<RouteMapView> {
                       height: 18,
                       child: _Dot(color: overlay.start, filled: true),
                     ),
-                    Marker(
-                      point: coords.last,
-                      width: 18,
-                      height: 18,
-                      child: _Dot(color: overlay.finish, filled: false),
-                    ),
+                    if (frame == null)
+                      Marker(
+                        point: coords.last,
+                        width: 18,
+                        height: 18,
+                        child: _Dot(color: overlay.finish, filled: false),
+                      ),
+                    if (frame != null)
+                      Marker(
+                        point: LatLng(frame.lat, frame.lon),
+                        width: 22,
+                        height: 22,
+                        child: Container(
+                          key: const Key('replay-marker'),
+                          decoration: BoxDecoration(
+                            color: overlay.route,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 3),
+                            boxShadow: [
+                              BoxShadow(
+                                color: overlay.route.withValues(alpha: 0.6),
+                                blurRadius: 10,
+                                spreadRadius: 2,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                   ],
                 ),
                 // The tile licence needs the credit, but it must never

@@ -5,6 +5,8 @@ import '../../application/providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/maps/tile_sources.dart';
 import '../../core/utils/formatters.dart';
+import '../../domain/engines/replay_timeline.dart';
+import '../../domain/models/sport.dart';
 import '../../domain/models/activity.dart';
 import '../../domain/models/gps_point.dart';
 import '../widgets/map_style_sheet.dart';
@@ -120,6 +122,7 @@ class _DetailBody extends ConsumerWidget {
         SliverToBoxAdapter(
           child: _MapHeader(
             activityId: id,
+            sport: SportType.fromId(activity.sportType as String),
             track: track.valueOrNull ?? const [],
             bestEfforts: bestEfforts,
             onBack: () => Navigator.of(context).pop(),
@@ -321,9 +324,10 @@ class _DetailBody extends ConsumerWidget {
 }
 
 /// Full-bleed map with floating back/export buttons and achievement badges.
-class _MapHeader extends ConsumerWidget {
+class _MapHeader extends ConsumerStatefulWidget {
   const _MapHeader({
     required this.activityId,
+    required this.sport,
     required this.track,
     required this.bestEfforts,
     required this.onBack,
@@ -339,25 +343,94 @@ class _MapHeader extends ConsumerWidget {
   final VoidCallback onExport;
   final VoidCallback onEdit;
   final VoidCallback onCrop;
+  final SportType sport;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_MapHeader> createState() => _MapHeaderState();
+}
+
+class _MapHeaderState extends ConsumerState<_MapHeader>
+    with SingleTickerProviderStateMixin {
+  static const _replayLength = Duration(seconds: 12);
+  late final AnimationController _replay = AnimationController(
+    vsync: this,
+    duration: _replayLength,
+  );
+  bool _replaying = false;
+  int _speed = 1;
+  ReplayTimeline? _timeline;
+  List<TrackPoint>? _timelineFor;
+
+  ReplayTimeline get timeline {
+    if (!identical(_timelineFor, widget.track)) {
+      _timelineFor = widget.track;
+      _timeline = ReplayTimeline(widget.track);
+    }
+    return _timeline!;
+  }
+
+  @override
+  void dispose() {
+    _replay.dispose();
+    super.dispose();
+  }
+
+  void _play() {
+    setState(() => _replaying = true);
+    if (_replay.value >= 1) _replay.value = 0;
+    _replay.forward();
+  }
+
+  void _toggle() {
+    if (_replay.isAnimating) {
+      _replay.stop();
+      setState(() {});
+    } else {
+      _play();
+    }
+  }
+
+  void _toggleSpeed() {
+    setState(() => _speed = _speed == 1 ? 2 : 1);
+    _replay.duration = _replayLength ~/ _speed;
+    if (_replay.isAnimating) _replay.forward();
+  }
+
+  void _close() {
+    _replay.stop();
+    _replay.value = 0;
+    setState(() => _replaying = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final track = widget.track;
+    final bestEfforts = widget.bestEfforts;
+    final onBack = widget.onBack;
+    final onCrop = widget.onCrop;
+    final onEdit = widget.onEdit;
+    final onExport = widget.onExport;
     final cache = ref.watch(tileCacheProvider).valueOrNull;
     final (source, offline) = ref.watch(mapAppearanceProvider);
+    final useMiles = ref.watch(settingsProvider).valueOrNull?.useMiles ?? false;
 
     return SizedBox(
       height: 380,
       child: Stack(
         children: [
           Positioned.fill(
-            child: RouteMapView(
-              points: track,
-              height: 380,
-              borderRadius: 0,
-              padding: const EdgeInsets.all(40),
-              tileCache: cache,
-              source: source,
-              offline: offline,
+            child: AnimatedBuilder(
+              animation: _replay,
+              builder: (_, _) => RouteMapView(
+                points: track,
+                height: 380,
+                borderRadius: 0,
+                padding: const EdgeInsets.all(40),
+                tileCache: cache,
+                source: source,
+                offline: offline,
+                replayProgress: _replaying ? _replay.value : null,
+              ),
             ),
           ),
 
@@ -413,11 +486,48 @@ class _MapHeader extends ConsumerWidget {
             ),
           ),
 
+          if (!_replaying && track.length >= 2)
+            Positioned(
+              right: AppSpace.lg,
+              bottom: AppSpace.lg + 8,
+              child: _CircleButton(
+                key: const Key('replay-play'),
+                icon: Icons.play_arrow_rounded,
+                tooltip: 'Replay',
+                onTap: _play,
+              ),
+            ),
+
+          if (_replaying)
+            Positioned(
+              left: AppSpace.md,
+              right: AppSpace.md,
+              bottom: AppSpace.md + 8,
+              child: AnimatedBuilder(
+                animation: _replay,
+                builder: (_, _) => _ReplayPanel(
+                  frame: timeline.at(_replay.value),
+                  progress: _replay.value,
+                  playing: _replay.isAnimating,
+                  speed: _speed,
+                  useMiles: useMiles,
+                  showsSpeed: widget.sport.showsSpeed,
+                  onToggle: _toggle,
+                  onScrub: (v) {
+                    _replay.stop();
+                    _replay.value = v;
+                  },
+                  onSpeed: _toggleSpeed,
+                  onClose: _close,
+                ),
+              ),
+            ),
+
           // Achievement badges, anchored to the route.
-          if (bestEfforts.isNotEmpty)
+          if (bestEfforts.isNotEmpty && !_replaying)
             Positioned(
               left: AppSpace.lg,
-              right: AppSpace.lg,
+              right: 72,
               bottom: AppSpace.lg,
               child: Wrap(
                 spacing: AppSpace.sm,
@@ -902,6 +1012,151 @@ class _LapTable extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Distance, time and pace at the replay's moment, with its controls.
+class _ReplayPanel extends StatelessWidget {
+  const _ReplayPanel({
+    required this.frame,
+    required this.progress,
+    required this.playing,
+    required this.speed,
+    required this.useMiles,
+    required this.showsSpeed,
+    required this.onToggle,
+    required this.onScrub,
+    required this.onSpeed,
+    required this.onClose,
+  });
+
+  final ReplayFrame frame;
+  final double progress;
+  final bool playing;
+  final int speed;
+  final bool useMiles;
+  final bool showsSpeed;
+  final VoidCallback onToggle;
+  final ValueChanged<double> onScrub;
+  final VoidCallback onSpeed;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final seconds = frame.moving.inMilliseconds / 1000;
+    final kmh = seconds > 0 ? frame.meters / seconds * 3.6 : 0.0;
+    final unit = Fmt.unitLabelLower(useMiles: useMiles);
+    Widget metric(String label, String value, String? suffix) => Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label.toUpperCase(), style: AppText.label.copyWith(fontSize: 9)),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(
+                  value,
+                  style: AppText.title.copyWith(
+                    fontSize: 22,
+                    letterSpacing: -0.4,
+                  ),
+                ),
+                if (suffix != null) ...[
+                  const SizedBox(width: 3),
+                  Text(suffix, style: AppText.caption),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    return Container(
+      key: const Key('replay-hud'),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.lg,
+        AppSpace.md,
+        AppSpace.sm,
+        AppSpace.xs,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.bg.withValues(alpha: 0.88),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: AppColors.hairline),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              metric(
+                'Distance',
+                Fmt.distance(frame.meters, useMiles: useMiles),
+                unit,
+              ),
+              metric('Time', Fmt.duration(frame.moving), null),
+              showsSpeed
+                  ? metric(
+                      'Avg speed',
+                      (useMiles ? kmh / 1.609344 : kmh).toStringAsFixed(1),
+                      useMiles ? 'mph' : 'km/h',
+                    )
+                  : metric(
+                      'Avg pace',
+                      Fmt.pace(frame.paceSecondsPerKm, useMiles: useMiles),
+                      '/$unit',
+                    ),
+            ],
+          ),
+          Row(
+            children: [
+              IconButton(
+                key: const Key('replay-toggle'),
+                tooltip: playing ? 'Pause' : 'Play',
+                icon: Icon(
+                  playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                  color: AppColors.lime,
+                ),
+                onPressed: onToggle,
+              ),
+              Expanded(
+                child: Slider(
+                  key: const Key('replay-scrub'),
+                  value: progress.clamp(0.0, 1.0),
+                  activeColor: AppColors.lime,
+                  inactiveColor: AppColors.surfaceHigh,
+                  onChanged: onScrub,
+                ),
+              ),
+              TextButton(
+                key: const Key('replay-speed'),
+                onPressed: onSpeed,
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.textPrimary,
+                  minimumSize: const Size(40, 36),
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                ),
+                child: Text('$speed×'),
+              ),
+              IconButton(
+                key: const Key('replay-close'),
+                tooltip: 'Stop replay',
+                icon: const Icon(
+                  Icons.close_rounded,
+                  color: AppColors.textSecondary,
+                ),
+                onPressed: onClose,
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
