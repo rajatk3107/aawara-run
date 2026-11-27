@@ -24,14 +24,14 @@ class ShareActivityScreen extends ConsumerStatefulWidget {
     super.key,
     required this.activityId,
     this.initialTemplate,
-    this.prLabel,
+    this.pr,
   });
 
   final String activityId;
   final ShareTemplate? initialTemplate;
 
-  /// Which PR the medal template shows.
-  final String? prLabel;
+  /// The PR the medal template shows (from Best Efforts).
+  final SharePr? pr;
 
   @override
   ConsumerState<ShareActivityScreen> createState() =>
@@ -103,7 +103,9 @@ class _ShareActivityScreenState extends ConsumerState<ShareActivityScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final data = ref.watch(shareDataProvider(widget.activityId)).valueOrNull;
+    final loaded = ref.watch(shareDataProvider(widget.activityId)).valueOrNull;
+    final pr = widget.pr;
+    final data = loaded == null || pr == null ? loaded : loaded.withPr(pr);
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
@@ -224,7 +226,7 @@ class _ShareActivityScreenState extends ConsumerState<ShareActivityScreen> {
       template: template,
       data: data,
       showAthlete: _showAthlete,
-      prLabel: widget.prLabel,
+      prLabel: widget.pr?.label,
     );
     final photo = _background == _Background.photo && !template.isOpaque
         ? _photoPath

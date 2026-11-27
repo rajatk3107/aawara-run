@@ -51,4 +51,26 @@ class ShareData {
   final String? athletePhotoPath;
   final bool useMiles;
   final bool isManual;
+
+  /// The same data with [pr] guaranteed in [prs] (replacing one with the
+  /// same label), so a PR chosen elsewhere can always be shown.
+  ShareData withPr(SharePr pr) => ShareData(
+        activityId: activityId,
+        name: name,
+        sport: sport,
+        startedAt: startedAt,
+        distanceMeters: distanceMeters,
+        moving: moving,
+        elevationGain: elevationGain,
+        avgPaceSecondsPerKm: avgPaceSecondsPerKm,
+        avgSpeedKmh: avgSpeedKmh,
+        calories: calories,
+        route: route,
+        splits: splits,
+        prs: [for (final p in prs) if (p.label != pr.label) p, pr],
+        athleteName: athleteName,
+        athletePhotoPath: athletePhotoPath,
+        useMiles: useMiles,
+        isManual: isManual,
+      );
 }

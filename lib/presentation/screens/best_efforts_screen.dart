@@ -6,10 +6,13 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../domain/models/distances.dart';
 import '../../domain/models/effort_entry.dart';
+import '../../domain/models/share_data.dart';
+import '../share/share_template.dart';
 import '../app_shell.dart';
 import '../app_tabs.dart';
 import '../widgets/common.dart';
 import 'activity_detail_screen.dart';
+import 'share_activity_screen.dart';
 
 const _gold = Color(0xFFE7B84A);
 const _silver = Color(0xFFB8C0C8);
@@ -50,6 +53,23 @@ class _BestEffortsScreenState extends ConsumerState<BestEffortsScreen> {
         appBar: AppBar(
           backgroundColor: AppColors.bg,
           title: Text('$label best efforts'),
+          actions: [
+            IconButton(
+              key: const Key('share-pr'),
+              tooltip: 'Share this record',
+              icon: const Icon(Icons.ios_share_rounded),
+              onPressed: efforts == null || efforts.isEmpty
+                  ? null
+                  : () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => ShareActivityScreen(
+                          activityId: efforts.first.activityId,
+                          initialTemplate: ShareTemplate.prMedal,
+                          pr: SharePr(
+                              label: label, seconds: efforts.first.seconds),
+                        ),
+                      )),
+            ),
+          ],
           bottom: const TabBar(
             indicatorColor: AppColors.lime,
             labelColor: AppColors.lime,

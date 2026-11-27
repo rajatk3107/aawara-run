@@ -3,6 +3,9 @@ import 'package:aawara_run/core/theme/app_theme.dart';
 import 'package:aawara_run/data/database/app_database.dart';
 import 'package:aawara_run/data/repositories/activity_repository.dart';
 import 'package:aawara_run/presentation/screens/best_efforts_screen.dart';
+import 'package:aawara_run/presentation/screens/share_activity_screen.dart';
+import 'package:aawara_run/presentation/share/share_card.dart';
+import 'package:aawara_run/presentation/share/share_template.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -123,5 +126,25 @@ void main() {
     await pump(tester, 42195);
     expect(find.text('No MARATHON yet'), findsOneWidget);
     expect(find.text('Record a run'), findsOneWidget);
+  });
+
+  testWidgets('sharing opens the PR medal with the fastest time',
+      (tester) async {
+    await tester.runAsync(() async {
+      await effort('a', DateTime(2026, 3, 1), 1700);
+      await effort('b', DateTime(2026, 4, 1), 1500);
+    });
+    await pump(tester, 5000);
+    await tester.tap(find.byKey(const Key('share-pr')));
+    await tester.pumpAndSettle();
+    await settle(tester);
+    expect(find.byType(ShareActivityScreen), findsOneWidget);
+    final card = tester.widget<ShareCard>(find.byType(ShareCard));
+    expect(card.template, ShareTemplate.prMedal);
+    expect(card.data.activityId, 'b');
+    expect(find.descendant(of: find.byType(ShareCard), matching: find.text('25:00')),
+        findsOneWidget);
+    expect(find.descendant(of: find.byType(ShareCard), matching: find.text('5K')),
+        findsOneWidget);
   });
 }
