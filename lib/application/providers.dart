@@ -13,6 +13,7 @@ import '../data/repositories/goal_repository.dart';
 import '../data/repositories/pr_repository.dart';
 import '../data/repositories/profile_repository.dart';
 import '../data/repositories/settings_repository.dart';
+import '../data/share/share_service.dart';
 import '../domain/engines/progress_engine.dart';
 import '../domain/engines/splits_engine.dart';
 import '../domain/engines/track_builder.dart';
@@ -86,6 +87,8 @@ final effortsAtDistanceProvider =
 });
 
 /// The local profile. Invalidate after saving.
+final shareServiceProvider = Provider<ShareService>((ref) => ShareService());
+
 /// What the share cards show for one activity.
 final shareDataProvider =
     FutureProvider.family<ShareData?, String>((ref, id) async {
