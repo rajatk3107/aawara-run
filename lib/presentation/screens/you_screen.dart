@@ -15,6 +15,8 @@ import '../widgets/common.dart';
 import '../widgets/profile_avatar.dart';
 import 'manual_activity_screen.dart';
 import 'profile_edit_screen.dart';
+import 'statistics_screen.dart';
+import 'trophies_screen.dart';
 import 'settings_screen.dart';
 import 'shoe_edit_screen.dart';
 
@@ -246,6 +248,42 @@ class _YouScreenState extends ConsumerState<YouScreen> {
                           builder: (_) => const ProfileEditScreen(),
                         ),
                       ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpace.sm),
+                  Padding(
+                    padding: const EdgeInsets.only(right: AppSpace.sm),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: GhostButton(
+                            key: const Key('open-stats'),
+                            label: 'Statistics',
+                            icon: Icons.bar_chart_rounded,
+                            height: 44,
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const StatisticsScreen(),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpace.sm),
+                        Expanded(
+                          child: GhostButton(
+                            key: const Key('open-trophies'),
+                            label:
+                                'Trophies · ${ref.watch(trophyCaseProvider).valueOrNull?.earnedCount ?? 0}',
+                            icon: Icons.emoji_events_outlined,
+                            height: 44,
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const TrophiesScreen(),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: AppSpace.lg),

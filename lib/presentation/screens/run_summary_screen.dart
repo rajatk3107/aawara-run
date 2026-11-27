@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../application/providers.dart';
 import '../../data/maps/tile_cache.dart';
 import '../../core/theme/app_theme.dart';
+import '../../domain/engines/trophy_engine.dart';
 import '../../core/utils/formatters.dart';
 import '../../domain/models/activity.dart';
 import '../../domain/models/gps_point.dart';
@@ -63,16 +64,17 @@ class RunSummaryScreen extends ConsumerWidget {
             ),
           ),
         ),
-        error: (e, _) => Center(
-          child: Text('$e', style: AppText.caption),
-        ),
+        error: (e, _) => Center(child: Text('$e', style: AppText.caption)),
       ),
     );
   }
 
   void _share(BuildContext context, WidgetRef ref) {
-    Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => ShareActivityScreen(activityId: activityId)));
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ShareActivityScreen(activityId: activityId),
+      ),
+    );
   }
 }
 
@@ -119,6 +121,7 @@ class _SummaryBody extends ConsumerWidget {
           tileCache: ref.watch(tileCacheProvider).valueOrNull,
         ),
         const SizedBox(height: AppSpace.md),
+        _NewTrophies(activityId: activity.id as String),
 
         // Primary stat grid.
         Row(
@@ -268,10 +271,7 @@ class _SummaryBody extends ConsumerWidget {
         ),
         const SizedBox(height: AppSpace.xl),
 
-        LimeButton(
-          label: 'DONE',
-          onPressed: () => Navigator.of(context).pop(),
-        ),
+        LimeButton(label: 'DONE', onPressed: () => Navigator.of(context).pop()),
       ],
     );
   }
@@ -582,6 +582,51 @@ class _LoopsSection extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Trophies and monthly badges this activity earned; nothing when none.
+class _NewTrophies extends ConsumerWidget {
+  const _NewTrophies({required this.activityId});
+
+  final String activityId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final trophies = ref.watch(trophyCaseProvider).valueOrNull;
+    if (trophies == null) return const SizedBox.shrink();
+    final titles = TrophyEngine.earnedBy(trophies, activityId);
+    if (titles.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      key: const Key('new-trophies'),
+      padding: const EdgeInsets.only(bottom: AppSpace.md),
+      child: AppCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  Icons.emoji_events_rounded,
+                  color: AppColors.lime,
+                  size: 20,
+                ),
+                const SizedBox(width: AppSpace.sm),
+                Text('New trophies', style: AppText.bodyStrong),
+              ],
+            ),
+            const SizedBox(height: AppSpace.sm),
+            Wrap(
+              spacing: AppSpace.sm,
+              runSpacing: AppSpace.sm,
+              children: [
+                for (final t in titles) AppChip(label: t, selected: true),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

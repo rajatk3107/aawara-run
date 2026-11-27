@@ -183,7 +183,7 @@ class GhostButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.pill),
         child: Container(
           height: height,
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xl),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
           decoration: BoxDecoration(
             color: AppColors.surfaceRaised,
             borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -196,9 +196,13 @@ class GhostButton extends StatelessWidget {
                 Icon(icon, size: 17, color: fg),
                 const SizedBox(width: AppSpace.sm),
               ],
-              Text(
-                label,
-                style: AppText.button.copyWith(color: fg, fontSize: 14),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.button.copyWith(color: fg, fontSize: 14),
+                ),
               ),
             ],
           ),
@@ -320,11 +324,7 @@ class StatTile extends StatelessWidget {
                     color: (accent ?? AppColors.lime).withValues(alpha: 0.14),
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(
-                    icon,
-                    size: 12,
-                    color: accent ?? AppColors.lime,
-                  ),
+                  child: Icon(icon, size: 12, color: accent ?? AppColors.lime),
                 ),
             ],
           ),
@@ -343,10 +343,7 @@ class StatTile extends StatelessWidget {
               ),
               if (unit != null) ...[
                 const SizedBox(width: 3),
-                Text(
-                  unit!,
-                  style: AppText.label.copyWith(fontSize: 10),
-                ),
+                Text(unit!, style: AppText.label.copyWith(fontSize: 10)),
               ],
             ],
           ),
@@ -431,12 +428,7 @@ class AppChip extends StatelessWidget {
 
 /// A small status dot with a label — used for GPS quality.
 class StatusDot extends StatelessWidget {
-  const StatusDot({
-    super.key,
-    required this.color,
-    this.label,
-    this.size = 6,
-  });
+  const StatusDot({super.key, required this.color, this.label, this.size = 6});
 
   final Color color;
   final String? label;

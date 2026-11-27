@@ -23,6 +23,7 @@ import '../data/share/share_service.dart';
 import '../domain/engines/progress_engine.dart';
 import '../domain/engines/splits_engine.dart';
 import '../domain/engines/track_builder.dart';
+import '../domain/engines/trophy_engine.dart';
 import '../domain/models/activity.dart';
 import '../domain/models/activity_photo.dart';
 import '../domain/models/activity_track.dart';
@@ -589,3 +590,9 @@ void reloadAllData(WidgetRef ref) {
 
 /// Keeps the screen on while recording. Overridden in tests.
 final screenAwakeProvider = Provider<ScreenAwake>((ref) => const ScreenAwake());
+
+/// Trophies and monthly badges, recomputed from every activity.
+final trophyCaseProvider = FutureProvider<TrophyCase>((ref) async {
+  final facts = await ref.watch(factsProvider.future);
+  return TrophyEngine.evaluate(facts, now: ref.watch(clockProvider)());
+});
