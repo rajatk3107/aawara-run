@@ -13,13 +13,19 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
 /**
- * Hosts the `aawara/share` channel: send a file to one app (Instagram,
+ * Hosts the `aawara/files` channel (Android's Save-as and Open pickers for
+ * backups) and the `aawara/share` channel: send a file to one app (Instagram,
  * WhatsApp) or save it to the gallery. Every method returns false when the
  * target is missing, so Dart can fall back to the system share sheet.
  */
 class MainActivity : FlutterActivity() {
+    private var pendingFiles: MethodChannel.Result? = null
+    private var pendingSavePath: String? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "aawara/files")
+            .setMethodCallHandler { call, result -> onFilesCall(call.method, call, result) }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "aawara/share")
             .setMethodCallHandler { call, result ->
                 try {
@@ -139,5 +145,94 @@ class MainActivity : FlutterActivity() {
         values.put(MediaStore.Images.Media.IS_PENDING, 0)
         contentResolver.update(uri, values, null, null)
         return true
+    }
+
+    private fun onFilesCall(
+        method: String,
+        call: io.flutter.plugin.common.MethodCall,
+        result: MethodChannel.Result,
+    ) {
+        if (pendingFiles != null) {
+            result.error("busy", "Another picker is already open", null)
+            return
+        }
+        when (method) {
+            "saveAs" -> {
+                val path = call.argument<String>("path")
+                if (path == null) {
+                    result.error("bad_args", "path is required", null)
+                    return
+                }
+                pendingFiles = result
+                pendingSavePath = path
+                val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = call.argument<String>("mime") ?: "application/zip"
+                    putExtra(Intent.EXTRA_TITLE, call.argument<String>("name") ?: File(path).name)
+                }
+                @Suppress("DEPRECATION")
+                startActivityForResult(intent, REQUEST_SAVE)
+            }
+            "open" -> {
+                pendingFiles = result
+                val mimes = call.argument<List<String>>("mimes") ?: listOf("*/*")
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "*/*"
+                    putExtra(Intent.EXTRA_MIME_TYPES, mimes.toTypedArray())
+                }
+                @Suppress("DEPRECATION")
+                startActivityForResult(intent, REQUEST_OPEN)
+            }
+            else -> result.notImplemented()
+        }
+    }
+
+    @Deprecated("Activity result API is not used by FlutterActivity")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_SAVE && requestCode != REQUEST_OPEN) return
+        val result = pendingFiles ?: return
+        pendingFiles = null
+        val savePath = pendingSavePath
+        pendingSavePath = null
+        val uri = data?.data
+        if (resultCode != RESULT_OK || uri == null) {
+            result.success(if (requestCode == REQUEST_SAVE) false else null)
+            return
+        }
+        // Copying a large backup must not block the UI thread.
+        Thread {
+            try {
+                val reply: Any? = if (requestCode == REQUEST_SAVE) {
+                    val out = try {
+                        contentResolver.openOutputStream(uri, "wt")
+                    } catch (e: Exception) {
+                        contentResolver.openOutputStream(uri, "w")
+                    }
+                    out?.use { o -> File(savePath!!).inputStream().use { it.copyTo(o) } }
+                    out != null
+                } else {
+                    val dir = File(cacheDir, "restore").apply {
+                        deleteRecursively()
+                        mkdirs()
+                    }
+                    val dest = File(dir, "backup.zip")
+                    contentResolver.openInputStream(uri)?.use { input ->
+                        dest.outputStream().use { input.copyTo(it) }
+                    }
+                    if (dest.exists()) dest.absolutePath else null
+                }
+                runOnUiThread { result.success(reply) }
+            } catch (e: Exception) {
+                runOnUiThread { result.error("file_failed", e.message, null) }
+            }
+        }.start()
+    }
+
+    companion object {
+        private const val REQUEST_SAVE = 7101
+        private const val REQUEST_OPEN = 7102
     }
 }
