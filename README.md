@@ -1,8 +1,10 @@
 # Aawara Run
 
-An offline-first GPS running tracker with rolling-distance personal records,
-automatic loop detection, and full post-run analytics. No account, no cloud,
-no network required.
+An offline-first GPS activity tracker with rolling-distance personal records,
+progress tracking, and share cards for Instagram Stories and WhatsApp. No
+account, no cloud, no network required.
+
+Five tabs: **Home · Maps · Record · Progress · You**.
 
 Built with Flutter, Drift (SQLite), and Riverpod.
 
@@ -83,19 +85,27 @@ testable with simulated GPS routes and no device, emulator, or widget tree.
 
 ## Database schema
 
-Nine tables, normalised, with foreign keys and cascade deletes.
+Eleven tables, normalised, with foreign keys and cascade deletes. Schema
+version 3, with migrations verified by `drift_dev` snapshots in
+`drift_schemas/`.
 
 ```
 activities ──┬── gps_points        (raw, append-only)
              ├── splits            (km and mi, distinguished by `unit`)
              ├── laps              (manual)
              ├── loops             (auto + manual)
-             └── milestones        (crossings)
+             ├── milestones        (crossings)
+             └── best_efforts      (every rolling effort, with its rank)
 
+gear                      (shoes: mileage, alert distance, retired)
 personal_records          (current best per distance, unique on distance)
 personal_record_history   (append-only change log)
-user_settings             (key/value)
+user_settings             (key/value; also profile and goals as JSON)
 ```
+
+Activities also carry sport type, description, private notes, tag, perceived
+effort, gear, a manual-entry flag, and the hide-start/hide-end distances used
+to trim shared routes.
 
 Key decisions:
 
@@ -267,16 +277,79 @@ mode is never ambiguous.
 
 ## Screens
 
-| Screen | Contents |
+| Tab / screen | Contents |
 |---|---|
-| **Home** | Greeting, weekly volume with per-day bars, quick-start card, preset chips, previous session with route thumbnail |
-| **Run (idle)** | GPS status, units, PR distance count, **loop counting mode selector** (Automatic / Manual), large start control |
-| **Run (active)** | Duration / distance / pace as hero metrics, avg pace + moving + elevation, next milestone, live PR strip, route preview, lap/loop/finish controls, pause |
-| **Run Summary** | Route hero with PR badge, six stat tiles, pace analysis chart, records achieved, km/mile split tabs, loop table, full route |
-| **Records** | Every PR with time, pace, date, improvement badge; tap to open the source activity |
-| **History** | Activity cards with route thumbnail, distance/time/pace, PR count, rename and delete |
-| **Activity Detail** | Full-bleed map with achievement badges, athlete header, PR banner, 2-column stat grid, Results (best efforts with all-time ranks), split bar chart with elevation column, pace chart with dashed average, elevation chart, detail rows, loops, laps, GPX export |
-| **Settings** | Units, loop detection toggle + radius, milestone notifications, voice, data actions |
+| **Home** | Greeting, weekly volume, quick start, current streak, first goal, recent activities, "+" for a manual entry |
+| **Maps** | Heatmap of every recorded track on the cached tile stack; tap a track to open it |
+| **Record** | Sport picker (16 sports), voice-cue chip, live Stats/Map views, auto-pause, laps and loops, Pause → Resume/Finish |
+| **Save / Edit** | Title, description, private notes, sport, tag, perceived effort, shoe, hide-start/end distances; Discard needs a confirm |
+| **Progress** | This week; weekly chart (distance / time / elevation / activities over 1M–1Y, with compare to previous); streak calendar; goals; training log; monthly recap; personal records |
+| **Best Efforts** | Per distance: podium, best-over-time chart, year filter, top 10, share the PR |
+| **You** | Profile (name, photo, weight), activities with search and filters, shoes, settings |
+| **Activity detail** | Map with achievement badges, stats, results with all-time ranks, same-route comparison, splits, pace and elevation charts, laps and loops; Edit, Crop, Share |
+| **Share** | Ten card designs, clear / photo / dark background, name toggle; Story, WhatsApp, More, Save, GPX |
+| **Settings** | Units, Recording, Voice and alerts, Map, Records, About |
+
+---
+
+## Recording
+
+- **Sports.** Run, trail run, walk, hike, wheelchair, ride (four kinds),
+  workout, weight training, HIIT, yoga, elliptical, stair stepper and swim.
+  GPS sports record a track; the others record time only.
+- **Auto-pause.** Off by default for runs and on for rides, both set in
+  Settings. The screen shows AUTO-PAUSED, and paused time is excluded.
+- **Voice cues.** Every 0.5, 1 or 2 km, plus optional pause and resume
+  announcements.
+- **Finish → Save.** Back from Save resumes the run. Discard asks to confirm.
+  An empty title gets a name like "Morning Run".
+- **Manual entries.** Use "+" on Home or "Add manual activity" on You.
+- **Crop.** Trim the start or end of a recorded track. The summary and splits
+  are recomputed and records are rebuilt.
+
+## Progress and records
+
+- **PR ladder.** 400 m, ½ mile, 1K, 1 mile, 2K, 3K, 2 miles, 5K, 10K, 15K,
+  10 miles, 20K, half marathon, 30K and marathon, plus your custom distances.
+- **Records are rebuilt** from stored track points in each of these cases:
+  - after a crop;
+  - when a run is deleted (its PR falls back to the next best);
+  - when a run's sport changes, for example from run to ride;
+  - from Settings › Rebuild records.
+- **Same route.** Runs whose endpoints, length and path match are compared
+  on the activity page.
+- **Goals.** Weekly, monthly or yearly targets for distance, time or
+  activity count, optionally for one sport. They're stored in
+  `user_settings`.
+
+## Sharing
+
+- **Cards are 1080×1920 PNGs.** They are laid out at 360×640 and captured
+  at 3× from a `RepaintBoundary`. The designs are:
+  - stats line, stats grid, route + stats, route only;
+  - PR medal, splits;
+  - ticket, stat chips;
+  - map card and story, which fill the frame;
+  - the others are transparent stickers.
+- **Privacy.** Every card draws the route after trimming the activity's
+  hide-start and hide-end distances (`visibleRoute`). The map card draws an
+  abstract grid, not map tiles, so it can't reveal the area around home.
+- **Photo background.** Pick a photo, then drag and pinch the card over it.
+- **Targets** go through `ShareService`:
+  - **Instagram Story** and **WhatsApp** use the Android `aawara/share`
+    channel in `MainActivity`, with files exposed through a `FileProvider`;
+  - **Save** writes to MediaStore under `Pictures/Aawara Run`;
+  - **More** uses `share_plus`.
+  - If a target app is missing, or the platform has no channel (iOS),
+    sharing falls back to the share sheet.
+- **Instagram and the Facebook App ID.** Instagram's direct "add to story"
+  intent needs a Facebook App ID. Without one (the default, in
+  `lib/core/config/share_config.dart`), the Story button opens Instagram's
+  own share menu, where Story is one of the options. Adding an ID makes
+  transparent cards open as movable stickers in the story editor.
+- **Monthly recap.** A full-frame story for any month, with switches for the
+  profile and for the comparison with the month before.
+- **GPX.** The share screen also exports the full track as a `.gpx` file.
 
 ---
 
@@ -284,7 +357,7 @@ mode is never ambiguous.
 
 Modelled on Strava's activity view:
 
-- **Full-bleed map** with floating back/export controls and achievement pills
+- **Full-bleed map** with floating back, crop, edit and share controls and achievement pills
   anchored over the route (`Fastest 5K`, `2nd fastest 2 mile`).
 - **PR banner** — gold trophy, "Your fastest 5K ever!", and the improvement
   delta.
@@ -347,8 +420,25 @@ unit. The preference only decides which tab opens first:
 
 ## Testing
 
-185 tests across twenty-two suites, all driven by deterministic simulated GPS routes
-with known distances and timestamps.
+394 tests. Engine and integration suites are driven by deterministic simulated
+GPS routes with known distances and timestamps. Widget tests run at the
+Galaxy S23's width (1080×2316 at 2.8×, about 385 dp), so layout overflows on
+a real phone fail the suite.
+
+The original engine suites are listed below. Later suites cover:
+- the schema migration;
+- auto-pause and audio cues;
+- save and edit;
+- manual entries;
+- crop and the records rebuild;
+- route matching;
+- the progress engine and goals;
+- the Progress, Best Efforts, You and Settings screens;
+- route privacy, share data, card rendering and capture;
+- the share service fallbacks;
+- the share screen;
+- the monthly recap;
+- activity filters.
 
 | Suite | Covers |
 |---|---|
@@ -478,9 +568,9 @@ Two invariants the UI depends on:
 Pausing freezes the clock and excludes the paused interval from both the live
 display and the saved activity.
 
-If location is unavailable (permission denied, services off, desktop, web) the
-run falls back to the simulated feed and the live screen shows a warning
-banner, so a simulated session is never mistaken for a real one.
+If location is unavailable (permission denied or services off) the start is
+refused with the reason; see "Starting a run". There is no simulated
+fallback.
 
 ## Android release manifest
 
@@ -491,8 +581,13 @@ That made map tiles and the offline-area download fail only in release builds.
 
 ## Known limitations
 
-- **Backup/restore** and **rebuild records** are surfaced in Settings but the
-  handlers are stubs. GPX export is fully implemented.
+- **Backup/restore** is not built. Data lives only in the app's database on
+  this device.
+- **Social features** are a later project: accounts, a feed, clubs and
+  leaderboards.
+- **Instagram sticker mode** needs a Facebook App ID (see Sharing).
+- **Progress totals mix sports.** There is no per-sport filter on the
+  Progress tab yet.
 - **Web tile cache is session-only.** Persisting it needs `sql.js` in
   `index.html`; native platforms are unaffected.
 - **Offline areas are square, not route-shaped.** A 1.5 km radius around the
