@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../core/utils/formatters.dart';
 
+import '../../domain/engines/route_matcher.dart';
 import '../../domain/engines/splits_engine.dart';
 import '../../domain/engines/track_builder.dart';
 import '../../domain/engines/track_sampler.dart';
@@ -14,6 +15,7 @@ import '../../domain/models/activity_naming.dart';
 import '../../domain/models/activity_track.dart';
 import '../../domain/models/distances.dart';
 import '../../domain/models/gps_point.dart';
+import '../../domain/models/matched_activity.dart';
 import '../../domain/models/sport.dart';
 import '../database/app_database.dart';
 
@@ -357,6 +359,41 @@ class ActivityRepository {
         ),
       );
     });
+  }
+
+  /// Every run (including this one) that follows the same route as [id],
+  /// oldest first. Empty for manual entries and non-running sports.
+  Future<List<MatchedActivity>> matchedActivities(String id) async {
+    final me = await activityById(id);
+    if (me == null || me.isManual) return const [];
+    if (!SportType.fromId(me.sportType).countsTowardRunRecords) return const [];
+    final mine = await pointsFor(id);
+    if (mine.length < 2) return const [];
+
+    MatchedActivity toMatch(ActivityRow a) => MatchedActivity(
+          activityId: a.id,
+          name: a.name,
+          startedAt: a.startedAt,
+          distanceMeters: a.distanceMeters,
+          moving: Duration(milliseconds: a.movingMs),
+          paceSecondsPerKm: a.avgPaceSecondsPerKm,
+        );
+
+    final out = <MatchedActivity>[toMatch(me)];
+    for (final a in await allActivities()) {
+      if (a.id == id || a.isManual) continue;
+      if (!SportType.fromId(a.sportType).countsTowardRunRecords) continue;
+      // Cheap filter before comparing tracks.
+      final longer = a.distanceMeters > me.distanceMeters
+          ? a.distanceMeters
+          : me.distanceMeters;
+      if (longer <= 0 ||
+          (a.distanceMeters - me.distanceMeters).abs() > 0.15 * longer) {
+        continue;
+      }
+      if (isSameRoute(mine, await pointsFor(a.id))) out.add(toMatch(a));
+    }
+    return out..sort((x, y) => x.startedAt.compareTo(y.startedAt));
   }
 
   /// Replaces an activity's stored best efforts (used by the records

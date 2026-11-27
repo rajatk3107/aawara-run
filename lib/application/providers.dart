@@ -16,6 +16,7 @@ import '../domain/engines/track_builder.dart';
 import '../domain/models/activity.dart';
 import '../domain/models/activity_track.dart';
 import '../domain/models/gps_point.dart';
+import '../domain/models/matched_activity.dart';
 
 /// Single database instance for the app.
 final databaseProvider = Provider<AppDatabase>((ref) {
@@ -61,6 +62,13 @@ final shoesProvider = StreamProvider<List<GearWithDistance>>((ref) {
 final heatmapTracksProvider = FutureProvider<List<ActivityTrack>>((ref) {
   ref.watch(activitiesProvider);
   return ref.watch(activityRepositoryProvider).allTracks();
+});
+
+/// Runs on the same route as an activity (including itself), oldest first.
+final matchedActivitiesProvider =
+    FutureProvider.family<List<MatchedActivity>, String>((ref, id) {
+  ref.watch(activitiesProvider);
+  return ref.watch(activityRepositoryProvider).matchedActivities(id);
 });
 
 /// The local profile. Invalidate after saving.

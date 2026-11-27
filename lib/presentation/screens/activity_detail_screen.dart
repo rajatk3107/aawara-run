@@ -12,6 +12,7 @@ import '../widgets/activity_charts.dart';
 import '../widgets/common.dart';
 import '../widgets/route_map_view.dart';
 import '../widgets/results_section.dart';
+import '../widgets/same_route_section.dart';
 import '../widgets/splits_table.dart';
 import 'crop_activity_screen.dart';
 import 'save_activity_screen.dart';
@@ -187,6 +188,10 @@ class _DetailBody extends ConsumerWidget {
                 ),
                 const SizedBox(height: AppSpace.xl),
               ],
+
+              // Same-route comparison (hidden until the route is repeated).
+              SameRouteSection(activityId: activity.id),
+              const SizedBox(height: AppSpace.md),
 
               // Splits with bar chart.
               SplitsTable(
