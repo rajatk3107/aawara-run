@@ -100,13 +100,17 @@ class _HeatmapScreenState extends ConsumerState<HeatmapScreen> {
         IgnorePointer(
           child: Container(
             key: const Key('heatmap-header-scrim'),
-            height: 170,
+            height: 190,
             decoration: BoxDecoration(
+              // Nearly solid behind the header row, then fading out, so
+              // the text keeps its contrast on light tiles.
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
+                stops: const [0, 0.55, 1],
                 colors: [
-                  AppColors.bg.withValues(alpha: 0.88),
+                  AppColors.bg.withValues(alpha: 0.95),
+                  AppColors.bg.withValues(alpha: 0.9),
                   AppColors.bg.withValues(alpha: 0),
                 ],
               ),
