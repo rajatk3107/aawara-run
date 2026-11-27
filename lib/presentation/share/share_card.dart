@@ -1,0 +1,666 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/formatters.dart';
+import '../../domain/models/share_data.dart';
+import 'share_route_painter.dart';
+import 'share_template.dart';
+
+/// Logical size of every card; exported at 3× (1080×1920).
+const Size shareCardSize = Size(360, 640);
+
+const _gold = Color(0xFFE7B84A);
+const _white = Colors.white;
+const _soft = Color(0xCCFFFFFF);
+
+/// Text on transparent stickers needs a shadow to read over any photo.
+const _shadow = [Shadow(color: Color(0x99000000), blurRadius: 10)];
+
+TextStyle _big(double size, {Color color = _white}) =>
+    AppText.metric(size: size, color: color).copyWith(shadows: _shadow);
+
+TextStyle _small({double size = 11, Color color = _soft, double spacing = 1.4}) =>
+    AppText.label.copyWith(
+        fontSize: size, color: color, letterSpacing: spacing, shadows: _shadow);
+
+/// One metric: label, value and unit.
+class _Stat {
+  const _Stat(this.label, this.value, [this.unit]);
+  final String label;
+  final String value;
+  final String? unit;
+}
+
+class _Stats {
+  _Stats(this.d);
+  final ShareData d;
+
+  bool get hasDistance => d.distanceMeters >= 10;
+
+  _Stat get distance => _Stat(
+      'Distance',
+      Fmt.distance(d.distanceMeters, useMiles: d.useMiles),
+      Fmt.unitLabelLower(useMiles: d.useMiles));
+
+  _Stat get primary => d.sport.showsSpeed
+      ? _Stat(
+          'Speed',
+          (d.useMiles ? d.avgSpeedKmh / 1.609344 : d.avgSpeedKmh)
+              .toStringAsFixed(1),
+          d.useMiles ? 'mph' : 'km/h')
+      : _Stat('Pace', Fmt.pace(d.avgPaceSecondsPerKm, useMiles: d.useMiles),
+          '/${Fmt.unitLabelLower(useMiles: d.useMiles)}');
+
+  _Stat get time => _Stat('Time', Fmt.duration(d.moving));
+  _Stat get elevation => _Stat('Elevation', '${d.elevationGain.round()}', 'm');
+  _Stat get calories => _Stat('Calories', '${d.calories}', 'kcal');
+
+  /// The three headline numbers.
+  List<_Stat> get line =>
+      hasDistance ? [distance, primary, time] : [time, calories];
+
+  /// Four numbers for grids.
+  List<_Stat> get grid => hasDistance
+      ? [distance, primary, time, d.elevationGain > 0 ? elevation : calories]
+      : [time, calories];
+}
+
+/// A share card at 360×640. Wrap it in a [RepaintBoundary] to export it.
+class ShareCard extends StatelessWidget {
+  const ShareCard({
+    super.key,
+    required this.template,
+    required this.data,
+    this.showAthlete = true,
+    this.prLabel,
+  });
+
+  final ShareTemplate template;
+  final ShareData data;
+  final bool showAthlete;
+
+  /// Which PR the medal shows; defaults to the longest distance.
+  final String? prLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = _Stats(data);
+    final child = switch (template) {
+      ShareTemplate.statsLine => _statsLine(s),
+      ShareTemplate.statsGrid => _statsGrid(s),
+      ShareTemplate.routeStats => _routeStats(s),
+      ShareTemplate.routeOnly => _routeOnly(),
+      ShareTemplate.prMedal => _prMedal(),
+      ShareTemplate.splits => _splits(),
+      ShareTemplate.ticket => _ticket(s),
+      ShareTemplate.chips => _chips(s),
+      ShareTemplate.mapCard => _mapCard(s),
+      ShareTemplate.story => _story(s),
+    };
+    return SizedBox.fromSize(
+      size: shareCardSize,
+      child: DefaultTextStyle(
+        style: AppText.body.copyWith(color: _white),
+        child: child,
+      ),
+    );
+  }
+
+  // ── shared pieces ─────────────────────────────────────────────────────
+
+  Widget _brand({Color color = AppColors.lime}) => FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text('AAWARA RUN',
+            style: _big(15, color: color).copyWith(letterSpacing: 3.5)),
+      );
+
+  /// Brand on the left, [trailing] on the right; both shrink to fit.
+  Widget _header(String trailing) => Row(children: [
+        Flexible(child: _brand()),
+        const SizedBox(width: 12),
+        Flexible(
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: FittedBox(
+                fit: BoxFit.scaleDown, child: Text(trailing, style: _small())),
+          ),
+        ),
+      ]);
+
+  Widget _athlete({double avatar = 22}) {
+    final name = data.athleteName;
+    if (!showAthlete || name == null || name.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final photo = data.athletePhotoPath;
+    final hasPhoto = photo != null && File(photo).existsSync();
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Container(
+          width: avatar,
+          height: avatar,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: AppColors.lime,
+            image: hasPhoto
+                ? DecorationImage(
+                    image: FileImage(File(photo)), fit: BoxFit.cover)
+                : null,
+          ),
+          child: hasPhoto
+              ? null
+              : Text(name.characters.first.toUpperCase(),
+                  style: AppText.bodyStrong.copyWith(
+                      color: AppColors.onLime, fontSize: avatar * 0.5)),
+        ),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style:
+                  AppText.bodyStrong.copyWith(color: _white, shadows: _shadow)),
+        ),
+      ],
+    );
+  }
+
+  String get _date => DateFormat('d MMM y').format(data.startedAt);
+
+  Widget _metric(_Stat s, {double size = 40, bool center = true}) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment:
+            center ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+        children: [
+          FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(s.label.toUpperCase(), style: _small())),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(s.value, style: _big(size)),
+                if (s.unit != null) ...[
+                  const SizedBox(width: 3),
+                  Text(s.unit!, style: _small(size: size * 0.32)),
+                ],
+              ],
+            ),
+          ),
+        ],
+      );
+
+  Widget _row(List<_Stat> stats, {double size = 40}) => Row(
+        children: [
+          for (final st in stats) Expanded(child: _metric(st, size: size)),
+        ],
+      );
+
+  Widget _route({double stroke = 4, Color color = AppColors.lime}) =>
+      CustomPaint(
+        size: Size.infinite,
+        painter: ShareRoutePainter(data.route, strokeWidth: stroke, color: color),
+      );
+
+  // ── templates ─────────────────────────────────────────────────────────
+
+  Widget _statsLine(_Stats s) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            _row(s.line, size: 44),
+            const SizedBox(height: 18),
+            _athlete(),
+            const SizedBox(height: 10),
+            _brand(),
+          ],
+        ),
+      );
+
+  Widget _statsGrid(_Stats s) {
+    final g = s.grid;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 28),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(data.name,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.title.copyWith(color: _white, shadows: _shadow)),
+          const SizedBox(height: 4),
+          Text(_date, style: _small()),
+          const SizedBox(height: 28),
+          for (var i = 0; i < g.length; i += 2) ...[
+            Row(children: [
+              Expanded(child: _metric(g[i], size: 52)),
+              Expanded(
+                  child: i + 1 < g.length
+                      ? _metric(g[i + 1], size: 52)
+                      : const SizedBox.shrink()),
+            ]),
+            const SizedBox(height: 22),
+          ],
+          _athlete(),
+          const SizedBox(height: 10),
+          _brand(),
+        ],
+      ),
+    );
+  }
+
+  Widget _routeStats(_Stats s) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 60),
+        child: Column(
+          children: [
+            Expanded(child: _route(stroke: 5)),
+            const SizedBox(height: 24),
+            _row(s.line, size: 40),
+            const SizedBox(height: 16),
+            _athlete(),
+            const SizedBox(height: 10),
+            _brand(),
+          ],
+        ),
+      );
+
+  Widget _routeOnly() => Padding(
+        padding: const EdgeInsets.fromLTRB(24, 80, 24, 80),
+        child: Column(
+          children: [
+            Expanded(child: _route(stroke: 6)),
+            const SizedBox(height: 20),
+            _brand(),
+          ],
+        ),
+      );
+
+  SharePr get _pr {
+    final chosen = [for (final p in data.prs) if (p.label == prLabel) p];
+    return chosen.isNotEmpty ? chosen.first : data.prs.last;
+  }
+
+  Widget _prMedal() {
+    final pr = _pr;
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Container(
+          width: 220,
+          height: 220,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: AppColors.bg,
+            border: Border.all(color: _gold, width: 8),
+            boxShadow: const [
+              BoxShadow(color: Color(0x66E7B84A), blurRadius: 30),
+            ],
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.emoji_events_rounded, color: _gold, size: 34),
+              FittedBox(
+                child: Text(pr.label, style: _big(44, color: _gold)),
+              ),
+              Text(Fmt.duration(Duration(seconds: pr.seconds)),
+                  style: _big(40)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 26),
+        Text('PERSONAL RECORD', style: _small(size: 14, color: _gold, spacing: 3)),
+        const SizedBox(height: 6),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 32),
+          child: Text('${data.name} · $_date',
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.body.copyWith(color: _white, shadows: _shadow)),
+        ),
+        const SizedBox(height: 16),
+        _athlete(),
+        const SizedBox(height: 10),
+        _brand(),
+      ],
+    );
+  }
+
+  Widget _splits() {
+    const maxBars = 12;
+    final splits = data.splits.take(maxBars).toList();
+    final secs = [for (final d in splits) d.inSeconds];
+    final fastest = secs.reduce((a, b) => a < b ? a : b);
+    final slowest = secs.reduce((a, b) => a > b ? a : b);
+    // Fastest is the longest bar; the slowest gets 45 % of the width, so
+    // small differences in pace are still visible.
+    double widthFor(int sec) => slowest == fastest
+        ? 1.0
+        : 1.0 - 0.55 * (sec - fastest) / (slowest - fastest);
+    final unit = Fmt.unitLabel(useMiles: data.useMiles);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 28),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('SPLITS', style: _small(size: 13, spacing: 3)),
+          const SizedBox(height: 12),
+          for (var i = 0; i < splits.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 7),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 44,
+                    child: Text('$unit ${i + 1}', style: _small(size: 10)),
+                  ),
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, c) {
+                        final sec = secs[i];
+                        final f = widthFor(sec);
+                        return Align(
+                          alignment: Alignment.centerLeft,
+                          child: Container(
+                            width: c.maxWidth * f,
+                            height: 20,
+                            decoration: BoxDecoration(
+                              color: sec == fastest
+                                  ? AppColors.lime
+                                  : const Color(0xB3FFFFFF),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  SizedBox(
+                    width: 52,
+                    child: Text(Fmt.duration(splits[i]),
+                        textAlign: TextAlign.right, style: _big(20)),
+                  ),
+                ],
+              ),
+            ),
+          if (data.splits.length > maxBars)
+            Text('+${data.splits.length - maxBars} more', style: _small()),
+          const SizedBox(height: 18),
+          Center(child: _athlete()),
+          const SizedBox(height: 10),
+          Center(child: _brand()),
+        ],
+      ),
+    );
+  }
+
+  Widget _ticket(_Stats s) => Center(
+        child: ClipPath(
+          clipper: _TicketClipper(),
+          child: Container(
+            width: 300,
+            color: AppColors.surfaceRaised,
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _header(data.sport.label.toUpperCase()),
+                const SizedBox(height: 18),
+                Text(data.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.title.copyWith(color: _white)),
+                const SizedBox(height: 4),
+                Text(
+                    '$_date · ${DateFormat('HH:mm').format(data.startedAt)}',
+                    style: _small()),
+                const SizedBox(height: 22),
+                CustomPaint(
+                    size: const Size(double.infinity, 1),
+                    painter: _DashPainter()),
+                const SizedBox(height: 22),
+                for (final st in s.grid) ...[
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Expanded(
+                          child: Text(st.label.toUpperCase(), style: _small())),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 140),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(st.value, style: _big(30)),
+                        ),
+                      ),
+                      if (st.unit != null) ...[
+                        const SizedBox(width: 3),
+                        Text(st.unit!, style: _small(size: 10)),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                const SizedBox(height: 8),
+                _athlete(avatar: 20),
+              ],
+            ),
+          ),
+        ),
+      );
+
+  Widget _chips(_Stats s) {
+    final stats = s.grid;
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        for (var i = 0; i < stats.length; i++)
+          Align(
+            alignment: Alignment(i.isEven ? -0.45 : 0.45, 0),
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
+                decoration: BoxDecoration(
+                  color: i == 0 ? AppColors.lime : const Color(0xE60B0C0E),
+                  borderRadius: BorderRadius.circular(40),
+                  border: Border.all(color: AppColors.lime, width: 2),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(stats[i].value,
+                        style: AppText.metric(
+                            size: 34,
+                            color: i == 0 ? AppColors.onLime : _white)),
+                    const SizedBox(width: 5),
+                    Text(
+                      stats[i].unit ?? stats[i].label.toLowerCase(),
+                      style: AppText.label.copyWith(
+                          fontSize: 12,
+                          color: i == 0 ? AppColors.onLime : _soft),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        const SizedBox(height: 6),
+        _athlete(),
+        const SizedBox(height: 10),
+        _brand(),
+      ],
+    );
+  }
+
+  Widget _mapCard(_Stats s) => Container(
+        color: AppColors.bg,
+        child: Stack(
+          children: [
+            Positioned.fill(child: CustomPaint(painter: _GridPainter())),
+            Positioned(
+              left: 24,
+              right: 24,
+              top: 70,
+              height: 360,
+              child: _route(stroke: 5),
+            ),
+            Positioned(
+              left: 24,
+              right: 24,
+              top: 28,
+              child: _header(_date),
+            ),
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 24,
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(12, 16, 12, 16),
+                decoration: BoxDecoration(
+                  color: AppColors.surface.withValues(alpha: 0.92),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: AppColors.hairline),
+                ),
+                child: Column(
+                  children: [
+                    Text(data.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.bodyStrong.copyWith(color: _white)),
+                    const SizedBox(height: 12),
+                    _row(s.line, size: 32),
+                    const SizedBox(height: 12),
+                    _athlete(avatar: 20),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+
+  Widget _story(_Stats s) => Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF1B2210), AppColors.bg],
+          ),
+        ),
+        padding: const EdgeInsets.fromLTRB(28, 36, 28, 0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _header(_date),
+            const SizedBox(height: 14),
+            _athlete(),
+            const Spacer(),
+            Text(data.sport.label.toUpperCase(),
+                style: _small(size: 13, color: AppColors.lime, spacing: 3)),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text(s.line.first.value, style: _big(110)),
+                  if (s.line.first.unit != null) ...[
+                    const SizedBox(width: 6),
+                    Text(s.line.first.unit!, style: _small(size: 22)),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(children: [
+              for (final st in s.grid.skip(1))
+                Expanded(child: _metric(st, size: 28, center: false)),
+            ]),
+            if (data.route.length >= 2) ...[
+              const SizedBox(height: 18),
+              SizedBox(height: 130, child: _route(stroke: 3.5)),
+            ],
+            // Left empty for a link sticker added in the story editor.
+            const SizedBox(height: 150),
+          ],
+        ),
+      );
+}
+
+class _TicketClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size size) {
+    final body = Path()
+      ..addRRect(RRect.fromRectAndRadius(
+          Offset.zero & size, const Radius.circular(18)));
+    final y = size.height * 0.36;
+    final notches = Path()
+      ..addOval(Rect.fromCircle(center: Offset(0, y), radius: 14))
+      ..addOval(Rect.fromCircle(center: Offset(size.width, y), radius: 14));
+    return Path.combine(PathOperation.difference, body, notches);
+  }
+
+  @override
+  bool shouldReclip(_TicketClipper old) => false;
+}
+
+class _DashPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = AppColors.textTertiary
+      ..strokeWidth = 1.5;
+    for (var x = 0.0; x < size.width; x += 10) {
+      canvas.drawLine(Offset(x, 0), Offset(x + 5, 0), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashPainter old) => false;
+}
+
+/// An abstract street grid. Deliberately not a real map, so the card can't
+/// reveal the area around the hidden start.
+class _GridPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final minor = Paint()
+      ..color = AppColors.hairline.withValues(alpha: 0.55)
+      ..strokeWidth = 1;
+    final major = Paint()
+      ..color = AppColors.hairline
+      ..strokeWidth = 2.5;
+    for (var x = 0.0; x < size.width; x += 30) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height),
+          (x ~/ 30) % 4 == 0 ? major : minor);
+    }
+    for (var y = 0.0; y < size.height; y += 30) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y),
+          (y ~/ 30) % 5 == 0 ? major : minor);
+    }
+    canvas.drawLine(Offset(0, size.height * 0.75), Offset(size.width, size.height * 0.2), major);
+  }
+
+  @override
+  bool shouldRepaint(_GridPainter old) => false;
+}
