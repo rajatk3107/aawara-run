@@ -58,9 +58,26 @@ class SettingsScreen extends ConsumerWidget {
               child: Column(
                 children: [
                   _SwitchRow(
+                    key: const Key('setting-autopause-run'),
+                    label: 'Auto-pause for runs',
+                    subtitle: 'Pause the timer when you stop moving',
+                    value: settings.autoPauseRun,
+                    onChanged: (v) =>
+                        notifier.mutate((s) => s.copyWith(autoPauseRun: v)),
+                  ),
+                  const _Divider(),
+                  _SwitchRow(
+                    key: const Key('setting-autopause-ride'),
+                    label: 'Auto-pause for rides',
+                    subtitle: 'Pause at traffic lights and stops',
+                    value: settings.autoPauseRide,
+                    onChanged: (v) =>
+                        notifier.mutate((s) => s.copyWith(autoPauseRide: v)),
+                  ),
+                  const _Divider(),
+                  _SwitchRow(
                     label: 'Automatic loop detection',
-                    subtitle:
-                        'Detect when you return to your starting point',
+                    subtitle: 'Detect when you return to your starting point',
                     value: settings.autoLoopDetection,
                     onChanged: notifier.setAutoLoop,
                   ),
@@ -72,6 +89,56 @@ class SettingsScreen extends ConsumerWidget {
                     max: 60,
                     suffix: 'm',
                     onChanged: notifier.setLoopRadius,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpace.xl),
+
+            const SectionHeader(title: 'Voice and alerts'),
+            AppCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  _SwitchRow(
+                    label: 'Voice announcements',
+                    subtitle: 'Speak your distance, time and pace aloud',
+                    value: settings.voiceAnnouncements,
+                    onChanged: notifier.setVoice,
+                  ),
+                  const _Divider(),
+                  _SegmentedRow(
+                    label: 'Speak every',
+                    options: const ['0.5 km', '1 km', '2 km'],
+                    selectedIndex: switch (settings.audioCueIntervalMeters) {
+                      <= 500 => 0,
+                      >= 2000 => 2,
+                      _ => 1,
+                    },
+                    onChanged: (i) => notifier.mutate(
+                      (s) => s.copyWith(
+                        audioCueIntervalMeters: const [
+                          500.0,
+                          1000.0,
+                          2000.0,
+                        ][i],
+                      ),
+                    ),
+                  ),
+                  const _Divider(),
+                  _SwitchRow(
+                    label: 'Announce pause and resume',
+                    subtitle: 'Say when the timer stops and starts again',
+                    value: settings.announceStatus,
+                    onChanged: (v) =>
+                        notifier.mutate((s) => s.copyWith(announceStatus: v)),
+                  ),
+                  const _Divider(),
+                  _SwitchRow(
+                    label: 'Milestone banners',
+                    subtitle: 'Show a banner when you cross a milestone',
+                    value: settings.milestoneNotifications,
+                    onChanged: notifier.setMilestoneNotifications,
                   ),
                 ],
               ),
@@ -104,55 +171,19 @@ class SettingsScreen extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpace.xl),
 
-            const SectionHeader(title: 'Announcements'),
+            const SectionHeader(title: 'Records'),
             AppCard(
               padding: EdgeInsets.zero,
               child: Column(
                 children: [
-                  _SwitchRow(
-                    label: 'Milestone notifications',
-                    subtitle: 'Show a banner when you cross a milestone',
-                    value: settings.milestoneNotifications,
-                    onChanged: notifier.setMilestoneNotifications,
-                  ),
-                  const _Divider(),
-                  _SwitchRow(
-                    label: 'Voice announcements',
-                    subtitle: 'Speak milestones aloud using local TTS',
-                    value: settings.voiceAnnouncements,
-                    onChanged: notifier.setVoice,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: AppSpace.xl),
-
-            const SectionHeader(title: 'Data'),
-            AppCard(
-              padding: EdgeInsets.zero,
-              child: Column(
-                children: [
-                  _ActionRow(
-                    label: 'Export GPX',
-                    subtitle: 'Save a run as a GPX file',
-                    icon: Icons.file_download_outlined,
-                    onTap: () => _notImplemented(context, 'GPX export'),
-                  ),
-                  const _Divider(),
-                  _ActionRow(
-                    label: 'Backup database',
-                    subtitle: 'Copy all activities and records locally',
-                    icon: Icons.backup_outlined,
-                    onTap: () => _notImplemented(context, 'Backup'),
-                  ),
-                  const _Divider(),
                   _ActionRow(
                     label: 'Rebuild records',
                     subtitle: 'Recompute PRs from stored GPS data',
                     icon: Icons.refresh_rounded,
                     onTap: () async {
                       final messenger = ScaffoldMessenger.of(context);
-                      final custom = ref
+                      final custom =
+                          ref
                               .read(settingsProvider)
                               .valueOrNull
                               ?.customPrDistances ??
@@ -160,10 +191,13 @@ class SettingsScreen extends ConsumerWidget {
                       final n = await ref
                           .read(recordsServiceProvider)
                           .rebuildAll(customDistances: custom);
-                      messenger.showSnackBar(SnackBar(
-                        content: Text(
-                            'Rebuilt records from $n ${n == 1 ? 'run' : 'runs'}'),
-                      ));
+                      messenger.showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            'Rebuilt records from $n ${n == 1 ? 'run' : 'runs'}',
+                          ),
+                        ),
+                      );
                     },
                   ),
                 ],
@@ -192,18 +226,20 @@ class SettingsScreen extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(width: AppSpace.md),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Aawara Run',
-                            style: AppText.bodyStrong.copyWith(fontSize: 14),
-                          ),
-                          Text(
-                            'Version 1.0.0 · Offline only',
-                            style: AppText.caption.copyWith(fontSize: 10.5),
-                          ),
-                        ],
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Aawara Run',
+                              style: AppText.bodyStrong.copyWith(fontSize: 14),
+                            ),
+                            Text(
+                              'Version 1.0.0 · Offline only',
+                              style: AppText.caption.copyWith(fontSize: 10.5),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -230,12 +266,6 @@ class SettingsScreen extends ConsumerWidget {
         ),
         error: (e, _) => Center(child: Text('$e', style: AppText.caption)),
       ),
-    );
-  }
-
-  void _notImplemented(BuildContext context, String feature) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$feature is available from the run detail view')),
     );
   }
 }
@@ -311,14 +341,15 @@ class _OfflineAreaRowState extends ConsumerState<_OfflineAreaRow> {
       final message = failed == 0
           ? 'Saved $saved tiles for offline use'
           : saved == 0
-              ? 'Download failed — check your connection'
-              : 'Saved $saved tiles, $failed failed';
+          ? 'Download failed — check your connection'
+          : 'Saved $saved tiles, $failed failed';
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(message),
-          backgroundColor:
-              failed == 0 ? null : AppColors.warning.withValues(alpha: 0.9),
+          backgroundColor: failed == 0
+              ? null
+              : AppColors.warning.withValues(alpha: 0.9),
         ),
       );
     } catch (e) {
@@ -332,10 +363,13 @@ class _OfflineAreaRowState extends ConsumerState<_OfflineAreaRow> {
 
   /// Uses the newest activity's start point, or the live GPS fix.
   Future<(double, double)?> _centrePoint() async {
-    final activities = await ref.read(activityRepositoryProvider).allActivities();
+    final activities = await ref
+        .read(activityRepositoryProvider)
+        .allActivities();
     if (activities.isNotEmpty) {
-      final points =
-          await ref.read(activityRepositoryProvider).pointsFor(activities.first.id);
+      final points = await ref
+          .read(activityRepositoryProvider)
+          .pointsFor(activities.first.id);
       if (points.isNotEmpty) return (points.first.lat, points.first.lon);
     }
 
@@ -440,9 +474,9 @@ class _TileCacheRowState extends ConsumerState<_TileCacheRow> {
     ref.invalidate(tileCacheStatsProvider);
     if (!mounted) return;
     setState(() => _busy = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Cached map tiles cleared')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Cached map tiles cleared')));
   }
 
   @override
@@ -472,8 +506,8 @@ class _TileCacheRowState extends ConsumerState<_TileCacheRow> {
                   stats == null
                       ? 'Keeps your usual routes available offline'
                       : stats.persistent
-                          ? '${stats.sizeLabel} · $count tiles kept for offline use'
-                          : '${stats.sizeLabel} · $count tiles (this session only)',
+                      ? '${stats.sizeLabel} · $count tiles kept for offline use'
+                      : '${stats.sizeLabel} · $count tiles (this session only)',
                   style: AppText.caption.copyWith(fontSize: 10.5),
                 ),
               ],
@@ -524,10 +558,7 @@ class _MapStyleRow extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Map style',
-              style: AppText.bodyStrong.copyWith(fontSize: 13),
-            ),
+            Text('Map style', style: AppText.bodyStrong.copyWith(fontSize: 13)),
             const SizedBox(height: AppSpace.md),
             Row(
               children: [
@@ -594,6 +625,7 @@ class _Divider extends StatelessWidget {
 
 class _SwitchRow extends StatelessWidget {
   const _SwitchRow({
+    super.key,
     required this.label,
     required this.subtitle,
     required this.value,
@@ -620,15 +652,9 @@ class _SwitchRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  label,
-                  style: AppText.bodyStrong.copyWith(fontSize: 13),
-                ),
+                Text(label, style: AppText.bodyStrong.copyWith(fontSize: 13)),
                 const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: AppText.caption.copyWith(fontSize: 10.5),
-                ),
+                Text(subtitle, style: AppText.caption.copyWith(fontSize: 10.5)),
               ],
             ),
           ),
@@ -744,8 +770,13 @@ class _SliderRow extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text(label, style: AppText.bodyStrong.copyWith(fontSize: 13)),
-              const Spacer(),
+              Expanded(
+                child: Text(
+                  label,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.bodyStrong.copyWith(fontSize: 13),
+                ),
+              ),
               Text(
                 '${value.round()}$suffix',
                 style: AppText.metric(size: 16, color: AppColors.lime),
@@ -804,10 +835,7 @@ class _ActionRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    label,
-                    style: AppText.bodyStrong.copyWith(fontSize: 13),
-                  ),
+                  Text(label, style: AppText.bodyStrong.copyWith(fontSize: 13)),
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
