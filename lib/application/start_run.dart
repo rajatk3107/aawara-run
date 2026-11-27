@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/location/device_location_source.dart';
+import '../domain/models/sport.dart';
 import 'providers.dart';
 import 'run_controller.dart';
 
@@ -29,11 +30,13 @@ enum StartOutcome {
 Future<StartOutcome> startRun(
   WidgetRef ref, {
   required bool autoLoopDetection,
+  SportType sport = SportType.run,
 }) {
   return startRunWith(
     ref.read(runControllerProvider),
     autoLoopDetection: autoLoopDetection,
     source: ref.read(locationSourceFactoryProvider)(),
+    sport: sport,
   );
 }
 
@@ -42,6 +45,7 @@ Future<StartOutcome> startRunWith(
   RunController controller, {
   required bool autoLoopDetection,
   DeviceLocationSource? source,
+  SportType sport = SportType.run,
 }) async {
   if (controller.isRecording) return StartOutcome.alreadyRecording;
 
@@ -55,6 +59,7 @@ Future<StartOutcome> startRunWith(
         : StartOutcome.servicesDisabled;
   }
 
-  await controller.start(device, autoLoopDetection: autoLoopDetection);
+  await controller.start(device,
+      autoLoopDetection: autoLoopDetection, sport: sport);
   return StartOutcome.started;
 }

@@ -10,11 +10,13 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../domain/models/activity.dart';
 import '../../domain/models/distances.dart';
+import '../../domain/models/sport.dart';
 import '../../data/maps/tile_sources.dart';
 import '../widgets/common.dart';
 import '../widgets/route_map.dart';
 import '../widgets/route_map_view.dart';
-import 'run_summary_screen.dart';
+import '../widgets/sport_picker_sheet.dart';
+import 'save_activity_screen.dart';
 
 /// The live running dashboard.
 ///
@@ -30,6 +32,7 @@ class RunScreen extends ConsumerStatefulWidget {
 class _RunScreenState extends ConsumerState<RunScreen> {
   StreamSubscription<RunEvent>? _eventSub;
   final List<_Banner> _banners = [];
+  bool _showMap = false;
 
   @override
   void initState() {
@@ -107,6 +110,8 @@ class _RunScreenState extends ConsumerState<RunScreen> {
       useMiles: useMiles,
       banners: _banners,
       autoLoop: controller.autoLoopForRun,
+      showMap: _showMap,
+      onToggleMap: (v) => setState(() => _showMap = v),
     );
   }
 }
@@ -139,6 +144,21 @@ class _IdleRunViewState extends ConsumerState<_IdleRunView> {
 
   bool _autoLoop(bool fallback) => _autoLoopOverride ?? fallback;
 
+  SportType _sport = SportType.run;
+
+  static String _cueLabel(double meters) => meters <= 0
+      ? 'Cues: off'
+      : meters == 500
+          ? 'Cues: every 0.5 km'
+          : 'Cues: every ${(meters / 1000).toStringAsFixed(0)} km';
+
+  /// 1 km → 0.5 km → off → 1 km.
+  static double _nextCue(double meters) => meters >= 1000
+      ? 500
+      : meters > 0
+          ? 0
+          : 1000;
+
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider).valueOrNull;
@@ -158,7 +178,35 @@ class _IdleRunViewState extends ConsumerState<_IdleRunView> {
               'Start a run',
               style: AppText.title.copyWith(fontSize: 28, letterSpacing: -0.8),
             ),
-            const SizedBox(height: AppSpace.xl),
+            const SizedBox(height: AppSpace.lg),
+            Wrap(
+              spacing: AppSpace.sm,
+              runSpacing: AppSpace.sm,
+              children: [
+                AppChip(
+                  key: const Key('sport-chip'),
+                  label: _sport.label,
+                  icon: sportIcon(_sport),
+                  selected: true,
+                  trailing: '▾',
+                  onTap: () async {
+                    final s = await showSportPicker(context,
+                        selected: _sport, gpsOnly: true);
+                    if (s != null) setState(() => _sport = s);
+                  },
+                ),
+                AppChip(
+                  key: const Key('cue-chip'),
+                  label: _cueLabel(settings?.audioCueIntervalMeters ?? 1000),
+                  icon: Icons.record_voice_over_outlined,
+                  onTap: () => ref.read(settingsProvider.notifier).mutate(
+                      (s) => s.copyWith(
+                          audioCueIntervalMeters:
+                              _nextCue(s.audioCueIntervalMeters))),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpace.lg),
             AppCard(
               padding: const EdgeInsets.all(AppSpace.lg),
               child: Column(
@@ -211,7 +259,8 @@ class _IdleRunViewState extends ConsumerState<_IdleRunView> {
   }
 
   Future<void> _startRun(WidgetRef ref, {required bool autoLoop}) async {
-    final outcome = await startRun(ref, autoLoopDetection: autoLoop);
+    final outcome =
+        await startRun(ref, autoLoopDetection: autoLoop, sport: _sport);
     if (!mounted) return;
     final message = switch (outcome) {
       StartOutcome.started || StartOutcome.alreadyRecording => null,
@@ -444,6 +493,8 @@ class _ActiveRunView extends ConsumerWidget {
     required this.useMiles,
     required this.banners,
     required this.autoLoop,
+    required this.showMap,
+    required this.onToggleMap,
   });
 
   final RunController controller;
@@ -451,6 +502,8 @@ class _ActiveRunView extends ConsumerWidget {
   final bool useMiles;
   final List<_Banner> banners;
   final bool autoLoop;
+  final bool showMap;
+  final ValueChanged<bool> onToggleMap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -469,8 +522,30 @@ class _ActiveRunView extends ConsumerWidget {
               ),
               if (controller.sourceWarning != null)
                 _SourceWarningBanner(message: controller.sourceWarning!),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
+                child: Row(
+                  children: [
+                    AppChip(
+                      label: 'Stats',
+                      icon: Icons.speed_rounded,
+                      selected: !showMap,
+                      onTap: () => onToggleMap(false),
+                    ),
+                    const SizedBox(width: AppSpace.sm),
+                    AppChip(
+                      label: 'Map',
+                      icon: Icons.map_outlined,
+                      selected: showMap,
+                      onTap: () => onToggleMap(true),
+                    ),
+                  ],
+                ),
+              ),
               Expanded(
-                child: SingleChildScrollView(
+                child: showMap
+                    ? _LiveMapView(stats: stats, useMiles: useMiles)
+                    : SingleChildScrollView(
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpace.lg,
                   ),
@@ -495,16 +570,24 @@ class _ActiveRunView extends ConsumerWidget {
                         size: 82,
                       ),
                       const SizedBox(height: AppSpace.xl),
-                      _HeroMetric(
-                        label: 'Current pace',
-                        value: Fmt.pace(
-                          stats.currentPaceSecondsPerKm,
-                          useMiles: useMiles,
-                        ),
-                        unit: '/${Fmt.unitLabel(useMiles: useMiles)}',
-                        color: AppColors.textPrimary,
-                        size: 54,
-                      ),
+                      stats.sport.showsSpeed
+                          ? _HeroMetric(
+                              label: 'Speed',
+                              value: _speed(stats, useMiles),
+                              unit: useMiles ? 'MPH' : 'KM/H',
+                              color: AppColors.textPrimary,
+                              size: 54,
+                            )
+                          : _HeroMetric(
+                              label: 'Current pace',
+                              value: Fmt.pace(
+                                stats.currentPaceSecondsPerKm,
+                                useMiles: useMiles,
+                              ),
+                              unit: '/${Fmt.unitLabel(useMiles: useMiles)}',
+                              color: AppColors.textPrimary,
+                              size: 54,
+                            ),
                       const SizedBox(height: AppSpace.xl),
                       _SecondaryStats(stats: stats, useMiles: useMiles),
                       const SizedBox(height: AppSpace.lg),
@@ -639,7 +722,11 @@ class _TopStatusBar extends StatelessWidget {
         children: [
           StatusDot(
             color: stats.isPaused ? AppColors.warning : AppColors.lime,
-            label: stats.isPaused ? 'PAUSED' : 'RECORDING',
+            label: stats.isAutoPaused
+                ? 'AUTO-PAUSED'
+                : stats.isPaused
+                    ? 'STOPPED'
+                    : 'RECORDING',
           ),
           const Spacer(),
           StatusDot(
@@ -1112,73 +1199,190 @@ class _BottomControls extends StatelessWidget {
           ],
         ),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
+      child: stats.isPaused ? _paused(context) : _running(),
+    );
+  }
+
+  /// Running: one big Pause, with lap/loop beside it.
+  Widget _running() {
+    return Row(
+      children: [
+        SizedBox(
+          width: 64,
+          child: _ControlButton(
+            icon: autoLoop ? Icons.flag_outlined : Icons.loop_rounded,
+            label: autoLoop ? 'LAP' : 'LOOP',
+            onTap: autoLoop ? controller.lap : controller.manualLoop,
+            // In manual mode the loop button is the primary action.
+            primary: !autoLoop,
+          ),
+        ),
+        const SizedBox(width: AppSpace.md),
+        Expanded(
+          child: _BigButton(
+            key: const Key('pause-button'),
+            icon: Icons.pause_rounded,
+            label: 'Pause',
+            color: AppColors.surfaceHigh,
+            textColor: AppColors.textPrimary,
+            onTap: controller.pause,
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Paused ("Stopped"): Resume or Finish.
+  Widget _paused(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: _BigButton(
+            icon: Icons.play_arrow_rounded,
+            label: 'Resume',
+            color: AppColors.lime,
+            textColor: AppColors.onLime,
+            onTap: controller.resume,
+          ),
+        ),
+        const SizedBox(width: AppSpace.md),
+        Expanded(
+          child: _BigButton(
+            icon: Icons.stop_rounded,
+            label: 'Finish',
+            color: AppColors.surfaceHigh,
+            textColor: AppColors.textPrimary,
+            onTap: () => _finish(context),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Finish never stores anything by itself: it pauses and opens the Save
+  /// screen, where Back resumes and discarding needs a confirm.
+  void _finish(BuildContext context) {
+    controller.prepareToFinish();
+    Navigator.of(context).push(
+      MaterialPageRoute(
+          builder: (_) => const SaveActivityScreen.newRecording()),
+    );
+  }
+}
+
+class _BigButton extends StatelessWidget {
+  const _BigButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.textColor,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+  final Color textColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: color,
+      borderRadius: BorderRadius.circular(AppRadius.pill),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        onTap: onTap,
+        child: SizedBox(
+          height: 62,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Expanded(
-                child: _ControlButton(
-                  icon: Icons.flag_outlined,
-                  label: 'LAP',
-                  onTap: controller.lap,
-                ),
-              ),
+              Icon(icon, color: textColor, size: 24),
               const SizedBox(width: AppSpace.sm),
-              Expanded(
-                child: _ControlButton(
-                  icon: Icons.loop_rounded,
-                  label: 'LOOP',
-                  onTap: controller.manualLoop,
-                  // In manual mode this is the primary action, so it gets the
-                  // lime treatment Strava gives its lap button.
-                  primary: !autoLoop,
-                ),
-              ),
-              const SizedBox(width: AppSpace.sm),
-              Expanded(
-                child: _ControlButton(
-                  icon: Icons.stop_rounded,
-                  label: 'FINISH',
-                  onTap: () => _finish(context),
-                  danger: true,
+              Text(
+                label,
+                style: AppText.button.copyWith(
+                  fontSize: 16,
+                  letterSpacing: 0.6,
+                  color: textColor,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: AppSpace.md),
-          GestureDetector(
-            onTap: () => stats.isPaused ? controller.resume() : controller.pause(),
-            child: Container(
-              height: 62,
-              decoration: BoxDecoration(
-                color: stats.isPaused ? AppColors.lime : AppColors.surfaceHigh,
-                borderRadius: BorderRadius.circular(AppRadius.pill),
-                border: Border.all(
-                  color: stats.isPaused ? AppColors.lime : AppColors.hairline,
-                ),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    stats.isPaused
-                        ? Icons.play_arrow_rounded
-                        : Icons.pause_rounded,
-                    color: stats.isPaused
-                        ? AppColors.onLime
-                        : AppColors.textPrimary,
-                    size: 24,
+        ),
+      ),
+    );
+  }
+}
+
+/// Live map filling the screen, with a compact stats card on top.
+class _LiveMapView extends ConsumerWidget {
+  const _LiveMapView({required this.stats, required this.useMiles});
+
+  final LiveStats stats;
+  final bool useMiles;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(settingsProvider).valueOrNull;
+    final source = TileSource.forStyle(settings?.mapStyle ?? MapStyle.dark);
+    final online = settings?.useOnlineMaps ?? true;
+    return LayoutBuilder(
+      key: const Key('live-map'),
+      builder: (context, constraints) => Stack(
+        children: [
+          Positioned.fill(
+            child: online
+                ? RouteMapView(
+                    points: stats.track,
+                    height: constraints.maxHeight,
+                    source: source,
+                    followLatest: true,
+                    borderRadius: 0,
+                    tileCache: ref.watch(tileCacheProvider).valueOrNull,
+                  )
+                : RouteMap(
+                    points: stats.track,
+                    height: constraints.maxHeight,
+                    strokeWidth: 3,
+                    padding: 24,
                   ),
-                  const SizedBox(width: AppSpace.sm),
-                  Text(
-                    stats.isPaused ? 'RESUME RUN' : 'PAUSE RUN',
-                    style: AppText.button.copyWith(
-                      fontSize: 14,
-                      letterSpacing: 1.0,
-                      color: stats.isPaused
-                          ? AppColors.onLime
-                          : AppColors.textPrimary,
+          ),
+          Positioned(
+            left: AppSpace.lg,
+            right: AppSpace.lg,
+            bottom: 104,
+            child: AppCard(
+              padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpace.lg, vertical: AppSpace.md),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: MetricBlock(
+                      label: 'Time',
+                      value: Fmt.duration(stats.elapsed),
+                      valueSize: 26,
+                    ),
+                  ),
+                  Expanded(
+                    child: MetricBlock(
+                      label: stats.sport.showsSpeed ? 'Speed' : 'Pace',
+                      value: stats.sport.showsSpeed
+                          ? _speed(stats, useMiles)
+                          : Fmt.pace(stats.avgPaceSecondsPerKm,
+                              useMiles: useMiles),
+                      valueSize: 26,
+                    ),
+                  ),
+                  Expanded(
+                    child: MetricBlock(
+                      label: 'Distance',
+                      value: Fmt.distance(stats.distanceMeters,
+                          useMiles: useMiles),
+                      unit: Fmt.unitLabel(useMiles: useMiles),
+                      valueSize: 26,
                     ),
                   ),
                 ],
@@ -1189,40 +1393,13 @@ class _BottomControls extends StatelessWidget {
       ),
     );
   }
+}
 
-  Future<void> _finish(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Finish run?'),
-        content: Text(
-          '${Fmt.distance(stats.distanceMeters)} km in '
-          '${Fmt.duration(stats.elapsed)}.',
-          style: AppText.body,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Keep running'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text(
-              'Finish',
-              style: TextStyle(color: AppColors.lime),
-            ),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-    final id = await controller.finish();
-    if (id != null && context.mounted) {
-      Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => RunSummaryScreen(activityId: id)),
-      );
-    }
-  }
+/// Average speed for speed sports, in km/h or mph.
+String _speed(LiveStats stats, bool useMiles) {
+  final kmh = stats.currentSpeedKmh;
+  final v = useMiles ? kmh / 1.609344 : kmh;
+  return v.toStringAsFixed(1);
 }
 
 class _ControlButton extends StatelessWidget {
