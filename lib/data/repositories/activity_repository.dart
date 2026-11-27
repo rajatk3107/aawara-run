@@ -14,6 +14,7 @@ import '../../domain/models/activity_details.dart';
 import '../../domain/models/activity_naming.dart';
 import '../../domain/models/activity_track.dart';
 import '../../domain/models/distances.dart';
+import '../../domain/models/effort_entry.dart';
 import '../../domain/models/gps_point.dart';
 import '../../domain/models/matched_activity.dart';
 import '../../domain/models/sport.dart';
@@ -394,6 +395,26 @@ class ActivityRepository {
       if (isSameRoute(mine, await pointsFor(a.id))) out.add(toMatch(a));
     }
     return out..sort((x, y) => x.startedAt.compareTo(y.startedAt));
+  }
+
+  /// Every stored effort at [meters], fastest first.
+  Future<List<EffortEntry>> effortsAtDistance(double meters) async {
+    final q = _db.select(_db.bestEfforts).join([
+      innerJoin(_db.activities,
+          _db.activities.id.equalsExp(_db.bestEfforts.activityId)),
+    ])
+      ..where(_db.bestEfforts.distanceMeters.isBetweenValues(meters - 0.5, meters + 0.5))
+      ..orderBy([OrderingTerm.asc(_db.bestEfforts.seconds)]);
+    final rows = await q.get();
+    return [
+      for (final r in rows)
+        EffortEntry(
+          activityId: r.readTable(_db.activities).id,
+          activityName: r.readTable(_db.activities).name,
+          startedAt: r.readTable(_db.activities).startedAt,
+          seconds: r.readTable(_db.bestEfforts).seconds,
+        ),
+    ];
   }
 
   /// Replaces an activity's stored best efforts (used by the records

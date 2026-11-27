@@ -15,6 +15,7 @@ import '../domain/engines/splits_engine.dart';
 import '../domain/engines/track_builder.dart';
 import '../domain/models/activity.dart';
 import '../domain/models/activity_track.dart';
+import '../domain/models/effort_entry.dart';
 import '../domain/models/gps_point.dart';
 import '../domain/models/matched_activity.dart';
 
@@ -69,6 +70,13 @@ final matchedActivitiesProvider =
     FutureProvider.family<List<MatchedActivity>, String>((ref, id) {
   ref.watch(activitiesProvider);
   return ref.watch(activityRepositoryProvider).matchedActivities(id);
+});
+
+/// Every stored effort at a distance, fastest first.
+final effortsAtDistanceProvider =
+    FutureProvider.family<List<EffortEntry>, double>((ref, meters) {
+  ref.watch(activitiesProvider);
+  return ref.watch(activityRepositoryProvider).effortsAtDistance(meters);
 });
 
 /// The local profile. Invalidate after saving.
