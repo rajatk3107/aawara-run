@@ -18,6 +18,15 @@ enum ShareOutcome {
   saved,
 }
 
+/// A file name stem from free text: letters and digits of any script are
+/// kept, everything else becomes "-"; falls back to "activity".
+String safeFileStem(String name) {
+  final stem = name
+      .replaceAll(RegExp(r'[^\p{L}\p{M}\p{N}]+', unicode: true), '-')
+      .replaceAll(RegExp(r'^-+|-+$'), '');
+  return stem.isEmpty ? 'activity' : stem;
+}
+
 typedef SheetSharer = Future<void> Function(String path,
     {String? text, String mime});
 
@@ -52,9 +61,25 @@ class ShareService {
   Future<String> writeTemp(Uint8List bytes, String name) async {
     final dir = Directory('${(await _tempDir()).path}/share');
     await dir.create(recursive: true);
+    await _clearOld(dir);
     final file = File('${dir.path}/$name');
     await file.writeAsBytes(bytes, flush: true);
     return file.path;
+  }
+
+  /// Share files are only needed while the target app reads them; anything
+  /// older than a day is left over from earlier shares.
+  Future<void> _clearOld(Directory dir) async {
+    final cutoff = DateTime.now().subtract(const Duration(days: 1));
+    try {
+      await for (final f in dir.list()) {
+        if (f is File && (await f.lastModified()).isBefore(cutoff)) {
+          await f.delete();
+        }
+      }
+    } on FileSystemException {
+      // Best effort: a file in use or already gone is fine.
+    }
   }
 
   Future<ShareOutcome> shareSheet(String path,

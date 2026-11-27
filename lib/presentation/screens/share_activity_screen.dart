@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import '../../application/providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/export/gpx_exporter.dart';
+import '../../data/share/share_service.dart';
 import '../../domain/models/share_data.dart';
 import '../share/share_card.dart';
 import '../share/share_targets.dart';
@@ -91,7 +92,7 @@ class _ShareActivityScreenState extends ConsumerState<ShareActivityScreen> {
       final gpx = const GpxExporter()
           .export(name: data.name, startedAt: data.startedAt, track: track);
       final service = ref.read(shareServiceProvider);
-      final stem = data.name.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '-');
+      final stem = safeFileStem(data.name);
       final path = await service.writeTemp(
           Uint8List.fromList(gpx.codeUnits), '$stem.gpx');
       await service.shareSheet(path, mime: 'application/gpx+xml');
@@ -103,19 +104,37 @@ class _ShareActivityScreenState extends ConsumerState<ShareActivityScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final loaded = ref.watch(shareDataProvider(widget.activityId)).valueOrNull;
+    final async = ref.watch(shareDataProvider(widget.activityId));
+    final loaded = async.valueOrNull;
     final pr = widget.pr;
     final data = loaded == null || pr == null ? loaded : loaded.withPr(pr);
+    final Widget body;
+    if (data != null) {
+      body = _body(data);
+    } else if (async.isLoading) {
+      body = const Center(
+          child: CircularProgressIndicator(color: AppColors.lime));
+    } else {
+      body = Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpace.xxl),
+          child: Text(
+            async.hasError
+                ? "Couldn't load this activity"
+                : 'This activity is no longer available',
+            textAlign: TextAlign.center,
+            style: AppText.body,
+          ),
+        ),
+      );
+    }
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
         backgroundColor: AppColors.bg,
         title: const Text('Share activity'),
       ),
-      body: data == null
-          ? const Center(
-              child: CircularProgressIndicator(color: AppColors.lime))
-          : _body(data),
+      body: body,
     );
   }
 
@@ -211,9 +230,7 @@ class _ShareActivityScreenState extends ConsumerState<ShareActivityScreen> {
             child: ShareTargetsBar(
               busy: _busy,
               onTarget: (t) => _send(t, template),
-              onGpx: data.isManual || data.route.isEmpty
-                  ? null
-                  : () => _sendGpx(data),
+              onGpx: data.hasTrack ? () => _sendGpx(data) : null,
             ),
           ),
         ],

@@ -90,4 +90,20 @@ void main() {
     expect(path, '${tmp.path}/share/card.png');
     expect(File(path).readAsBytesSync(), [1, 2, 3]);
   });
+
+  test('writing a share file clears ones older than a day', () async {
+    final dir = Directory('${tmp.path}/share')..createSync(recursive: true);
+    final old = File('${dir.path}/old.png')..writeAsBytesSync([1]);
+    old.setLastModifiedSync(DateTime.now().subtract(const Duration(days: 2)));
+    final recent = File('${dir.path}/recent.png')..writeAsBytesSync([2]);
+    await service().writeTemp(Uint8List.fromList([3]), 'new.png');
+    expect(old.existsSync(), isFalse);
+    expect(recent.existsSync(), isTrue);
+  });
+
+  test('file names keep letters from any script', () {
+    expect(safeFileStem('Morning Run!'), 'Morning-Run');
+    expect(safeFileStem('सुबह की दौड़'), 'सुबह-की-दौड़');
+    expect(safeFileStem('  ***  '), 'activity');
+  });
 }

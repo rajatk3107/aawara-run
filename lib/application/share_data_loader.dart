@@ -45,5 +45,6 @@ Future<ShareData?> loadShareData(
     athletePhotoPath: profile.photoPath,
     useMiles: useMiles,
     isManual: row.isManual,
+    hasTrack: points.length >= 2,
   );
 }

@@ -212,4 +212,46 @@ void main() {
         tester.widget<AppChip>(find.byKey(const Key('bg-photo'))).selected,
         isTrue);
   });
+
+  testWidgets('a missing activity shows a message, not a spinner',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 2316);
+    tester.view.devicePixelRatio = 2.8;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        shareDataProvider('gone').overrideWith((ref) async => null),
+      ],
+      child: MaterialApp(
+        theme: AppTheme.dark(),
+        home: const ShareActivityScreen(activityId: 'gone'),
+      ),
+    ));
+    await settle(tester);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('This activity is no longer available'), findsOneWidget);
+  });
+
+  testWidgets('GPX stays available when the whole route is hidden',
+      (tester) async {
+    final hidden = cards.manual();
+    await pump(
+      tester,
+      data: ShareData(
+        activityId: 'h',
+        name: hidden.name,
+        sport: hidden.sport,
+        startedAt: hidden.startedAt,
+        distanceMeters: 800,
+        moving: hidden.moving,
+        elevationGain: 0,
+        avgPaceSecondsPerKm: 360,
+        avgSpeedKmh: 10,
+        calories: 50,
+        hasTrack: true,
+      ),
+    );
+    expect(find.byKey(const Key('target-gpx')), findsOneWidget);
+  });
 }

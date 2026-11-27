@@ -30,6 +30,7 @@ class ShareData {
     this.athletePhotoPath,
     this.useMiles = false,
     this.isManual = false,
+    this.hasTrack = false,
   });
 
   final String activityId;
@@ -52,6 +53,10 @@ class ShareData {
   final bool useMiles;
   final bool isManual;
 
+  /// Whether a recorded GPS track exists (for GPX), even when the hide
+  /// distances leave no visible [route].
+  final bool hasTrack;
+
   /// The same data with [pr] guaranteed in [prs] (replacing one with the
   /// same label), so a PR chosen elsewhere can always be shown.
   ShareData withPr(SharePr pr) => ShareData(
@@ -72,5 +77,6 @@ class ShareData {
         athletePhotoPath: athletePhotoPath,
         useMiles: useMiles,
         isManual: isManual,
+        hasTrack: hasTrack,
       );
 }

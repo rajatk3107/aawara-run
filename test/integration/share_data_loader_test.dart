@@ -72,6 +72,7 @@ void main() {
     expect(data.splits.length, 2);
     expect(data.prs.map((p) => p.label), containsAll(['1K', '2K']));
     expect(data.isManual, isFalse);
+    expect(data.hasTrack, isTrue);
 
     // Nothing of the first 300 m may appear: every visible point is at
     // least ~300 m from where the run began.
@@ -90,6 +91,7 @@ void main() {
     );
     final data = (await loadShareData(activities, profiles, id))!;
     expect(data.isManual, isTrue);
+    expect(data.hasTrack, isFalse);
     expect(data.route, isEmpty);
     expect(data.splits, isEmpty);
     expect(data.distanceMeters, 5000);

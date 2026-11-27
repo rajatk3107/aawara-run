@@ -31,6 +31,7 @@ ShareData full() => ShareData(
       ],
       prs: const [SharePr(label: '1K', seconds: 300), SharePr(label: '5K', seconds: 1700)],
       athleteName: 'Rajat',
+      hasTrack: true,
     );
 
 ShareData manual() => ShareData(

@@ -2,6 +2,7 @@ package com.aawara.aawara_run
 
 import android.content.ContentValues
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
@@ -57,11 +58,24 @@ class MainActivity : FlutterActivity() {
         FileProvider.getUriForFile(this, "$packageName.share", File(path))
 
     private fun isInstalled(pkg: String): Boolean = try {
-        packageManager.getPackageInfo(pkg, 0)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            packageManager.getPackageInfo(pkg, PackageManager.PackageInfoFlags.of(0))
+        } else {
+            @Suppress("DEPRECATION")
+            packageManager.getPackageInfo(pkg, 0)
+        }
         true
     } catch (e: Exception) {
         false
     }
+
+    private fun canHandle(intent: Intent): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            packageManager.resolveActivity(intent, PackageManager.ResolveInfoFlags.of(0)) != null
+        } else {
+            @Suppress("DEPRECATION")
+            packageManager.resolveActivity(intent, 0) != null
+        }
 
     private fun toPackage(path: String, pkg: String, mime: String): Boolean {
         if (pkg.isEmpty() || !isInstalled(pkg)) return false
@@ -93,7 +107,7 @@ class MainActivity : FlutterActivity() {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             grantUriPermission(pkg, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            if (packageManager.resolveActivity(intent, 0) != null) {
+            if (canHandle(intent)) {
                 startActivity(intent)
                 return true
             }
