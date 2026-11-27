@@ -249,6 +249,6 @@ void main() {
     await tester.pumpAndSettle();
     await settle(tester);
     expect(find.byType(ShareActivityScreen), findsOneWidget);
-    expect(find.byType(ShareCard), findsOneWidget);
+    expect(find.byType(ShareCard), findsWidgets);
   });
 }

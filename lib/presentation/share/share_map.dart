@@ -5,6 +5,8 @@ import '../../application/providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/maps/static_map.dart';
 import '../../domain/engines/route_privacy.dart';
+import '../../domain/models/share_data.dart';
+import 'replay_frame_painter.dart';
 import 'share_route_painter.dart';
 import 'share_template.dart';
 
@@ -192,4 +194,34 @@ class GridBackgroundPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(GridBackgroundPainter old) => false;
+}
+
+/// The replay design at [progress], over the real map when it has loaded.
+class ReplayView extends ConsumerWidget {
+  const ReplayView({
+    super.key,
+    required this.data,
+    required this.progress,
+    required this.sourceId,
+  });
+
+  final ShareData data;
+  final double progress;
+  final String sourceId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final layout = ShareTemplate.replay.mapLayout!;
+    final map = ref
+        .watch(
+          staticMapProvider(
+            ShareMapView.keyFor(data.activityId, layout, sourceId),
+          ),
+        )
+        .valueOrNull;
+    return CustomPaint(
+      size: ReplayFramePainter.design,
+      painter: ReplayFramePainter(data: data, progress: progress, map: map),
+    );
+  }
 }

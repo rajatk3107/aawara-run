@@ -6,7 +6,7 @@ import '../../core/theme/app_theme.dart';
 import '../../data/share/share_service.dart';
 import 'card_capture.dart';
 
-enum ShareTarget { instagram, whatsapp, more, save }
+enum ShareTarget { instagram, whatsapp, more, save, copy }
 
 /// Captures the card behind [key] at 1080×1920 and sends it to [target].
 /// [sticker] marks a transparent card for Instagram's sticker mode.
@@ -19,19 +19,51 @@ Future<void> sendCard(
   bool sticker = false,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
-  final service = ref.read(shareServiceProvider);
   try {
     final bytes = await capturePng(key);
-    final name = '$fileStem.png';
-    final path = await service.writeTemp(bytes, name);
+    final path = await ref
+        .read(shareServiceProvider)
+        .writeTemp(bytes, '$fileStem.png');
+    if (!context.mounted) return;
+    await sendFile(context, ref, path, target, sticker: sticker);
+  } catch (e) {
+    messenger.showSnackBar(SnackBar(content: Text("Couldn't share: $e")));
+  }
+}
+
+/// Sends an exported file (PNG or MP4) to [target] and confirms saves and
+/// copies.
+Future<void> sendFile(
+  BuildContext context,
+  WidgetRef ref,
+  String path,
+  ShareTarget target, {
+  String mime = 'image/png',
+  bool sticker = false,
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final service = ref.read(shareServiceProvider);
+  final name = path.split('/').last;
+  try {
     final outcome = await switch (target) {
-      ShareTarget.instagram => service.instagramStory(path, sticker: sticker),
-      ShareTarget.whatsapp => service.whatsApp(path),
-      ShareTarget.more => service.shareSheet(path),
-      ShareTarget.save => service.saveToGallery(path, name: name),
+      ShareTarget.instagram => service.instagramStory(
+        path,
+        sticker: sticker,
+        mime: mime,
+      ),
+      ShareTarget.whatsapp => service.whatsApp(path, mime: mime),
+      ShareTarget.more => service.shareSheet(path, mime: mime),
+      ShareTarget.save => service.saveToGallery(path, name: name, mime: mime),
+      ShareTarget.copy => service.copyImage(path),
     };
-    if (outcome == ShareOutcome.saved) {
-      messenger.showSnackBar(const SnackBar(content: Text('Saved to Photos')));
+    final text = switch (outcome) {
+      ShareOutcome.saved =>
+        mime.startsWith('video/') ? 'Saved to Videos' : 'Saved to Photos',
+      ShareOutcome.copied => 'Copied — paste it anywhere',
+      _ => null,
+    };
+    if (text != null) {
+      messenger.showSnackBar(SnackBar(content: Text(text)));
     }
   } catch (e) {
     messenger.showSnackBar(SnackBar(content: Text("Couldn't share: $e")));
@@ -45,11 +77,15 @@ class ShareTargetsBar extends StatelessWidget {
     required this.onTarget,
     this.onGpx,
     this.busy = false,
+    this.canCopy = true,
   });
 
   final void Function(ShareTarget target) onTarget;
   final VoidCallback? onGpx;
   final bool busy;
+
+  /// Images can be copied; videos can't.
+  final bool canCopy;
 
   @override
   Widget build(BuildContext context) {
@@ -106,16 +142,23 @@ class ShareTargetsBar extends StatelessWidget {
           () => onTarget(ShareTarget.whatsapp),
         ),
         button(
-          'target-more',
-          Icons.ios_share_rounded,
-          'More',
-          () => onTarget(ShareTarget.more),
-        ),
-        button(
           'target-save',
           Icons.download_rounded,
           'Save',
           () => onTarget(ShareTarget.save),
+        ),
+        if (canCopy)
+          button(
+            'target-copy',
+            Icons.copy_rounded,
+            'Copy',
+            () => onTarget(ShareTarget.copy),
+          ),
+        button(
+          'target-more',
+          Icons.ios_share_rounded,
+          'More',
+          () => onTarget(ShareTarget.more),
         ),
         if (onGpx != null)
           button('target-gpx', Icons.route_rounded, 'GPX', onGpx!),

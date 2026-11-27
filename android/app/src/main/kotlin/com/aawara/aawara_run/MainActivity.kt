@@ -58,11 +58,17 @@ class MainActivity : FlutterActivity() {
                                 path,
                                 call.argument<String>("appId") ?: "",
                                 call.argument<Boolean>("sticker") ?: false,
+                                call.argument<String>("mime") ?: "image/png",
                             )
                         )
                         "saveToGallery" -> result.success(
-                            saveToGallery(path, call.argument<String>("name") ?: File(path).name)
+                            saveToGallery(
+                                path,
+                                call.argument<String>("name") ?: File(path).name,
+                                call.argument<String>("mime") ?: "image/png",
+                            )
                         )
+                        "copyImage" -> result.success(copyImage(path))
                         else -> result.notImplemented()
                     }
                 } catch (e: Exception) {
@@ -106,20 +112,20 @@ class MainActivity : FlutterActivity() {
         return true
     }
 
-    private fun instagramStory(path: String, appId: String, sticker: Boolean): Boolean {
+    private fun instagramStory(path: String, appId: String, sticker: Boolean, mime: String): Boolean {
         val pkg = "com.instagram.android"
         if (!isInstalled(pkg)) return false
         if (appId.isNotEmpty()) {
             val uri = uriFor(path)
             val intent = Intent("com.instagram.share.ADD_TO_STORY").apply {
                 putExtra("source_application", appId)
-                if (sticker) {
-                    type = "image/png"
+                if (sticker && mime.startsWith("image/")) {
+                    type = mime
                     putExtra("interactive_asset_uri", uri)
                     putExtra("top_background_color", "#1B2210")
                     putExtra("bottom_background_color", "#0B0C0E")
                 } else {
-                    setDataAndType(uri, "image/png")
+                    setDataAndType(uri, mime)
                 }
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
@@ -130,30 +136,41 @@ class MainActivity : FlutterActivity() {
             }
         }
         // Without an app id Instagram refuses the story intent; its own share
-        // menu (Feed / Story / Reels / Messages) still accepts the image.
-        return toPackage(path, pkg, "image/png")
+        // menu (Feed / Story / Reels / Messages) still accepts the file.
+        return toPackage(path, pkg, mime)
     }
 
-    private fun saveToGallery(path: String, name: String): Boolean {
+    private fun copyImage(path: String): Boolean {
+        val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        clipboard.setPrimaryClip(
+            android.content.ClipData.newUri(contentResolver, "Aawara Run", uriFor(path))
+        )
+        return true
+    }
+
+    private fun saveToGallery(path: String, name: String, mime: String): Boolean {
         // Android 9 and older would need the storage permission; the share
         // sheet's "Save" covers those phones instead.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
+        val video = mime.startsWith("video/")
+        val collection = if (video) MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+            else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
         val values = ContentValues().apply {
-            put(MediaStore.Images.Media.DISPLAY_NAME, name)
-            put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-            put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Aawara Run")
-            put(MediaStore.Images.Media.IS_PENDING, 1)
+            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(MediaStore.MediaColumns.MIME_TYPE, mime)
+            put(MediaStore.MediaColumns.RELATIVE_PATH,
+                if (video) "Movies/Aawara Run" else "Pictures/Aawara Run")
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
-        val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-            ?: return false
+        val uri = contentResolver.insert(collection, values) ?: return false
         val stream = contentResolver.openOutputStream(uri)
         if (stream == null) {
             contentResolver.delete(uri, null, null)
             return false
         }
-        stream.use { it.write(File(path).readBytes()) }
+        stream.use { out -> File(path).inputStream().use { it.copyTo(out) } }
         values.clear()
-        values.put(MediaStore.Images.Media.IS_PENDING, 0)
+        values.put(MediaStore.MediaColumns.IS_PENDING, 0)
         contentResolver.update(uri, values, null, null)
         return true
     }

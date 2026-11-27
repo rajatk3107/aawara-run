@@ -16,6 +16,9 @@ enum ShareOutcome {
 
   /// The image was saved to the gallery.
   saved,
+
+  /// The image was put on the clipboard.
+  copied,
 }
 
 /// A file name stem from free text: letters and digits of any script are
@@ -98,13 +101,26 @@ class ShareService {
 
   /// [sticker] marks a transparent card that Instagram should place as a
   /// movable sticker (only used when a Facebook App ID is configured).
-  Future<ShareOutcome> instagramStory(String path, {bool sticker = false}) =>
-      _viaChannel(
-        'instagramStory',
-        {'path': path, 'appId': facebookAppId, 'sticker': sticker},
-        path,
-        success: ShareOutcome.opened,
-      );
+  /// A video ([mime] `video/mp4`) becomes the story's background.
+  Future<ShareOutcome> instagramStory(
+    String path, {
+    bool sticker = false,
+    String mime = 'image/png',
+  }) => _viaChannel(
+    'instagramStory',
+    {'path': path, 'appId': facebookAppId, 'sticker': sticker, 'mime': mime},
+    path,
+    success: ShareOutcome.opened,
+    mime: mime,
+  );
+
+  /// Puts the image on the clipboard to paste into any app.
+  Future<ShareOutcome> copyImage(String path) => _viaChannel(
+    'copyImage',
+    {'path': path},
+    path,
+    success: ShareOutcome.copied,
+  );
 
   Future<ShareOutcome> whatsApp(String path, {String mime = 'image/png'}) =>
       _viaChannel(
@@ -115,13 +131,18 @@ class ShareService {
         mime: mime,
       );
 
-  Future<ShareOutcome> saveToGallery(String path, {required String name}) =>
-      _viaChannel(
-        'saveToGallery',
-        {'path': path, 'name': name},
-        path,
-        success: ShareOutcome.saved,
-      );
+  /// Images go to Pictures/Aawara Run, videos to Movies/Aawara Run.
+  Future<ShareOutcome> saveToGallery(
+    String path, {
+    required String name,
+    String mime = 'image/png',
+  }) => _viaChannel(
+    'saveToGallery',
+    {'path': path, 'name': name, 'mime': mime},
+    path,
+    success: ShareOutcome.saved,
+    mime: mime,
+  );
 
   Future<ShareOutcome> _viaChannel(
     String method,

@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,18 +8,21 @@ import 'package:intl/intl.dart';
 import '../../application/providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/export/gpx_exporter.dart';
+import '../../data/maps/tile_sources.dart';
 import '../../data/share/share_service.dart';
+import '../../domain/models/activity_photo.dart';
 import '../../domain/models/share_data.dart';
-import '../share/share_card.dart';
+import '../share/share_card.dart' show shareCardSize;
+import '../share/share_composition.dart';
+import '../share/share_map.dart';
 import '../share/share_targets.dart';
 import '../share/share_template.dart';
-import '../widgets/common.dart';
+import '../widgets/photo_strip.dart';
+import 'share_preview_screen.dart';
 
-enum _Background { transparent, photo, dark }
-
-/// Pick a card design and background, then send it to Instagram, WhatsApp,
-/// the share sheet or the gallery. A photo background turns the card into
-/// a sticker you can drag and pinch.
+/// Every design that fits the activity, as a grid of live previews. Tap
+/// one to pick it, tap it again to see it big; the row at the bottom sends
+/// the picked design.
 class ShareActivityScreen extends ConsumerStatefulWidget {
   const ShareActivityScreen({
     super.key,
@@ -39,40 +42,220 @@ class ShareActivityScreen extends ConsumerStatefulWidget {
       _ShareActivityScreenState();
 }
 
-class _ShareActivityScreenState extends ConsumerState<ShareActivityScreen> {
+class _ShareActivityScreenState extends ConsumerState<ShareActivityScreen>
+    with SingleTickerProviderStateMixin {
   final _captureKey = GlobalKey();
   ShareTemplate? _template;
-  _Background _background = _Background.transparent;
+  ShareBackground _background = ShareBackground.clear;
   String? _photoPath;
   bool _showAthlete = true;
   bool _busy = false;
-
-  // Sticker placement over a photo, in card coordinates (360×640).
   Offset _offset = Offset.zero;
-  double _scale = 1;
-  double _scaleAtStart = 1;
-  Offset? _lastFocal;
+  double _scale = 0.8;
+
+  /// Plays the replay tile while it is the selected design.
+  late final AnimationController _replay;
+
+  @override
+  void initState() {
+    super.initState();
+    _replay = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 8),
+    );
+  }
+
+  @override
+  void dispose() {
+    _replay.dispose();
+    super.dispose();
+  }
 
   ShareTemplate _current(List<ShareTemplate> offered) {
     final t = _template ?? widget.initialTemplate;
     return t != null && offered.contains(t) ? t : offered.first;
   }
 
-  Future<void> _pickPhoto() async {
-    final path = await ref.read(photoPickerProvider)();
+  String get _mapSource => _background == ShareBackground.dark
+      ? TileSource.esriDark.id
+      : TileSource.esriLight.id;
+
+  void _select(ShareTemplate t, ShareTemplate current, ShareData data) {
+    if (t == current) {
+      _openPreview(t, data);
+      return;
+    }
+    setState(() => _template = t);
+    _syncReplay(t);
+  }
+
+  void _syncReplay(ShareTemplate t) {
+    if (t.isVideo) {
+      _replay.repeat();
+    } else {
+      _replay.stop();
+    }
+  }
+
+  ShareComposition _composition(
+    ShareTemplate t,
+    ShareData data, {
+    bool preview = false,
+    Offset? offset,
+    double? scale,
+    double replayProgress = 1,
+  }) => ShareComposition(
+    template: t,
+    data: data,
+    background: _background,
+    photoPath: _photoPath,
+    offset: offset ?? _offset,
+    scale: scale ?? _scale,
+    showAthlete: _showAthlete,
+    prLabel: widget.pr?.label,
+    checkerboard: preview,
+    photoCacheWidth: preview ? 480 : null,
+    replayProgress: replayProgress,
+    mapBuilder: (layout) => ShareMapView(
+      activityId: data.activityId,
+      route: data.route,
+      layout: layout,
+      sourceId: _mapSource,
+    ),
+    replayBuilder: (p) =>
+        ReplayView(data: data, progress: p, sourceId: _mapSource),
+  );
+
+  Future<void> _openPreview(ShareTemplate t, ShareData data) async {
+    final movable =
+        !t.isOpaque &&
+        _background == ShareBackground.photo &&
+        _photoPath != null;
+    final placed = await Navigator.of(context).push<(Offset, double)>(
+      MaterialPageRoute(
+        builder: (_) => SharePreviewScreen(
+          movable: movable,
+          offset: _offset,
+          scale: _scale,
+          build: (o, s) => _composition(t, data, offset: o, scale: s),
+        ),
+      ),
+    );
+    if (placed != null && mounted) {
+      setState(() {
+        _offset = placed.$1;
+        _scale = placed.$2;
+      });
+    }
+  }
+
+  Future<void> _pickBackground(ShareBackground choice) async {
+    if (choice != ShareBackground.photo) {
+      setState(() => _background = choice);
+      return;
+    }
+    var photos = const <ActivityPhoto>[];
+    try {
+      photos = await ref
+          .read(activityPhotosProvider(widget.activityId).future)
+          .timeout(const Duration(seconds: 2));
+    } catch (_) {
+      // No photo store: the gallery still works.
+    }
+    if (!mounted) return;
+    String? path;
+    if (photos.isEmpty) {
+      path = await ref.read(photoPickerProvider)();
+    } else {
+      final picked = await _photoSheet(photos);
+      if (picked == _gallery) {
+        path = await ref.read(photoPickerProvider)();
+      } else {
+        path = picked;
+      }
+    }
     if (path == null || !mounted) return;
     setState(() {
       _photoPath = path;
-      _background = _Background.photo;
+      _background = ShareBackground.photo;
       _offset = Offset.zero;
       _scale = 0.8;
     });
   }
 
-  Future<void> _send(ShareTarget target, ShareTemplate template) async {
+  static const _gallery = '<gallery>';
+
+  Future<String?> _photoSheet(List<ActivityPhoto> photos) {
+    return showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpace.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Photo background', style: AppText.bodyStrong),
+              const SizedBox(height: AppSpace.md),
+              SizedBox(
+                height: 88,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: photos.length,
+                  separatorBuilder: (_, _) =>
+                      const SizedBox(width: AppSpace.sm),
+                  itemBuilder: (_, i) => PhotoThumb(
+                    key: Key('bg-activity-photo-$i'),
+                    path: photos[i].path,
+                    size: 88,
+                    onTap: () => Navigator.of(context).pop(photos[i].path),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpace.sm),
+              ListTile(
+                key: const Key('bg-gallery'),
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.photo_library_outlined),
+                title: const Text('Choose from gallery'),
+                onTap: () => Navigator.of(context).pop(_gallery),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Map designs must not be exported before their tiles arrive.
+  Future<void> _waitForMap(ShareTemplate t, ShareData data) async {
+    final layout = t.mapLayout;
+    if (layout == null) return;
+    try {
+      await ref
+          .read(
+            staticMapProvider(
+              ShareMapView.keyFor(data.activityId, layout, _mapSource),
+            ).future,
+          )
+          .timeout(const Duration(seconds: 12));
+    } on TimeoutException {
+      // Send what we have: the drawn map.
+    }
+    await WidgetsBinding.instance.endOfFrame;
+  }
+
+  Future<void> _send(
+    ShareTarget target,
+    ShareTemplate t,
+    ShareData data,
+  ) async {
     setState(() => _busy = true);
+    await _waitForMap(t, data);
+    if (!mounted) return;
     final stem =
-        'aawara-${template.name}-'
+        'aawara-${t.name}-'
         '${DateFormat('yyyyMMdd-HHmmss').format(DateTime.now())}';
     await sendCard(
       context,
@@ -80,7 +263,7 @@ class _ShareActivityScreenState extends ConsumerState<ShareActivityScreen> {
       _captureKey,
       target,
       fileStem: stem,
-      sticker: !template.isOpaque && _background == _Background.transparent,
+      sticker: !t.isOpaque && _background == ShareBackground.clear,
     );
     if (mounted) setState(() => _busy = false);
   }
@@ -141,7 +324,46 @@ class _ShareActivityScreenState extends ConsumerState<ShareActivityScreen> {
       backgroundColor: AppColors.bg,
       appBar: AppBar(
         backgroundColor: AppColors.bg,
-        title: const Text('Share activity'),
+        leading: IconButton(
+          tooltip: 'Close',
+          icon: const Icon(Icons.close_rounded),
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
+        title: const Text('Share'),
+        actions: data == null
+            ? null
+            : [
+                IconButton(
+                  key: const Key('athlete-toggle'),
+                  tooltip: _showAthlete ? 'Hide my name' : 'Show my name',
+                  icon: Icon(
+                    _showAthlete
+                        ? Icons.person_rounded
+                        : Icons.person_off_outlined,
+                  ),
+                  onPressed: () => setState(() => _showAthlete = !_showAthlete),
+                ),
+                PopupMenuButton<ShareBackground>(
+                  key: const Key('share-background'),
+                  tooltip: 'Background',
+                  icon: const Icon(Icons.wallpaper_rounded),
+                  color: AppColors.surface,
+                  onSelected: _pickBackground,
+                  itemBuilder: (_) => [
+                    for (final (bg, key, label) in const [
+                      (ShareBackground.clear, 'bg-transparent', 'Clear'),
+                      (ShareBackground.dark, 'bg-dark', 'Dark'),
+                      (ShareBackground.photo, 'bg-photo', 'Photo…'),
+                    ])
+                      CheckedPopupMenuItem(
+                        key: Key(key),
+                        value: bg,
+                        checked: _background == bg,
+                        child: Text(label),
+                      ),
+                  ],
+                ),
+              ],
       ),
       body: body,
     );
@@ -149,187 +371,72 @@ class _ShareActivityScreenState extends ConsumerState<ShareActivityScreen> {
 
   Widget _body(ShareData data) {
     final offered = ShareTemplate.availableFor(data);
-    final template = _current(offered);
-    return SafeArea(
-      top: false,
-      child: Column(
-        children: [
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
-              child: Center(child: _preview(data, template)),
+    final current = _current(offered);
+    if (current.isVideo && !_replay.isAnimating) {
+      // Opened with the replay selected: start it after this frame.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_replay.isAnimating) _syncReplay(current);
+      });
+    }
+    return Stack(
+      children: [
+        // The full-size card that gets exported, hidden behind the grid.
+        Positioned(
+          left: 0,
+          top: 0,
+          child: IgnorePointer(
+            child: RepaintBoundary(
+              key: _captureKey,
+              child: SizedBox.fromSize(
+                size: shareCardSize,
+                child: _composition(current, data),
+              ),
             ),
           ),
-          SizedBox(
-            height: 44,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
-              children: [
-                for (final t in offered)
-                  Padding(
-                    padding: const EdgeInsets.only(right: AppSpace.sm),
-                    child: AppChip(
-                      key: Key('template-${t.name}'),
-                      label: t.label,
-                      selected: t == template,
-                      onTap: () => setState(() => _template = t),
+        ),
+        Positioned.fill(
+          child: ColoredBox(
+            color: AppColors.bg,
+            child: SafeArea(
+              top: false,
+              child: Column(
+                children: [
+                  Expanded(
+                    child: GridView.builder(
+                      key: const Key('share-grid'),
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpace.md,
+                        AppSpace.sm,
+                        AppSpace.md,
+                        AppSpace.md,
+                      ),
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            mainAxisSpacing: AppSpace.md,
+                            crossAxisSpacing: AppSpace.md,
+                            childAspectRatio: 9 / 16,
+                          ),
+                      itemCount: offered.length,
+                      itemBuilder: (_, i) =>
+                          _tile(offered[i], offered[i] == current, data),
                     ),
                   ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpace.lg,
-              AppSpace.sm,
-              AppSpace.lg,
-              0,
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Wrap(
-                    spacing: AppSpace.sm,
-                    children: template.isOpaque
-                        ? [Text('Full-frame design', style: AppText.caption)]
-                        : [
-                            AppChip(
-                              key: const Key('bg-transparent'),
-                              label: 'Clear',
-                              selected: _background == _Background.transparent,
-                              onTap: () => setState(
-                                () => _background = _Background.transparent,
-                              ),
-                            ),
-                            AppChip(
-                              key: const Key('bg-photo'),
-                              label: 'Photo',
-                              icon: Icons.photo_outlined,
-                              selected: _background == _Background.photo,
-                              onTap: _pickPhoto,
-                            ),
-                            AppChip(
-                              key: const Key('bg-dark'),
-                              label: 'Dark',
-                              selected: _background == _Background.dark,
-                              onTap: () => setState(
-                                () => _background = _Background.dark,
-                              ),
-                            ),
-                          ],
-                  ),
-                ),
-                Tooltip(
-                  message: 'Show my name and photo',
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.person_outline_rounded,
-                        size: 18,
-                        color: AppColors.textSecondary,
+                  Container(
+                    decoration: const BoxDecoration(
+                      border: Border(
+                        top: BorderSide(color: AppColors.hairline),
                       ),
-                      Switch(
-                        key: const Key('athlete-toggle'),
-                        value: _showAthlete,
-                        activeThumbColor: AppColors.lime,
-                        onChanged: (v) => setState(() => _showAthlete = v),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpace.md,
-              vertical: AppSpace.sm,
-            ),
-            child: ShareTargetsBar(
-              busy: _busy,
-              onTarget: (t) => _send(t, template),
-              onGpx: data.hasTrack ? () => _sendGpx(data) : null,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _preview(ShareData data, ShareTemplate template) {
-    final card = ShareCard(
-      template: template,
-      data: data,
-      showAthlete: _showAthlete,
-      prLabel: widget.pr?.label,
-    );
-    final photo = _background == _Background.photo && !template.isOpaque
-        ? _photoPath
-        : null;
-
-    Widget composition;
-    if (template.isOpaque) {
-      composition = card;
-    } else if (photo != null) {
-      composition = GestureDetector(
-        onScaleStart: (d) {
-          _scaleAtStart = _scale;
-          _lastFocal = d.localFocalPoint;
-        },
-        onScaleUpdate: (d) => setState(() {
-          final last = _lastFocal ?? d.localFocalPoint;
-          _offset += d.localFocalPoint - last;
-          _lastFocal = d.localFocalPoint;
-          _scale = (_scaleAtStart * d.scale).clamp(0.4, 2.5);
-        }),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Image.file(
-              File(photo),
-              key: const Key('photo-background'),
-              fit: BoxFit.cover,
-            ),
-            Transform.translate(
-              offset: _offset,
-              child: Transform.scale(scale: _scale, child: card),
-            ),
-          ],
-        ),
-      );
-    } else if (_background == _Background.dark) {
-      composition = ColoredBox(color: AppColors.bg, child: card);
-    } else {
-      composition = card;
-    }
-
-    return AspectRatio(
-      aspectRatio: 9 / 16,
-      child: Container(
-        key: const Key('share-preview-frame'),
-        // Keeps the frame visible when the card is as dark as the page.
-        foregroundDecoration: BoxDecoration(
-          border: Border.all(color: AppColors.hairline),
-          borderRadius: BorderRadius.circular(AppRadius.md),
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          child: FittedBox(
-            child: SizedBox.fromSize(
-              size: shareCardSize,
-              child: Stack(
-                children: [
-                  // Shows where the image is see-through; not exported.
-                  Positioned.fill(
-                    child: CustomPaint(painter: CheckerboardPainter()),
-                  ),
-                  RepaintBoundary(
-                    key: _captureKey,
-                    child: SizedBox.fromSize(
-                      size: shareCardSize,
-                      child: ClipRect(child: composition),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpace.sm,
+                      vertical: AppSpace.xs,
+                    ),
+                    child: ShareTargetsBar(
+                      busy: _busy,
+                      canCopy: !current.isVideo,
+                      onTarget: (t) => _send(t, current, data),
+                      onGpx: data.hasTrack ? () => _sendGpx(data) : null,
                     ),
                   ),
                 ],
@@ -337,6 +444,98 @@ class _ShareActivityScreenState extends ConsumerState<ShareActivityScreen> {
             ),
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _tile(ShareTemplate t, bool selected, ShareData data) {
+    Widget card(double progress) =>
+        _composition(t, data, preview: true, replayProgress: progress);
+    return GestureDetector(
+      key: Key('share-tile-${t.name}'),
+      onTap: () => _select(t, _current(ShareTemplate.availableFor(data)), data),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              child: FittedBox(
+                fit: BoxFit.cover,
+                child: SizedBox.fromSize(
+                  size: shareCardSize,
+                  child: t.isVideo && selected
+                      ? AnimatedBuilder(
+                          animation: _replay,
+                          builder: (_, _) => card(_replay.value),
+                        )
+                      : card(1),
+                ),
+              ),
+            ),
+          ),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(
+                    color: selected ? Colors.white : AppColors.hairline,
+                    width: selected ? 3 : 1,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (t.isVideo)
+            Positioned(
+              left: 8,
+              top: 8,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.6),
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.play_arrow_rounded,
+                      size: 14,
+                      color: AppColors.lime,
+                    ),
+                    const SizedBox(width: 2),
+                    Text(
+                      'Video',
+                      style: AppText.caption.copyWith(
+                        fontSize: 10.5,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          if (selected)
+            Positioned(
+              top: 8,
+              right: 8,
+              child: Container(
+                key: const Key('share-selected'),
+                width: 24,
+                height: 24,
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.check_rounded,
+                  size: 16,
+                  color: Colors.black,
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

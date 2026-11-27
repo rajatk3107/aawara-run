@@ -24,10 +24,10 @@ void main() {
   });
 
   ShareService service({String appId = ''}) => ShareService(
-        sheet: (path, {text, mime = 'image/png'}) async => sheet.add(path),
-        tempDir: () async => tmp,
-        facebookAppId: appId,
-      );
+    sheet: (path, {text, mime = 'image/png'}) async => sheet.add(path),
+    tempDir: () async => tmp,
+    facebookAppId: appId,
+  );
 
   void answer(Object? Function(MethodCall call) reply) =>
       messenger.setMockMethodCallHandler(channel, (call) async {
@@ -41,23 +41,36 @@ void main() {
     expect(outcome, ShareOutcome.sheet);
     expect(sheet, ['/x/card.png']);
     expect(calls.single.method, 'instagramStory');
-    expect(calls.single.arguments, {'path': '/x/card.png', 'appId': '', 'sticker': false});
+    expect(calls.single.arguments, {
+      'path': '/x/card.png',
+      'appId': '',
+      'sticker': false,
+      'mime': 'image/png',
+    });
   });
 
   test('Instagram present opens it and skips the sheet', () async {
     answer((_) => true);
-    final outcome =
-        await service(appId: '123').instagramStory('/x/card.png', sticker: true);
+    final outcome = await service(
+      appId: '123',
+    ).instagramStory('/x/card.png', sticker: true);
     expect(outcome, ShareOutcome.opened);
     expect(sheet, isEmpty);
-    expect(calls.single.arguments, {'path': '/x/card.png', 'appId': '123', 'sticker': true});
+    expect(calls.single.arguments, {
+      'path': '/x/card.png',
+      'appId': '123',
+      'sticker': true,
+      'mime': 'image/png',
+    });
   });
 
   test('without the platform channel (iOS, tests) the sheet is used', () async {
     expect(await service().instagramStory('/x/a.png'), ShareOutcome.sheet);
     expect(await service().whatsApp('/x/a.png'), ShareOutcome.sheet);
-    expect(await service().saveToGallery('/x/a.png', name: 'a.png'),
-        ShareOutcome.sheet);
+    expect(
+      await service().saveToGallery('/x/a.png', name: 'a.png'),
+      ShareOutcome.sheet,
+    );
     expect(sheet, ['/x/a.png', '/x/a.png', '/x/a.png']);
   });
 
@@ -72,21 +85,49 @@ void main() {
     answer((_) => true);
     expect(await service().whatsApp('/x/a.png'), ShareOutcome.opened);
     expect(calls.single.method, 'toPackage');
-    expect(calls.single.arguments,
-        {'path': '/x/a.png', 'package': 'com.whatsapp', 'mime': 'image/png'});
+    expect(calls.single.arguments, {
+      'path': '/x/a.png',
+      'package': 'com.whatsapp',
+      'mime': 'image/png',
+    });
   });
 
   test('saving to the gallery reports saved', () async {
     answer((_) => true);
-    expect(await service().saveToGallery('/x/a.png', name: 'run.png'),
-        ShareOutcome.saved);
-    expect(calls.single.arguments, {'path': '/x/a.png', 'name': 'run.png'});
+    expect(
+      await service().saveToGallery('/x/a.png', name: 'run.png'),
+      ShareOutcome.saved,
+    );
+    expect(calls.single.arguments, {
+      'path': '/x/a.png',
+      'name': 'run.png',
+      'mime': 'image/png',
+    });
     expect(sheet, isEmpty);
   });
 
+  test('copying puts the image on the clipboard', () async {
+    answer((_) => true);
+    expect(await service().copyImage('/x/a.png'), ShareOutcome.copied);
+    expect(calls.single.method, 'copyImage');
+    expect(calls.single.arguments, {'path': '/x/a.png'});
+  });
+
+  test('a video keeps its type for the gallery and the story', () async {
+    answer((_) => true);
+    await service().saveToGallery('/x/r.mp4', name: 'r.mp4', mime: 'video/mp4');
+    await service().instagramStory('/x/r.mp4', mime: 'video/mp4');
+    expect(calls.map((c) => (c.arguments as Map)['mime']), [
+      'video/mp4',
+      'video/mp4',
+    ]);
+  });
+
   test('share files are written under the temp share folder', () async {
-    final path = await service()
-        .writeTemp(Uint8List.fromList([1, 2, 3]), 'card.png');
+    final path = await service().writeTemp(
+      Uint8List.fromList([1, 2, 3]),
+      'card.png',
+    );
     expect(path, '${tmp.path}/share/card.png');
     expect(File(path).readAsBytesSync(), [1, 2, 3]);
   });
