@@ -14,6 +14,7 @@ import '../data/maps/tile_sources.dart';
 import '../data/repositories/activity_repository.dart';
 import '../data/repositories/gear_repository.dart';
 import '../data/repositories/goal_repository.dart';
+import '../data/repositories/photo_repository.dart';
 import '../data/repositories/pr_repository.dart';
 import '../data/repositories/profile_repository.dart';
 import '../data/repositories/settings_repository.dart';
@@ -22,6 +23,7 @@ import '../domain/engines/progress_engine.dart';
 import '../domain/engines/splits_engine.dart';
 import '../domain/engines/track_builder.dart';
 import '../domain/models/activity.dart';
+import '../domain/models/activity_photo.dart';
 import '../domain/models/activity_track.dart';
 import '../domain/models/effort_entry.dart';
 import '../domain/models/goal.dart';
@@ -58,7 +60,27 @@ final recordsServiceProvider = Provider<RecordsService>((ref) {
   return RecordsService(
     activities: ref.watch(activityRepositoryProvider),
     prs: ref.watch(prRepositoryProvider),
+    photos: ref.watch(photoRepositoryProvider),
   );
+});
+
+/// Photos on activities, stored under the documents dir.
+final photoRepositoryProvider = Provider<PhotoRepository>((ref) {
+  return PhotoRepository(
+    ref.watch(databaseProvider),
+    docsDir: getApplicationDocumentsDirectory,
+  );
+});
+
+/// One activity's photos, in their order.
+final activityPhotosProvider =
+    StreamProvider.family<List<ActivityPhoto>, String>((ref, id) {
+      return ref.watch(photoRepositoryProvider).watchFor(id);
+    });
+
+/// Every photo, newest activity first.
+final allPhotosProvider = StreamProvider<List<PhotoWithActivity>>((ref) {
+  return ref.watch(photoRepositoryProvider).watchAll();
 });
 
 final gearRepositoryProvider = Provider<GearRepository>((ref) {
@@ -531,6 +553,7 @@ void reloadAllData(WidgetRef ref) {
     gearRepositoryProvider,
     profileRepositoryProvider,
     goalRepositoryProvider,
+    photoRepositoryProvider,
     lastBackupProvider,
   ]) {
     ref.invalidate(p);

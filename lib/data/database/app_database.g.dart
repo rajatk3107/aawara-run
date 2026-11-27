@@ -7718,6 +7718,368 @@ class GearCompanion extends UpdateCompanion<GearRow> {
   }
 }
 
+class $ActivityPhotosTable extends ActivityPhotos
+    with TableInfo<$ActivityPhotosTable, ActivityPhotoRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ActivityPhotosTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _activityIdMeta = const VerificationMeta(
+    'activityId',
+  );
+  @override
+  late final GeneratedColumn<String> activityId = GeneratedColumn<String>(
+    'activity_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL REFERENCES activities(id) ON DELETE CASCADE',
+  );
+  static const VerificationMeta _pathMeta = const VerificationMeta('path');
+  @override
+  late final GeneratedColumn<String> path = GeneratedColumn<String>(
+    'path',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _addedAtMeta = const VerificationMeta(
+    'addedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> addedAt = GeneratedColumn<DateTime>(
+    'added_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sortOrderMeta = const VerificationMeta(
+    'sortOrder',
+  );
+  @override
+  late final GeneratedColumn<int> sortOrder = GeneratedColumn<int>(
+    'sort_order',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    activityId,
+    path,
+    addedAt,
+    sortOrder,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'activity_photos';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ActivityPhotoRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('activity_id')) {
+      context.handle(
+        _activityIdMeta,
+        activityId.isAcceptableOrUnknown(data['activity_id']!, _activityIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_activityIdMeta);
+    }
+    if (data.containsKey('path')) {
+      context.handle(
+        _pathMeta,
+        path.isAcceptableOrUnknown(data['path']!, _pathMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_pathMeta);
+    }
+    if (data.containsKey('added_at')) {
+      context.handle(
+        _addedAtMeta,
+        addedAt.isAcceptableOrUnknown(data['added_at']!, _addedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_addedAtMeta);
+    }
+    if (data.containsKey('sort_order')) {
+      context.handle(
+        _sortOrderMeta,
+        sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ActivityPhotoRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ActivityPhotoRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      activityId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}activity_id'],
+      )!,
+      path: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}path'],
+      )!,
+      addedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}added_at'],
+      )!,
+      sortOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sort_order'],
+      )!,
+    );
+  }
+
+  @override
+  $ActivityPhotosTable createAlias(String alias) {
+    return $ActivityPhotosTable(attachedDatabase, alias);
+  }
+}
+
+class ActivityPhotoRow extends DataClass
+    implements Insertable<ActivityPhotoRow> {
+  final String id;
+  final String activityId;
+  final String path;
+  final DateTime addedAt;
+  final int sortOrder;
+  const ActivityPhotoRow({
+    required this.id,
+    required this.activityId,
+    required this.path,
+    required this.addedAt,
+    required this.sortOrder,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['activity_id'] = Variable<String>(activityId);
+    map['path'] = Variable<String>(path);
+    map['added_at'] = Variable<DateTime>(addedAt);
+    map['sort_order'] = Variable<int>(sortOrder);
+    return map;
+  }
+
+  ActivityPhotosCompanion toCompanion(bool nullToAbsent) {
+    return ActivityPhotosCompanion(
+      id: Value(id),
+      activityId: Value(activityId),
+      path: Value(path),
+      addedAt: Value(addedAt),
+      sortOrder: Value(sortOrder),
+    );
+  }
+
+  factory ActivityPhotoRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ActivityPhotoRow(
+      id: serializer.fromJson<String>(json['id']),
+      activityId: serializer.fromJson<String>(json['activityId']),
+      path: serializer.fromJson<String>(json['path']),
+      addedAt: serializer.fromJson<DateTime>(json['addedAt']),
+      sortOrder: serializer.fromJson<int>(json['sortOrder']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'activityId': serializer.toJson<String>(activityId),
+      'path': serializer.toJson<String>(path),
+      'addedAt': serializer.toJson<DateTime>(addedAt),
+      'sortOrder': serializer.toJson<int>(sortOrder),
+    };
+  }
+
+  ActivityPhotoRow copyWith({
+    String? id,
+    String? activityId,
+    String? path,
+    DateTime? addedAt,
+    int? sortOrder,
+  }) => ActivityPhotoRow(
+    id: id ?? this.id,
+    activityId: activityId ?? this.activityId,
+    path: path ?? this.path,
+    addedAt: addedAt ?? this.addedAt,
+    sortOrder: sortOrder ?? this.sortOrder,
+  );
+  ActivityPhotoRow copyWithCompanion(ActivityPhotosCompanion data) {
+    return ActivityPhotoRow(
+      id: data.id.present ? data.id.value : this.id,
+      activityId: data.activityId.present
+          ? data.activityId.value
+          : this.activityId,
+      path: data.path.present ? data.path.value : this.path,
+      addedAt: data.addedAt.present ? data.addedAt.value : this.addedAt,
+      sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ActivityPhotoRow(')
+          ..write('id: $id, ')
+          ..write('activityId: $activityId, ')
+          ..write('path: $path, ')
+          ..write('addedAt: $addedAt, ')
+          ..write('sortOrder: $sortOrder')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, activityId, path, addedAt, sortOrder);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ActivityPhotoRow &&
+          other.id == this.id &&
+          other.activityId == this.activityId &&
+          other.path == this.path &&
+          other.addedAt == this.addedAt &&
+          other.sortOrder == this.sortOrder);
+}
+
+class ActivityPhotosCompanion extends UpdateCompanion<ActivityPhotoRow> {
+  final Value<String> id;
+  final Value<String> activityId;
+  final Value<String> path;
+  final Value<DateTime> addedAt;
+  final Value<int> sortOrder;
+  final Value<int> rowid;
+  const ActivityPhotosCompanion({
+    this.id = const Value.absent(),
+    this.activityId = const Value.absent(),
+    this.path = const Value.absent(),
+    this.addedAt = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ActivityPhotosCompanion.insert({
+    required String id,
+    required String activityId,
+    required String path,
+    required DateTime addedAt,
+    this.sortOrder = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       activityId = Value(activityId),
+       path = Value(path),
+       addedAt = Value(addedAt);
+  static Insertable<ActivityPhotoRow> custom({
+    Expression<String>? id,
+    Expression<String>? activityId,
+    Expression<String>? path,
+    Expression<DateTime>? addedAt,
+    Expression<int>? sortOrder,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (activityId != null) 'activity_id': activityId,
+      if (path != null) 'path': path,
+      if (addedAt != null) 'added_at': addedAt,
+      if (sortOrder != null) 'sort_order': sortOrder,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ActivityPhotosCompanion copyWith({
+    Value<String>? id,
+    Value<String>? activityId,
+    Value<String>? path,
+    Value<DateTime>? addedAt,
+    Value<int>? sortOrder,
+    Value<int>? rowid,
+  }) {
+    return ActivityPhotosCompanion(
+      id: id ?? this.id,
+      activityId: activityId ?? this.activityId,
+      path: path ?? this.path,
+      addedAt: addedAt ?? this.addedAt,
+      sortOrder: sortOrder ?? this.sortOrder,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (activityId.present) {
+      map['activity_id'] = Variable<String>(activityId.value);
+    }
+    if (path.present) {
+      map['path'] = Variable<String>(path.value);
+    }
+    if (addedAt.present) {
+      map['added_at'] = Variable<DateTime>(addedAt.value);
+    }
+    if (sortOrder.present) {
+      map['sort_order'] = Variable<int>(sortOrder.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ActivityPhotosCompanion(')
+          ..write('id: $id, ')
+          ..write('activityId: $activityId, ')
+          ..write('path: $path, ')
+          ..write('addedAt: $addedAt, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -7735,6 +8097,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $BestEffortsTable bestEfforts = $BestEffortsTable(this);
   late final $UserSettingsTable userSettings = $UserSettingsTable(this);
   late final $GearTable gear = $GearTable(this);
+  late final $ActivityPhotosTable activityPhotos = $ActivityPhotosTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -7751,6 +8114,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     bestEfforts,
     userSettings,
     gear,
+    activityPhotos,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -7795,6 +8159,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('best_efforts', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'activities',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('activity_photos', kind: UpdateKind.delete)],
     ),
   ]);
 }
@@ -7985,6 +8356,27 @@ final class $$ActivitiesTableReferences
     ).filter((f) => f.activityId.id.sqlEquals($_itemColumn<String>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_bestEffortsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$ActivityPhotosTable, List<ActivityPhotoRow>>
+  _activityPhotosRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.activityPhotos,
+    aliasName: $_aliasNameGenerator(
+      db.activities.id,
+      db.activityPhotos.activityId,
+    ),
+  );
+
+  $$ActivityPhotosTableProcessedTableManager get activityPhotosRefs {
+    final manager = $$ActivityPhotosTableTableManager(
+      $_db,
+      $_db.activityPhotos,
+    ).filter((f) => f.activityId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_activityPhotosRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -8301,6 +8693,31 @@ class $$ActivitiesTableFilterComposer
           }) => $$BestEffortsTableFilterComposer(
             $db: $db,
             $table: $db.bestEfforts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> activityPhotosRefs(
+    Expression<bool> Function($$ActivityPhotosTableFilterComposer f) f,
+  ) {
+    final $$ActivityPhotosTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.activityPhotos,
+      getReferencedColumn: (t) => t.activityId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ActivityPhotosTableFilterComposer(
+            $db: $db,
+            $table: $db.activityPhotos,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -8773,6 +9190,31 @@ class $$ActivitiesTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> activityPhotosRefs<T extends Object>(
+    Expression<T> Function($$ActivityPhotosTableAnnotationComposer a) f,
+  ) {
+    final $$ActivityPhotosTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.activityPhotos,
+      getReferencedColumn: (t) => t.activityId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ActivityPhotosTableAnnotationComposer(
+            $db: $db,
+            $table: $db.activityPhotos,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$ActivitiesTableTableManager
@@ -8795,6 +9237,7 @@ class $$ActivitiesTableTableManager
             bool loopsRefs,
             bool milestonesRefs,
             bool bestEffortsRefs,
+            bool activityPhotosRefs,
           })
         > {
   $$ActivitiesTableTableManager(_$AppDatabase db, $ActivitiesTable table)
@@ -8964,6 +9407,7 @@ class $$ActivitiesTableTableManager
                 loopsRefs = false,
                 milestonesRefs = false,
                 bestEffortsRefs = false,
+                activityPhotosRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -8974,6 +9418,7 @@ class $$ActivitiesTableTableManager
                     if (loopsRefs) db.loops,
                     if (milestonesRefs) db.milestones,
                     if (bestEffortsRefs) db.bestEfforts,
+                    if (activityPhotosRefs) db.activityPhotos,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -9104,6 +9549,27 @@ class $$ActivitiesTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (activityPhotosRefs)
+                        await $_getPrefetchedData<
+                          ActivityRow,
+                          $ActivitiesTable,
+                          ActivityPhotoRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ActivitiesTableReferences
+                              ._activityPhotosRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ActivitiesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).activityPhotosRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.activityId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -9131,6 +9597,7 @@ typedef $$ActivitiesTableProcessedTableManager =
         bool loopsRefs,
         bool milestonesRefs,
         bool bestEffortsRefs,
+        bool activityPhotosRefs,
       })
     >;
 typedef $$GpsPointsTableCreateCompanionBuilder =
@@ -12735,6 +13202,333 @@ typedef $$GearTableProcessedTableManager =
       GearRow,
       PrefetchHooks Function()
     >;
+typedef $$ActivityPhotosTableCreateCompanionBuilder =
+    ActivityPhotosCompanion Function({
+      required String id,
+      required String activityId,
+      required String path,
+      required DateTime addedAt,
+      Value<int> sortOrder,
+      Value<int> rowid,
+    });
+typedef $$ActivityPhotosTableUpdateCompanionBuilder =
+    ActivityPhotosCompanion Function({
+      Value<String> id,
+      Value<String> activityId,
+      Value<String> path,
+      Value<DateTime> addedAt,
+      Value<int> sortOrder,
+      Value<int> rowid,
+    });
+
+final class $$ActivityPhotosTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $ActivityPhotosTable, ActivityPhotoRow> {
+  $$ActivityPhotosTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $ActivitiesTable _activityIdTable(_$AppDatabase db) =>
+      db.activities.createAlias(
+        $_aliasNameGenerator(db.activityPhotos.activityId, db.activities.id),
+      );
+
+  $$ActivitiesTableProcessedTableManager get activityId {
+    final $_column = $_itemColumn<String>('activity_id')!;
+
+    final manager = $$ActivitiesTableTableManager(
+      $_db,
+      $_db.activities,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_activityIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$ActivityPhotosTableFilterComposer
+    extends Composer<_$AppDatabase, $ActivityPhotosTable> {
+  $$ActivityPhotosTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get path => $composableBuilder(
+    column: $table.path,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get addedAt => $composableBuilder(
+    column: $table.addedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$ActivitiesTableFilterComposer get activityId {
+    final $$ActivitiesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.activityId,
+      referencedTable: $db.activities,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ActivitiesTableFilterComposer(
+            $db: $db,
+            $table: $db.activities,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ActivityPhotosTableOrderingComposer
+    extends Composer<_$AppDatabase, $ActivityPhotosTable> {
+  $$ActivityPhotosTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get path => $composableBuilder(
+    column: $table.path,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get addedAt => $composableBuilder(
+    column: $table.addedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$ActivitiesTableOrderingComposer get activityId {
+    final $$ActivitiesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.activityId,
+      referencedTable: $db.activities,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ActivitiesTableOrderingComposer(
+            $db: $db,
+            $table: $db.activities,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ActivityPhotosTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ActivityPhotosTable> {
+  $$ActivityPhotosTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get path =>
+      $composableBuilder(column: $table.path, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get addedAt =>
+      $composableBuilder(column: $table.addedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get sortOrder =>
+      $composableBuilder(column: $table.sortOrder, builder: (column) => column);
+
+  $$ActivitiesTableAnnotationComposer get activityId {
+    final $$ActivitiesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.activityId,
+      referencedTable: $db.activities,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ActivitiesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.activities,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ActivityPhotosTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ActivityPhotosTable,
+          ActivityPhotoRow,
+          $$ActivityPhotosTableFilterComposer,
+          $$ActivityPhotosTableOrderingComposer,
+          $$ActivityPhotosTableAnnotationComposer,
+          $$ActivityPhotosTableCreateCompanionBuilder,
+          $$ActivityPhotosTableUpdateCompanionBuilder,
+          (ActivityPhotoRow, $$ActivityPhotosTableReferences),
+          ActivityPhotoRow,
+          PrefetchHooks Function({bool activityId})
+        > {
+  $$ActivityPhotosTableTableManager(
+    _$AppDatabase db,
+    $ActivityPhotosTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ActivityPhotosTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ActivityPhotosTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ActivityPhotosTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> activityId = const Value.absent(),
+                Value<String> path = const Value.absent(),
+                Value<DateTime> addedAt = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ActivityPhotosCompanion(
+                id: id,
+                activityId: activityId,
+                path: path,
+                addedAt: addedAt,
+                sortOrder: sortOrder,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String activityId,
+                required String path,
+                required DateTime addedAt,
+                Value<int> sortOrder = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ActivityPhotosCompanion.insert(
+                id: id,
+                activityId: activityId,
+                path: path,
+                addedAt: addedAt,
+                sortOrder: sortOrder,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$ActivityPhotosTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({activityId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (activityId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.activityId,
+                                referencedTable: $$ActivityPhotosTableReferences
+                                    ._activityIdTable(db),
+                                referencedColumn:
+                                    $$ActivityPhotosTableReferences
+                                        ._activityIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$ActivityPhotosTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ActivityPhotosTable,
+      ActivityPhotoRow,
+      $$ActivityPhotosTableFilterComposer,
+      $$ActivityPhotosTableOrderingComposer,
+      $$ActivityPhotosTableAnnotationComposer,
+      $$ActivityPhotosTableCreateCompanionBuilder,
+      $$ActivityPhotosTableUpdateCompanionBuilder,
+      (ActivityPhotoRow, $$ActivityPhotosTableReferences),
+      ActivityPhotoRow,
+      PrefetchHooks Function({bool activityId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -12759,4 +13553,6 @@ class $AppDatabaseManager {
   $$UserSettingsTableTableManager get userSettings =>
       $$UserSettingsTableTableManager(_db, _db.userSettings);
   $$GearTableTableManager get gear => $$GearTableTableManager(_db, _db.gear);
+  $$ActivityPhotosTableTableManager get activityPhotos =>
+      $$ActivityPhotosTableTableManager(_db, _db.activityPhotos);
 }

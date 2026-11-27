@@ -20,6 +20,7 @@ part 'app_database.g.dart';
     BestEfforts,
     UserSettings,
     Gear,
+    ActivityPhotos,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -31,7 +32,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.file(File file) : super(NativeDatabase(file));
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -61,6 +62,7 @@ class AppDatabase extends _$AppDatabase {
             'CREATE INDEX IF NOT EXISTS idx_best_efforts_activity '
             'ON best_efforts(activity_id)',
           );
+          await customStatement(_photosIndex);
         },
         onUpgrade: (m, from, to) async {
           if (from < 2) {
@@ -92,12 +94,20 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(activities, activities.hideEndMeters);
             await m.createTable(gear);
           }
+          if (from < 4) {
+            // v4 added photos on activities.
+            await m.createTable(activityPhotos);
+            await customStatement(_photosIndex);
+          }
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');
         },
       );
 }
+
+const _photosIndex = 'CREATE INDEX IF NOT EXISTS idx_photos_activity '
+    'ON activity_photos(activity_id, sort_order)';
 
 QueryExecutor _openConnection() {
   return driftDatabase(

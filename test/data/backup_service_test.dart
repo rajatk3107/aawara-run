@@ -6,8 +6,11 @@ import 'package:aawara_run/data/database/app_database.dart';
 import 'package:archive/archive.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
+import 'package:drift_dev/api/migrations_native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+
+import '../generated_migrations/schema.dart';
 
 void main() {
   late Directory root;
@@ -264,5 +267,41 @@ void main() {
     await service.markBackedUp(DateTime(2026, 11, 20, 8));
     expect(await service.lastBackupAt(), DateTime(2026, 11, 20, 8));
     await db.close();
+  });
+
+  test('a backup made by an older schema restores into this one', () async {
+    final v3 = await SchemaVerifier(GeneratedHelper()).schemaAt(3);
+    v3.rawDatabase.execute(
+      "INSERT INTO activities (id, name, started_at, distance_meters) "
+      "VALUES ('old1', 'Old Run', 1767254400, 4000.0)",
+    );
+    final file = File(p.join(root.path, 'v3.sqlite'));
+    v3.rawDatabase.execute('VACUUM INTO ?', [file.path]);
+    final manifest = jsonEncode({
+      'format': 'aawara-run-backup',
+      'version': 1,
+      'schemaVersion': 3,
+      'createdAt': '2026-10-01T08:00:00.000',
+      'activityCount': 1,
+      'files': <String>[],
+    });
+    final zip = File(p.join(root.path, 'v3.zip'))
+      ..writeAsBytesSync(
+        ZipEncoder().encode(
+          Archive()
+            ..addFile(ArchiveFile.string('manifest.json', manifest))
+            ..addFile(
+              ArchiveFile.bytes('aawara_run.sqlite', file.readAsBytesSync()),
+            ),
+        ),
+      );
+
+    final live = memoryDb();
+    await serviceFor(live, dir('docs')).restore(zip);
+    final row = (await live.select(live.activities).get()).single;
+    expect(row.name, 'Old Run');
+    expect(row.sportType, 'run');
+    expect(await live.select(live.activityPhotos).get(), isEmpty);
+    await live.close();
   });
 }

@@ -262,3 +262,19 @@ class UserSettings extends Table {
   @override
   Set<Column> get primaryKey => {key};
 }
+
+/// Photos attached to an activity. [path] is relative to the app's
+/// documents dir so a backup restores on any install.
+@DataClassName('ActivityPhotoRow')
+class ActivityPhotos extends Table {
+  TextColumn get id => text()();
+  TextColumn get activityId => text().customConstraint(
+        'NOT NULL REFERENCES activities(id) ON DELETE CASCADE',
+      )();
+  TextColumn get path => text()();
+  DateTimeColumn get addedAt => dateTime()();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}

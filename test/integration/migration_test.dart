@@ -21,9 +21,9 @@ void main() {
     final db = AppDatabase.forTesting(schema.newConnection());
     await verifier.migrateAndValidate(db, 3);
 
-    final row = await (db.select(db.activities)
-          ..where((a) => a.id.equals('a1')))
-        .getSingle();
+    final row = await (db.select(
+      db.activities,
+    )..where((a) => a.id.equals('a1'))).getSingle();
     expect(row.name, 'Morning Run');
     expect(row.distanceMeters, 5030.0);
     expect(row.sportType, 'run');
@@ -39,7 +39,9 @@ void main() {
     final db = AppDatabase.forTesting(
       (await verifier.schemaAt(3)).newConnection(),
     );
-    await db.into(db.gear).insert(
+    await db
+        .into(db.gear)
+        .insert(
           GearCompanion.insert(
             id: 'g1',
             name: 'Pegasus',
@@ -50,6 +52,29 @@ void main() {
     expect(shoe.kind, 'shoe');
     expect(shoe.alertMeters, 700000);
     expect(shoe.isDefault, isFalse);
+    await db.close();
+  });
+
+  test('v3 to v4 keeps activities and adds the photos table', () async {
+    final schema = await verifier.schemaAt(3);
+    schema.rawDatabase.execute(
+      "INSERT INTO activities (id, name, started_at, distance_meters) "
+      "VALUES ('a1', 'Morning Run', 1767254400, 5030.0)",
+    );
+    final db = AppDatabase.forTesting(schema.newConnection());
+    await verifier.migrateAndValidate(db, 4);
+    expect((await db.select(db.activities).get()).single.id, 'a1');
+    await db
+        .into(db.activityPhotos)
+        .insert(
+          ActivityPhotosCompanion.insert(
+            id: 'p1',
+            activityId: 'a1',
+            path: 'photos/a1/p1.jpg',
+            addedAt: DateTime(2026, 11, 27),
+          ),
+        );
+    expect(await db.select(db.activityPhotos).get(), hasLength(1));
     await db.close();
   });
 }

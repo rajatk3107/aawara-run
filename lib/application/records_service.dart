@@ -1,4 +1,5 @@
 import '../data/repositories/activity_repository.dart';
+import '../data/repositories/photo_repository.dart';
 import '../data/repositories/pr_repository.dart';
 import '../domain/engines/pr_engine.dart';
 import '../domain/engines/track_builder.dart';
@@ -14,10 +15,13 @@ import '../domain/models/sport.dart';
 /// PRs, ranks and captions. Used by Settings › Rebuild records and after a
 /// crop changes an activity's track.
 class RecordsService {
-  RecordsService({required this.activities, required this.prs});
+  RecordsService({required this.activities, required this.prs, this.photos});
 
   final ActivityRepository activities;
   final PrRepository prs;
+
+  /// Deletes photo files with their activity when set.
+  final PhotoRepository? photos;
 
   /// Returns how many runs were replayed.
   /// [onProgress] gets (activities done, total) after each one.
@@ -102,31 +106,41 @@ class RecordsService {
 
   /// Deletes an activity. If it counted toward records, they're rebuilt so
   /// a PR it held falls back to the next-best effort.
-  Future<void> deleteActivity(String id,
-      {List<double> customDistances = const [],
-      void Function(int done, int total)? onProgress}) async {
+  Future<void> deleteActivity(
+    String id, {
+    List<double> customDistances = const [],
+    void Function(int done, int total)? onProgress,
+  }) async {
     final row = await activities.activityById(id);
     await activities.delete(id);
+    await photos?.deleteFilesFor(id);
     if (row != null &&
         !row.isManual &&
         SportType.fromId(row.sportType).countsTowardRunRecords) {
       await rebuildAll(
-          customDistances: customDistances, onProgress: onProgress);
+        customDistances: customDistances,
+        onProgress: onProgress,
+      );
     }
   }
 
   /// Saves edited details. Records are rebuilt when the sport change moves
   /// the activity into or out of run records (say, a run marked as a ride).
-  Future<void> updateDetails(String id, ActivityDetails details,
-      {List<double> customDistances = const [],
-      void Function(int done, int total)? onProgress}) async {
+  Future<void> updateDetails(
+    String id,
+    ActivityDetails details, {
+    List<double> customDistances = const [],
+    void Function(int done, int total)? onProgress,
+  }) async {
     final before = await activities.detailsFor(id);
     await activities.updateDetails(id, details);
     if (before != null &&
         before.sport.countsTowardRunRecords !=
             details.sport.countsTowardRunRecords) {
       await rebuildAll(
-          customDistances: customDistances, onProgress: onProgress);
+        customDistances: customDistances,
+        onProgress: onProgress,
+      );
     }
   }
 
