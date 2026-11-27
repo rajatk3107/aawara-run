@@ -70,10 +70,9 @@ class _SaveActivityScreenState extends ConsumerState<SaveActivityScreen> {
     final id = widget.activityId;
     if (id != null) {
       final d = await ref.read(activityRepositoryProvider).detailsFor(id);
-      final photos = await ref.read(photoRepositoryProvider).photosFor(id);
       if (!mounted || d == null) return;
+      _loadPhotos(id);
       setState(() {
-        _photos = photos;
         _title.text = d.name;
         _description.text = d.description ?? '';
         _notes.text = d.privateNotes ?? '';
@@ -171,6 +170,16 @@ class _SaveActivityScreenState extends ConsumerState<SaveActivityScreen> {
           builder: (_) => RunSummaryScreen(activityId: savedId),
         ),
       );
+    }
+  }
+
+  /// Loads separately so photos never hold up editing the details.
+  Future<void> _loadPhotos(String id) async {
+    try {
+      final photos = await ref.read(photoRepositoryProvider).photosFor(id);
+      if (mounted) setState(() => _photos = photos);
+    } catch (_) {
+      // Unreadable photo store: edit without photos.
     }
   }
 
