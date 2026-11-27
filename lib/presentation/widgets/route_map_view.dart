@@ -208,16 +208,26 @@ class _RouteMapViewState extends State<RouteMapView> {
                     ),
                   ],
                 ),
+                // The tile licence needs the credit, but it must never
+                // overflow a small preview: one line that ellipsizes.
                 if (widget.showAttribution)
-                  SimpleAttributionWidget(
-                    source: Text(
-                      widget.source.attribution,
-                      style: const TextStyle(
-                        fontSize: 8,
-                        color: Colors.white70,
+                  Align(
+                    alignment: Alignment.bottomRight,
+                    child: Container(
+                      key: const Key('map-attribution'),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 4, vertical: 1),
+                      color: Colors.black.withValues(alpha: 0.45),
+                      child: Text(
+                        widget.source.attribution,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 8,
+                          color: Colors.white70,
+                        ),
                       ),
                     ),
-                    backgroundColor: Colors.black.withValues(alpha: 0.45),
                   ),
               ],
             ),

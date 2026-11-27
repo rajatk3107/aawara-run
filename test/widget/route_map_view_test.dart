@@ -130,4 +130,23 @@ void main() {
       );
     });
   });
+
+  testWidgets('the map credit fits a small preview without overflowing',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 2316);
+    tester.view.devicePixelRatio = 2.8;
+    addTearDown(tester.view.reset);
+    final track = buildTrack(sim.straight(meters: 300));
+    await tester.pumpWidget(wrap(Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: RouteMapView(
+        points: track.points,
+        height: 150,
+        source: TileSource.openTopo,
+      ),
+    )));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const Key('map-attribution')), findsOneWidget);
+  });
 }

@@ -452,6 +452,13 @@ class RunController extends ChangeNotifier {
     _emitStats();
   }
 
+  /// Speed over the same recent window as current pace.
+  double _currentSpeedKmh() {
+    final pace = _track.currentPace();
+    if (!pace.isFinite || pace <= 0) return 0;
+    return 3600 / pace;
+  }
+
   void _emitStats() {
     final total = _track.distanceMeters;
     final next = _milestoneEngine.nextMilestone(total);
@@ -472,7 +479,7 @@ class RunController extends ChangeNotifier {
       moving: _track.moving,
       currentPaceSecondsPerKm: Fmt.clampPace(_track.currentPace()),
       avgPaceSecondsPerKm: _track.averagePace,
-      currentSpeedKmh: _track.averageSpeedKmh,
+      currentSpeedKmh: _currentSpeedKmh(),
       elevationGain: _track.points.isEmpty
           ? 0
           : _track.points.last.elevationGain,
@@ -525,7 +532,9 @@ class RunController extends ChangeNotifier {
     return elapsed.isNegative ? Duration.zero : elapsed;
   }
 
-  void pause() {
+  /// [announce] is false when Finish pauses the run on the way to the
+  /// Save screen, where "Activity paused" would be misleading.
+  void pause({bool announce = true}) {
     if (!_isRecording) return;
     if (_isPaused) {
       // Pausing while auto-paused turns it into a manual pause, which only
@@ -541,7 +550,7 @@ class RunController extends ChangeNotifier {
     _isPaused = true;
     _pausedAt = DateTime.now();
     _track.pause(_pausedAt!);
-    _announce(RecordingStatus.paused);
+    if (announce) _announce(RecordingStatus.paused);
     _emitStats();
   }
 
@@ -572,7 +581,7 @@ class RunController extends ChangeNotifier {
   /// so nothing is lost if the app is killed before saving.
   void prepareToFinish() {
     if (!_isRecording) return;
-    pause();
+    pause(announce: false);
     _awaitingSave = true;
     notifyListeners();
   }
@@ -638,8 +647,10 @@ class RunController extends ChangeNotifier {
   /// Finishes the run, persists everything, and returns the activity id.
   Future<String?> finish({ActivityDetails? details, double? weightKg}) async {
     if (!_isRecording || _isFinishing) return null;
-    _isFinishing = true;
+    // Validate first: a throw after _isFinishing is set would leave the run
+    // impossible to finish.
     details?.validate();
+    _isFinishing = true;
 
     await _subscription?.cancel();
     await _source?.stop();

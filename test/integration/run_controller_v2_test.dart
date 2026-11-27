@@ -267,4 +267,58 @@ void main() {
     expect(voice.spoken.last, 'Activity finished');
     expect(voice.milestones.every((m) => m.isPersonalRecord), isTrue);
   });
+
+  test('pressing Finish does not announce "Activity paused"', () async {
+    final voice = _FakeVoice();
+    final c = controller(
+      settings: const RunSettings(voiceAnnouncements: true),
+      voice: voice,
+    );
+    final src = _PhasedSource();
+    await c.start(src);
+    await src.feed(sim.straight(meters: 400));
+    c.prepareToFinish();
+    expect(voice.spoken, isNot(contains('Activity paused')));
+    c.pause();
+    expect(voice.spoken, isNot(contains('Activity paused')),
+        reason: 'already stopped for the Save screen');
+    await c.finish();
+    expect(voice.spoken.last, 'Activity finished');
+  });
+
+  test('invalid details are rejected and the run can still be saved',
+      () async {
+    final c = controller();
+    final src = _PhasedSource();
+    await c.start(src);
+    await src.feed(sim.straight(meters: 400));
+    await expectLater(
+      c.finish(
+          details: const ActivityDetails(
+              name: 'x', sport: SportType.run, perceivedEffort: 11)),
+      throwsArgumentError,
+    );
+    expect(c.isRecording, isTrue);
+    final id = await c.finish(
+        details: const ActivityDetails(name: 'Fine', sport: SportType.run));
+    expect(id, isNotNull);
+  });
+
+  test('a ride shows its current speed, not the average', () async {
+    final c = controller();
+    final src = _PhasedSource();
+    await c.start(src, sport: SportType.ride);
+    final slow = sim.straight(meters: 1500, paceSecondsPerKm: 240); // 15 km/h
+    await src.feed(slow);
+    final fast = SimRoute(startLat: slow.last.lat, startLon: slow.last.lon)
+        .straight(
+            meters: 600,
+            paceSecondsPerKm: 120, // 30 km/h
+            startAt: slow.last.timestamp.add(const Duration(seconds: 1)));
+    await src.feed(fast.skip(1).toList());
+    expect(c.stats.currentSpeedKmh, closeTo(30, 3));
+    final avgKmh = 3600 / c.stats.avgPaceSecondsPerKm;
+    expect(c.stats.currentSpeedKmh, greaterThan(avgKmh + 5));
+    await c.discard();
+  });
 }
