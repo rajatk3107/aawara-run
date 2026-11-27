@@ -13,6 +13,8 @@ import 'package:aawara_run/presentation/app_shell.dart';
 import 'package:aawara_run/presentation/app_tabs.dart';
 import 'package:aawara_run/presentation/screens/activity_detail_screen.dart';
 import 'package:aawara_run/presentation/screens/save_activity_screen.dart';
+import 'package:aawara_run/presentation/screens/share_activity_screen.dart';
+import 'package:aawara_run/presentation/share/share_card.dart';
 import 'package:aawara_run/presentation/widgets/sport_picker_sheet.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -232,5 +234,21 @@ void main() {
     await settle(tester);
     expect(find.byType(SaveActivityScreen), findsOneWidget);
     expect(find.text('Gym day'), findsWidgets);
+  });
+
+  testWidgets('the activity page has a Share button that opens the composer',
+      (tester) async {
+    final id = (await tester.runAsync(() => ActivityRepository(db).saveManual(
+          details: const ActivityDetails(name: 'Treadmill', sport: SportType.run),
+          startedAt: DateTime(2026, 11, 20, 18),
+          duration: const Duration(minutes: 30),
+          distanceMeters: 5000,
+        )))!;
+    await pumpOver(tester, ActivityDetailScreen(activityId: id));
+    await tester.tap(find.byTooltip('Share'));
+    await tester.pumpAndSettle();
+    await settle(tester);
+    expect(find.byType(ShareActivityScreen), findsOneWidget);
+    expect(find.byType(ShareCard), findsOneWidget);
   });
 }

@@ -12,6 +12,7 @@ import '../widgets/activity_charts.dart';
 import '../widgets/results_section.dart';
 import '../widgets/route_map_view.dart';
 import '../widgets/splits_table.dart';
+import 'share_activity_screen.dart';
 
 /// Post-run report: summary, PRs, splits, loops, route and charts.
 class RunSummaryScreen extends ConsumerWidget {
@@ -70,9 +71,8 @@ class RunSummaryScreen extends ConsumerWidget {
   }
 
   void _share(BuildContext context, WidgetRef ref) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('GPX export available from History')),
-    );
+    Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => ShareActivityScreen(activityId: activityId)));
   }
 }
 

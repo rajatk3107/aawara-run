@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../application/providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
-import '../../data/export/gpx_exporter.dart';
 import '../../domain/models/activity.dart';
 import '../../domain/models/gps_point.dart';
 import '../widgets/activity_charts.dart';
@@ -16,6 +15,7 @@ import '../widgets/same_route_section.dart';
 import '../widgets/splits_table.dart';
 import 'crop_activity_screen.dart';
 import 'save_activity_screen.dart';
+import 'share_activity_screen.dart';
 
 /// Full activity detail, modelled on Strava's activity view:
 /// full-bleed map with achievement badges, athlete header, PR banner,
@@ -120,7 +120,8 @@ class _DetailBody extends ConsumerWidget {
             track: track.valueOrNull ?? const [],
             bestEfforts: bestEfforts,
             onBack: () => Navigator.of(context).pop(),
-            onExport: () => _exportGpx(context, ref, id),
+            onExport: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => ShareActivityScreen(activityId: id))),
             onEdit: () => Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => SaveActivityScreen.edit(activityId: id))),
             onCrop: () => Navigator.of(context).push(MaterialPageRoute(
@@ -296,45 +297,6 @@ class _DetailBody extends ConsumerWidget {
     );
   }
 
-  Future<void> _exportGpx(
-    BuildContext context,
-    WidgetRef ref,
-    String id,
-  ) async {
-    final track = await ref.read(activityTrackProvider(id).future);
-    final row = await ref.read(activityProvider(id).future);
-    if (row == null || track.isEmpty) return;
-
-    final gpx = const GpxExporter().export(
-      name: row.name,
-      startedAt: row.startedAt,
-      track: track,
-    );
-
-    if (!context.mounted) return;
-    await showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('GPX export'),
-        content: SizedBox(
-          width: 420,
-          height: 260,
-          child: SingleChildScrollView(
-            child: SelectableText(
-              gpx,
-              style: AppText.caption.copyWith(fontSize: 10, height: 1.4),
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 /// Full-bleed map with floating back/export buttons and achievement badges.
@@ -400,7 +362,7 @@ class _MapHeader extends ConsumerWidget {
                 const SizedBox(width: AppSpace.sm),
                 _CircleButton(
                   icon: Icons.ios_share_rounded,
-                  tooltip: 'Export GPX',
+                  tooltip: 'Share',
                   onTap: onExport,
                 ),
               ],

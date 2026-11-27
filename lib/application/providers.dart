@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../application/records_service.dart';
 import '../application/run_controller.dart';
@@ -88,6 +89,15 @@ final effortsAtDistanceProvider =
 
 /// The local profile. Invalidate after saving.
 final shareServiceProvider = Provider<ShareService>((ref) => ShareService());
+
+/// Picks a photo from the gallery; null when the user cancels.
+final photoPickerProvider = Provider<Future<String?> Function()>((ref) {
+  return () async {
+    final file = await ImagePicker()
+        .pickImage(source: ImageSource.gallery, maxWidth: 2160);
+    return file?.path;
+  };
+});
 
 /// What the share cards show for one activity.
 final shareDataProvider =
