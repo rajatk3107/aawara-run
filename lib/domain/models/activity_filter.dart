@@ -1,23 +1,43 @@
 import 'activity_details.dart';
 import 'sport.dart';
 
+/// Distance ranges: 5 / 10 / 21 km, or 3 / 6 / 13 mi for miles.
 enum DistanceBand {
-  any('Any distance'),
-  under5('Under 5 km'),
-  from5to10('5–10 km'),
-  from10to21('10–21 km'),
-  over21('21 km+');
+  any,
+  under5,
+  from5to10,
+  from10to21,
+  over21;
 
-  const DistanceBand(this.label);
-  final String label;
+  static const double _mile = 1609.344;
 
-  bool contains(double meters) => switch (this) {
-        any => true,
-        under5 => meters < 5000,
-        from5to10 => meters >= 5000 && meters < 10000,
-        from10to21 => meters >= 10000 && meters < 21000,
-        over21 => meters >= 21000,
-      };
+  /// The three boundaries in metres for the unit.
+  static List<double> _edges(bool useMiles) => useMiles
+      ? const [3 * _mile, 6 * _mile, 13 * _mile]
+      : const [5000, 10000, 21000];
+
+  String labelFor({bool useMiles = false}) {
+    final u = useMiles ? 'mi' : 'km';
+    final (a, b, c) = useMiles ? (3, 6, 13) : (5, 10, 21);
+    return switch (this) {
+      any => 'Any distance',
+      under5 => 'Under $a $u',
+      from5to10 => '$a–$b $u',
+      from10to21 => '$b–$c $u',
+      over21 => '$c $u+',
+    };
+  }
+
+  bool contains(double meters, {bool useMiles = false}) {
+    final e = _edges(useMiles);
+    return switch (this) {
+      any => true,
+      under5 => meters < e[0],
+      from5to10 => meters >= e[0] && meters < e[1],
+      from10to21 => meters >= e[1] && meters < e[2],
+      over21 => meters >= e[2],
+    };
+  }
 }
 
 enum DateWindow {
@@ -70,6 +90,7 @@ class ActivityFilter {
     required DateTime startedAt,
     ActivityTag? tag,
     required DateTime now,
+    bool useMiles = false,
   }) {
     final q = query.trim().toLowerCase();
     if (q.isNotEmpty &&
@@ -79,7 +100,7 @@ class ActivityFilter {
     }
     if (this.sport != null && sport != this.sport) return false;
     if (this.tag != null && tag != this.tag) return false;
-    if (!distance.contains(distanceMeters)) return false;
+    if (!distance.contains(distanceMeters, useMiles: useMiles)) return false;
     final from = date.startFor(now);
     if (from != null && startedAt.isBefore(from)) return false;
     return true;

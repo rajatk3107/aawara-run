@@ -9,6 +9,7 @@ import '../../application/start_run.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../domain/models/activity.dart';
+import '../../domain/models/cue_steps.dart';
 import '../../domain/models/distances.dart';
 import '../../domain/models/sport.dart';
 import '../../data/maps/tile_sources.dart';
@@ -152,21 +153,21 @@ class _IdleRunViewState extends ConsumerState<_IdleRunView> {
     if (s == null || !s.voiceAnnouncements || s.audioCueIntervalMeters <= 0) {
       return 'Cues: off';
     }
-    final m = s.audioCueIntervalMeters;
-    return m == 500
-        ? 'Cues: every 0.5 km'
-        : 'Cues: every ${(m / 1000).toStringAsFixed(0)} km';
+    final i = cueStepIndex(s.audioCueIntervalMeters, useMiles: s.useMiles);
+    return 'Cues: every ${cueLabel(cueSteps[i], useMiles: s.useMiles)}';
   }
 
-  /// off → every 1 km (voice on) → every 0.5 km → off (voice off).
+  /// off → every 1 unit (voice on) → every 0.5 unit → off (voice off).
   static RunSettings _nextCue(RunSettings s) {
+    final one = cueMeters(1, useMiles: s.useMiles);
     if (!s.voiceAnnouncements || s.audioCueIntervalMeters <= 0) {
-      return s.copyWith(voiceAnnouncements: true, audioCueIntervalMeters: 1000);
+      return s.copyWith(voiceAnnouncements: true, audioCueIntervalMeters: one);
     }
-    if (s.audioCueIntervalMeters >= 1000) {
-      return s.copyWith(audioCueIntervalMeters: 500);
+    if (cueStepIndex(s.audioCueIntervalMeters, useMiles: s.useMiles) > 0) {
+      return s.copyWith(
+          audioCueIntervalMeters: cueMeters(0.5, useMiles: s.useMiles));
     }
-    return s.copyWith(voiceAnnouncements: false, audioCueIntervalMeters: 1000);
+    return s.copyWith(voiceAnnouncements: false, audioCueIntervalMeters: one);
   }
 
   @override

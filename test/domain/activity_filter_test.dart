@@ -75,4 +75,20 @@ void main() {
     expect(f.copyWith(clearTag: true).tag, isNull);
     expect(f.copyWith(query: 'x').sport, SportType.ride);
   });
+
+  test('in miles the distance bands are miles', () {
+    expect(DistanceBand.under5.labelFor(useMiles: true), 'Under 3 mi');
+    expect(DistanceBand.under5.labelFor(useMiles: false), 'Under 5 km');
+    const f = ActivityFilter(distance: DistanceBand.under5);
+    bool miles(double km) => f.matches(
+          name: 'Run',
+          sport: SportType.run,
+          distanceMeters: km * 1000,
+          startedAt: DateTime(2026, 11, 20),
+          now: now,
+          useMiles: true,
+        );
+    expect(miles(4.5), isTrue); // 2.8 mi
+    expect(miles(4.9), isFalse); // 3.04 mi
+  });
 }

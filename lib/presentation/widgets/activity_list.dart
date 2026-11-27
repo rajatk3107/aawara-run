@@ -44,6 +44,7 @@ class ActivityListSliver extends ConsumerWidget {
                     startedAt: r.startedAt,
                     tag: ActivityTag.fromId(r.tag),
                     now: now,
+                    useMiles: useMiles,
                   ))
                     r,
               ]

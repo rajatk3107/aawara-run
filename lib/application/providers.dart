@@ -22,6 +22,7 @@ import '../domain/models/activity.dart';
 import '../domain/models/activity_track.dart';
 import '../domain/models/effort_entry.dart';
 import '../domain/models/goal.dart';
+import '../domain/models/cue_steps.dart';
 import '../domain/models/gps_point.dart';
 import '../domain/models/matched_activity.dart';
 import '../domain/models/share_data.dart';
@@ -212,8 +213,14 @@ class SettingsNotifier extends AsyncNotifier<RunSettings> {
     await ref.read(settingsRepositoryProvider).save(next);
   }
 
-  Future<void> setUseMiles(bool value) =>
-      mutate((s) => s.copyWith(useMiles: value));
+  /// Switching units keeps the cue step: 2 km becomes 2 mi.
+  Future<void> setUseMiles(bool value) => mutate((s) => s.useMiles == value
+      ? s
+      : s.copyWith(
+          useMiles: value,
+          audioCueIntervalMeters:
+              convertCue(s.audioCueIntervalMeters, toMiles: value),
+        ));
 
   Future<void> setAutoLoop(bool value) =>
       mutate((s) => s.copyWith(autoLoopDetection: value));

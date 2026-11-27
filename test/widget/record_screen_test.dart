@@ -94,6 +94,20 @@ void main() {
     await tester.pump();
   }
 
+  testWidgets('in miles the cue chip counts miles', (tester) async {
+    await useSettings(
+        tester, const RunSettings(useOnlineMaps: false, useMiles: true));
+    await pumpRecord(tester);
+    await tester.tap(find.byKey(const Key('cue-chip')));
+    await settle(tester);
+    expect(find.text('Cues: every 1 mi'), findsOneWidget);
+    final saved = await tester.runAsync(() => SettingsRepository(db).load());
+    expect(saved!.audioCueIntervalMeters, closeTo(1609.344, 1e-6));
+    await tester.tap(find.byKey(const Key('cue-chip')));
+    await settle(tester);
+    expect(find.text('Cues: every 0.5 mi'), findsOneWidget);
+  });
+
   testWidgets('cue chip reflects the voice setting and cycles off/1 km/0.5 km',
       (tester) async {
     // Voice announcements are off by default, so the chip must say so.

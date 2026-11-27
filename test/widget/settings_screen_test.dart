@@ -1,4 +1,5 @@
 import 'package:aawara_run/application/providers.dart';
+import 'package:aawara_run/application/run_controller.dart';
 import 'package:aawara_run/core/theme/app_theme.dart';
 import 'package:aawara_run/data/database/app_database.dart';
 import 'package:aawara_run/data/repositories/settings_repository.dart';
@@ -62,7 +63,9 @@ void main() {
     expect(saved!.autoPauseRun, isTrue);
   });
 
-  testWidgets('the 2 km audio cue persists', (tester) async {
+  testWidgets('the 2 km audio cue persists once voice is on', (tester) async {
+    await tester.runAsync(() => SettingsRepository(db)
+        .save(const RunSettings(voiceAnnouncements: true)));
     await pump(tester);
     final option = find.text('2 km');
     await tester.scrollUntilVisible(option, 200, scrollable: scrollable());
@@ -70,5 +73,38 @@ void main() {
     await settle(tester);
     final saved = await tester.runAsync(() => SettingsRepository(db).load());
     expect(saved!.audioCueIntervalMeters, 2000);
+  });
+
+  testWidgets('cue distance is disabled while voice is off', (tester) async {
+    await pump(tester);
+    final option = find.text('2 km');
+    await tester.scrollUntilVisible(option, 200, scrollable: scrollable());
+    await tester.tap(option);
+    await settle(tester);
+    final saved = await tester.runAsync(() => SettingsRepository(db).load());
+    expect(saved!.audioCueIntervalMeters, 1000);
+  });
+
+  testWidgets('in miles the cue steps are miles', (tester) async {
+    await tester.runAsync(() => SettingsRepository(db).save(
+        const RunSettings(useMiles: true, voiceAnnouncements: true)));
+    await pump(tester);
+    final option = find.text('2 mi');
+    await tester.scrollUntilVisible(option, 200, scrollable: scrollable());
+    await tester.tap(option);
+    await settle(tester);
+    final saved = await tester.runAsync(() => SettingsRepository(db).load());
+    expect(saved!.audioCueIntervalMeters, closeTo(3218.688, 1e-6));
+  });
+
+  testWidgets('switching to miles keeps the cue step', (tester) async {
+    await tester.runAsync(() => SettingsRepository(db).save(
+        const RunSettings(voiceAnnouncements: true, audioCueIntervalMeters: 2000)));
+    await pump(tester);
+    await tester.tap(find.text('Miles'));
+    await settle(tester);
+    final saved = await tester.runAsync(() => SettingsRepository(db).load());
+    expect(saved!.useMiles, isTrue);
+    expect(saved.audioCueIntervalMeters, closeTo(3218.688, 1e-6));
   });
 }

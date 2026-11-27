@@ -72,6 +72,7 @@ class _YouScreenState extends ConsumerState<YouScreen> {
     final sports = {for (final r in rows) SportType.fromId(r.sportType)}.toList()
       ..sort((a, b) => a.index.compareTo(b.index));
     final f = _filter;
+    final useMiles = ref.watch(settingsProvider).valueOrNull?.useMiles ?? false;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -114,9 +115,12 @@ class _YouScreenState extends ConsumerState<YouScreen> {
               ),
               _menuChip<DistanceBand>(
                 key: 'filter-distance',
-                label: f.distance.label,
+                label: f.distance.labelFor(useMiles: useMiles),
                 selected: f.distance != DistanceBand.any,
-                options: [for (final b in DistanceBand.values) (b, b.label)],
+                options: [
+                  for (final b in DistanceBand.values)
+                    (b, b.labelFor(useMiles: useMiles)),
+                ],
                 onPick: (v) =>
                     setState(() => _filter = _filter.copyWith(distance: v)),
               ),

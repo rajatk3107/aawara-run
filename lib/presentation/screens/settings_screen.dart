@@ -7,6 +7,7 @@ import 'package:geolocator/geolocator.dart';
 
 import '../../data/maps/tile_prefetcher.dart';
 import '../../data/maps/tile_sources.dart';
+import '../../domain/models/cue_steps.dart';
 import '../widgets/common.dart';
 import '../widgets/rebuild_progress.dart';
 
@@ -110,19 +111,21 @@ class SettingsScreen extends ConsumerWidget {
                   const _Divider(),
                   _SegmentedRow(
                     label: 'Speak every',
-                    options: const ['0.5 km', '1 km', '2 km'],
-                    selectedIndex: switch (settings.audioCueIntervalMeters) {
-                      <= 500 => 0,
-                      >= 2000 => 2,
-                      _ => 1,
-                    },
+                    enabled: settings.voiceAnnouncements,
+                    options: [
+                      for (final step in cueSteps)
+                        cueLabel(step, useMiles: settings.useMiles),
+                    ],
+                    selectedIndex: cueStepIndex(
+                      settings.audioCueIntervalMeters,
+                      useMiles: settings.useMiles,
+                    ),
                     onChanged: (i) => notifier.mutate(
                       (s) => s.copyWith(
-                        audioCueIntervalMeters: const [
-                          500.0,
-                          1000.0,
-                          2000.0,
-                        ][i],
+                        audioCueIntervalMeters: cueMeters(
+                          cueSteps[i],
+                          useMiles: s.useMiles,
+                        ),
                       ),
                     ),
                   ),
@@ -684,16 +687,18 @@ class _SegmentedRow extends StatelessWidget {
     required this.options,
     required this.selectedIndex,
     required this.onChanged,
+    this.enabled = true,
   });
 
   final String label;
   final List<String> options;
   final int selectedIndex;
   final ValueChanged<int> onChanged;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    final row = Padding(
       padding: const EdgeInsets.all(AppSpace.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -711,7 +716,7 @@ class _SegmentedRow extends StatelessWidget {
                 for (var i = 0; i < options.length; i++)
                   Expanded(
                     child: GestureDetector(
-                      onTap: () => onChanged(i),
+                      onTap: enabled ? () => onChanged(i) : null,
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 160),
                         padding: const EdgeInsets.symmetric(vertical: 9),
@@ -742,6 +747,7 @@ class _SegmentedRow extends StatelessWidget {
         ],
       ),
     );
+    return enabled ? row : Opacity(opacity: 0.4, child: row);
   }
 }
 
