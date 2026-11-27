@@ -71,4 +71,24 @@ void main() {
     expect(isSameRoute(const [], path(loop)), isFalse);
     expect(isSameRoute(path(loop).take(1).toList(), path(loop)), isFalse);
   });
+
+  group('endpointsMatch', () {
+    GpsPoint at(double northMeters) => GpsPoint(
+          lat: 12.97 + northMeters / 111000,
+          lon: 77.59,
+          timestamp: DateTime(2026, 11, 1),
+        );
+
+    test('same start and end match', () {
+      expect(endpointsMatch(at(0), at(2000), at(50), at(2080)), isTrue);
+    });
+
+    test('the same route run in reverse matches', () {
+      expect(endpointsMatch(at(0), at(2000), at(1990), at(20)), isTrue);
+    });
+
+    test('far-apart starts do not match', () {
+      expect(endpointsMatch(at(0), at(2000), at(500), at(2000)), isFalse);
+    });
+  });
 }

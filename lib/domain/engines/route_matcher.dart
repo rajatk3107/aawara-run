@@ -4,6 +4,21 @@ import '../../core/utils/geo.dart';
 import '../models/gps_point.dart';
 import 'track_sampler.dart';
 
+/// Whether two routes start and end in the same places, in either
+/// direction. A cheap first test before comparing whole tracks.
+bool endpointsMatch(
+  GpsPoint aStart,
+  GpsPoint aEnd,
+  GpsPoint bStart,
+  GpsPoint bEnd, {
+  double endpointMeters = 150,
+}) {
+  bool near(GpsPoint p, GpsPoint q) =>
+      Geo.distance(p.lat, p.lon, q.lat, q.lon) <= endpointMeters;
+  return (near(aStart, bStart) && near(aEnd, bEnd)) ||
+      (near(aStart, bEnd) && near(aEnd, bStart));
+}
+
 /// Whether two tracks follow the same route, in either direction.
 ///
 /// Both of these must hold:
@@ -22,12 +37,10 @@ bool isSameRoute(
   double coverage = 0.8,
 }) {
   if (a.length < 2 || b.length < 2) return false;
-
-  bool near(GpsPoint p, GpsPoint q) =>
-      Geo.distance(p.lat, p.lon, q.lat, q.lon) <= endpointMeters;
-  final forward = near(a.first, b.first) && near(a.last, b.last);
-  final reverse = near(a.first, b.last) && near(a.last, b.first);
-  if (!forward && !reverse) return false;
+  if (!endpointsMatch(a.first, a.last, b.first, b.last,
+      endpointMeters: endpointMeters)) {
+    return false;
+  }
 
   // Length is measured on a thinned track so GPS jitter can't inflate it.
   final la = _length(downsampleTrack(a, minSpacingMeters: 50));

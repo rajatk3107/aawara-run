@@ -6,6 +6,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../domain/models/gps_point.dart';
 import '../widgets/common.dart';
+import '../widgets/rebuild_progress.dart';
 import '../widgets/route_map.dart';
 
 /// Trim the start and/or end of a recorded activity, e.g. when you forgot
@@ -66,7 +67,13 @@ class _CropActivityScreenState extends ConsumerState<CropActivityScreen> {
       final custom =
           ref.read(settingsProvider).valueOrNull?.customPrDistances ??
               const <double>[];
-      await ref.read(recordsServiceProvider).rebuildAll(customDistances: custom);
+      if (!mounted) return;
+      await withRebuildProgress(
+        context,
+        (onProgress) => ref
+            .read(recordsServiceProvider)
+            .rebuildAll(customDistances: custom, onProgress: onProgress),
+      );
       ref.invalidate(activityProvider(widget.activityId));
       ref.invalidate(activityTrackProvider(widget.activityId));
       if (mounted) navigator.pop();

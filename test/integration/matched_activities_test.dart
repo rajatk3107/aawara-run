@@ -95,4 +95,13 @@ void main() {
     );
     expect(await activities.matchedActivities(manual), isEmpty);
   });
+
+  test('endpointsFor gives the first and last stored fix', () async {
+    final id = await record(home.straight(meters: 1500));
+    final all = await activities.pointsFor(id);
+    final (first, last) = (await activities.endpointsFor(id))!;
+    expect((first.lat, first.lon), (all.first.lat, all.first.lon));
+    expect((last.lat, last.lon), (all.last.lat, all.last.lon));
+    expect(await activities.endpointsFor('missing'), isNull);
+  });
 }

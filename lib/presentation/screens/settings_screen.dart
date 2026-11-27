@@ -8,6 +8,7 @@ import 'package:geolocator/geolocator.dart';
 import '../../data/maps/tile_prefetcher.dart';
 import '../../data/maps/tile_sources.dart';
 import '../widgets/common.dart';
+import '../widgets/rebuild_progress.dart';
 
 /// Settings: units, GPS behaviour, loop detection, announcements.
 class SettingsScreen extends ConsumerWidget {
@@ -188,9 +189,14 @@ class SettingsScreen extends ConsumerWidget {
                               .valueOrNull
                               ?.customPrDistances ??
                           const <double>[];
-                      final n = await ref
-                          .read(recordsServiceProvider)
-                          .rebuildAll(customDistances: custom);
+                      final n = await withRebuildProgress(
+                        context,
+                        (onProgress) => ref
+                            .read(recordsServiceProvider)
+                            .rebuildAll(
+                                customDistances: custom,
+                                onProgress: onProgress),
+                      );
                       messenger.showSnackBar(
                         SnackBar(
                           content: Text(

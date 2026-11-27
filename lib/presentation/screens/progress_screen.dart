@@ -6,6 +6,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../domain/engines/progress_engine.dart';
 import '../../domain/models/activity.dart';
+import '../../domain/models/sport.dart';
 import '../widgets/common.dart';
 import '../widgets/goal_sheet.dart';
 import '../widgets/progress_chart.dart';
@@ -43,9 +44,17 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
   ProgressRange _range = ProgressRange.threeMonths;
   bool _compare = false;
 
+  /// Null shows every sport together.
+  SportType? _sport;
+
   @override
   Widget build(BuildContext context) {
-    final facts = ref.watch(factsProvider).valueOrNull ?? const [];
+    final all = ref.watch(factsProvider).valueOrNull ?? const <ActivityFacts>[];
+    final sports = {for (final f in all) f.sport}.toList()
+      ..sort((a, b) => a.index.compareTo(b.index));
+    final sport = sports.contains(_sport) ? _sport : null;
+    final facts =
+        sport == null ? all : [for (final f in all) if (f.sport == sport) f];
     final now = ref.watch(clockProvider)();
     final useMiles = ref.watch(settingsProvider).valueOrNull?.useMiles ?? false;
     final goals = ref.watch(goalsProvider).valueOrNull ?? const [];
@@ -63,7 +72,27 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
             const SizedBox(height: 6),
             Text('Your training',
                 style: AppText.title.copyWith(fontSize: 26, letterSpacing: -0.8)),
-            const SizedBox(height: AppSpace.xl),
+            const SizedBox(height: AppSpace.lg),
+            if (sports.length > 1) ...[
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final sp in <SportType?>[null, ...sports])
+                      Padding(
+                        padding: const EdgeInsets.only(right: AppSpace.sm),
+                        child: AppChip(
+                          key: Key('progress-sport-${sp?.id ?? 'all'}'),
+                          label: sp?.label ?? 'All sports',
+                          selected: sp == sport,
+                          onTap: () => setState(() => _sport = sp),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpace.lg),
+            ],
             _thisWeek(facts, now, useMiles),
             const SizedBox(height: AppSpace.lg),
             _chartCard(facts, now, useMiles),
@@ -80,7 +109,7 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
             AppCard(
               key: const Key('recap-card'),
               onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => const MonthlyRecapScreen())),
+                  builder: (_) => MonthlyRecapScreen(sport: sport))),
               child: Row(
                 children: [
                   const Icon(Icons.auto_awesome_rounded,
@@ -124,7 +153,7 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
                     child: GoalCard(
                       key: const Key('goal-card'),
                       goal: goals[i],
-                      progress: ProgressEngine.goalProgress(goals[i], facts,
+                      progress: ProgressEngine.goalProgress(goals[i], all,
                           now: now),
                       useMiles: useMiles,
                       onDelete: () =>

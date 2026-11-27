@@ -33,13 +33,15 @@ void main() {
     await db.close();
   });
 
-  Future<void> run(String id, DateTime at, {double km = 5, int min = 30}) =>
+  Future<void> run(String id, DateTime at,
+          {double km = 5, int min = 30, String sport = 'run'}) =>
       db.into(db.activities).insert(ActivitiesCompanion.insert(
             id: id,
             name: Value('Run $id'),
             startedAt: at,
             distanceMeters: Value(km * 1000),
             movingMs: Value(min * 60000),
+            sportType: Value(sport),
           ));
 
   Future<void> settle(WidgetTester tester) async {
@@ -201,6 +203,29 @@ void main() {
     await tester.tap(card);
     await settle(tester);
     expect(find.byType(MonthlyRecapScreen), findsOneWidget);
+  });
+
+  testWidgets('the sport selector keeps rides out of running totals',
+      (tester) async {
+    await tester.runAsync(() async {
+      await run('a', DateTime(2026, 11, 25, 7), km: 5);
+      await run('b', DateTime(2026, 11, 26, 7), km: 30, sport: 'ride');
+    });
+    await pump(tester, const ProgressScreen());
+    final week = find.byKey(const Key('this-week'));
+    expect(find.descendant(of: week, matching: find.text('35.00')),
+        findsOneWidget);
+    await tester.tap(find.byKey(const Key('progress-sport-run')));
+    await tester.pump();
+    expect(find.descendant(of: week, matching: find.text('5.00')),
+        findsOneWidget);
+    expect(textOf(tester, const Key('chart-summary')), startsWith('5.0 km'));
+  });
+
+  testWidgets('with a single sport there is no selector', (tester) async {
+    await tester.runAsync(() => run('a', DateTime(2026, 11, 25, 7)));
+    await pump(tester, const ProgressScreen());
+    expect(find.byKey(const Key('progress-sport-all')), findsNothing);
   });
 
   testWidgets('Home shows the streak and the first goal', (tester) async {

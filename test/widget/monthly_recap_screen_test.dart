@@ -28,12 +28,13 @@ class _FakeShare extends ShareService {
   }
 }
 
-ActivityFacts f(DateTime at, double km) => ActivityFacts(
+ActivityFacts f(DateTime at, double km, {SportType sport = SportType.run}) =>
+    ActivityFacts(
       startedAt: at,
       distanceMeters: km * 1000,
       moving: Duration(minutes: (km * 6).round()),
       elevationGain: 10,
-      sport: SportType.run,
+      sport: sport,
     );
 
 void main() {
@@ -60,7 +61,8 @@ void main() {
     }
   }
 
-  Future<void> pump(WidgetTester tester, List<ActivityFacts> facts) async {
+  Future<void> pump(WidgetTester tester, List<ActivityFacts> facts,
+      {SportType? sport}) async {
     tester.view.physicalSize = const Size(1080, 2316);
     tester.view.devicePixelRatio = 2.8;
     addTearDown(tester.view.reset);
@@ -73,7 +75,7 @@ void main() {
       ],
       child: MaterialApp(
         theme: AppTheme.dark(),
-        home: const MonthlyRecapScreen(),
+        home: MonthlyRecapScreen(sport: sport),
       ),
     ));
     await settle(tester);
@@ -124,5 +126,14 @@ void main() {
     }
     expect(share.calls.single.$1, 'sheet');
     expect(share.calls.single.$2, endsWith('.png'));
+  });
+
+  testWidgets('a recap for one sport counts only that sport', (tester) async {
+    await pump(tester, [
+      ...facts,
+      f(DateTime(2026, 11, 10, 7), 40, sport: SportType.ride),
+    ], sport: SportType.ride);
+    expect(find.text('40.00'), findsOneWidget);
+    expect(find.text('RIDE RECAP'), findsOneWidget);
   });
 }

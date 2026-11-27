@@ -8,6 +8,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../domain/engines/monthly_recap.dart';
 import '../../domain/engines/progress_engine.dart';
+import '../../domain/models/sport.dart';
 import '../widgets/progress_chart.dart';
 import 'share_card.dart' show shareCardSize;
 
@@ -33,6 +34,7 @@ class RecapCard extends StatelessWidget {
     this.showAthlete = true,
     this.compare = true,
     this.useMiles = false,
+    this.sport,
   });
 
   final RecapStats stats;
@@ -41,6 +43,9 @@ class RecapCard extends StatelessWidget {
   final bool showAthlete;
   final bool compare;
   final bool useMiles;
+
+  /// When set, the card says which sport it covers.
+  final SportType? sport;
 
   @override
   Widget build(BuildContext context) {
@@ -70,7 +75,10 @@ class RecapCard extends StatelessWidget {
                   ),
                 ),
                 const Spacer(),
-                Text('MONTHLY RECAP',
+                Text(
+                    sport == null
+                        ? 'MONTHLY RECAP'
+                        : '${sport!.label.toUpperCase()} RECAP',
                     style: AppText.label.copyWith(letterSpacing: 2)),
               ]),
               const SizedBox(height: 26),

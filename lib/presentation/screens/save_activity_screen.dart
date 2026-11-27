@@ -9,6 +9,7 @@ import '../../domain/models/sport.dart';
 import '../app_shell.dart';
 import '../app_tabs.dart';
 import '../widgets/common.dart';
+import '../widgets/rebuild_progress.dart';
 import '../widgets/effort_picker.dart';
 import '../widgets/sport_picker_sheet.dart';
 import 'run_summary_screen.dart';
@@ -115,13 +116,19 @@ class _SaveActivityScreenState extends ConsumerState<SaveActivityScreen> {
     final id = widget.activityId;
     if (id != null) {
       final d = _details;
-      await ref.read(recordsServiceProvider).updateDetails(
-            id,
-            d.name.isEmpty ? d.copyWith(name: defaultActivityName(d.sport, DateTime.now())) : d,
-            customDistances:
-                ref.read(settingsProvider).valueOrNull?.customPrDistances ??
-                    const [],
-          );
+      await withRebuildProgress(
+        context,
+        (onProgress) => ref.read(recordsServiceProvider).updateDetails(
+              id,
+              d.name.isEmpty
+                  ? d.copyWith(name: defaultActivityName(d.sport, DateTime.now()))
+                  : d,
+              customDistances:
+                  ref.read(settingsProvider).valueOrNull?.customPrDistances ??
+                      const [],
+              onProgress: onProgress,
+            ),
+      );
       ref.invalidate(activityProvider(id));
       _leaving = true;
       if (mounted) navigator.pop();

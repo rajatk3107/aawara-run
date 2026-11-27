@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../application/providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/engines/monthly_recap.dart';
+import '../../domain/models/sport.dart';
 import '../share/recap_card.dart';
 import '../share/share_card.dart' show shareCardSize;
 import '../share/share_targets.dart';
@@ -12,7 +13,10 @@ import '../share/share_targets.dart';
 /// A month of training as a story image, with switches for the profile
 /// photo and the comparison with the month before.
 class MonthlyRecapScreen extends ConsumerStatefulWidget {
-  const MonthlyRecapScreen({super.key});
+  const MonthlyRecapScreen({super.key, this.sport});
+
+  /// Limits the recap to one sport; null counts every activity.
+  final SportType? sport;
 
   @override
   ConsumerState<MonthlyRecapScreen> createState() => _MonthlyRecapScreenState();
@@ -30,7 +34,10 @@ class _MonthlyRecapScreenState extends ConsumerState<MonthlyRecapScreen> {
     final now = ref.watch(clockProvider)();
     final thisMonth = DateTime(now.year, now.month);
     final month = _month ?? thisMonth;
-    final facts = ref.watch(factsProvider).valueOrNull ?? const [];
+    final all = ref.watch(factsProvider).valueOrNull ?? const [];
+    final sport = widget.sport;
+    final facts =
+        sport == null ? all : [for (final f in all) if (f.sport == sport) f];
     final profile = ref.watch(profileProvider).valueOrNull;
     final useMiles = ref.watch(settingsProvider).valueOrNull?.useMiles ?? false;
     final stats = MonthlyRecap.compute(facts, month);
@@ -88,6 +95,7 @@ class _MonthlyRecapScreenState extends ConsumerState<MonthlyRecapScreen> {
                             showAthlete: _showAthlete,
                             compare: _compare,
                             useMiles: useMiles,
+                            sport: sport,
                           ),
                         ),
                       ),

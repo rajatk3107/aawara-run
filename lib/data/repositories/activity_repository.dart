@@ -392,6 +392,13 @@ class ActivityRepository {
           (a.distanceMeters - me.distanceMeters).abs() > 0.15 * longer) {
         continue;
       }
+      // Two one-row queries rule out most candidates before loading a
+      // whole track.
+      final ends = await endpointsFor(a.id);
+      if (ends == null ||
+          !endpointsMatch(mine.first, mine.last, ends.$1, ends.$2)) {
+        continue;
+      }
       if (isSameRoute(mine, await pointsFor(a.id))) out.add(toMatch(a));
     }
     return out..sort((x, y) => x.startedAt.compareTo(y.startedAt));
@@ -640,6 +647,21 @@ class ActivityRepository {
           moving: Duration(milliseconds: r.movingMs),
         ),
     ];
+  }
+
+  /// The first and last stored fix of an activity, or null without any.
+  Future<(GpsPoint, GpsPoint)?> endpointsFor(String activityId) async {
+    Future<GpsPointRow?> one(OrderingMode mode) => (_db.select(_db.gpsPoints)
+          ..where((t) => t.activityId.equals(activityId))
+          ..orderBy([(t) => OrderingTerm(expression: t.sequence, mode: mode)])
+          ..limit(1))
+        .getSingleOrNull();
+    final first = await one(OrderingMode.asc);
+    final last = await one(OrderingMode.desc);
+    if (first == null || last == null) return null;
+    GpsPoint toPoint(GpsPointRow r) =>
+        GpsPoint(lat: r.lat, lon: r.lon, timestamp: r.timestamp);
+    return (toPoint(first), toPoint(last));
   }
 
   Future<List<GpsPoint>> pointsFor(String activityId) async {

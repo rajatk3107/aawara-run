@@ -150,4 +150,21 @@ void main() {
     expect(await prs.all(), isEmpty);
     expect(await activities.bestEffortsFor(id), isEmpty);
   });
+
+  test('rebuild reports progress ending at done == total', () async {
+    final sim = SimRoute(startLat: 12.9716, startLon: 77.5946);
+    await record(sim.straight(meters: 1200, startAt: DateTime(2026, 11, 1, 7)));
+    await record(sim.straight(meters: 1200, startAt: DateTime(2026, 11, 8, 7)));
+    await activities.saveManual(
+      details: const ActivityDetails(name: 'Gym', sport: SportType.workout),
+      startedAt: DateTime(2026, 11, 9, 7),
+      duration: const Duration(minutes: 30),
+    );
+    final seen = <(int, int)>[];
+    await service.rebuildAll(onProgress: (d, t) => seen.add((d, t)));
+    expect(seen.last, (3, 3));
+    for (var i = 1; i < seen.length; i++) {
+      expect(seen[i].$1, greaterThanOrEqualTo(seen[i - 1].$1));
+    }
+  });
 }

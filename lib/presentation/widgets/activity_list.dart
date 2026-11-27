@@ -7,6 +7,7 @@ import '../../core/utils/formatters.dart';
 import '../../data/database/app_database.dart';
 import '../screens/activity_detail_screen.dart';
 import 'common.dart';
+import 'rebuild_progress.dart';
 import 'route_map.dart';
 import '../../domain/models/activity_details.dart';
 import '../../domain/models/activity_filter.dart';
@@ -284,14 +285,19 @@ class _MenuButton extends ConsumerWidget {
           case 'delete':
             final ok = await _confirmDelete(context);
             if (ok == true) {
-              await ref.read(recordsServiceProvider).deleteActivity(
-                    activity.id,
-                    customDistances: ref
-                            .read(settingsProvider)
-                            .valueOrNull
-                            ?.customPrDistances ??
-                        const [],
-                  );
+              if (!context.mounted) return;
+              await withRebuildProgress(
+                context,
+                (onProgress) => ref.read(recordsServiceProvider).deleteActivity(
+                      activity.id,
+                      customDistances: ref
+                              .read(settingsProvider)
+                              .valueOrNull
+                              ?.customPrDistances ??
+                          const [],
+                      onProgress: onProgress,
+                    ),
+              );
             }
         }
       },
