@@ -596,3 +596,13 @@ final trophyCaseProvider = FutureProvider<TrophyCase>((ref) async {
   final facts = await ref.watch(factsProvider.future);
   return TrophyEngine.evaluate(facts, now: ref.watch(clockProvider)());
 });
+
+/// The basemap every route map uses, and whether to draw offline instead
+/// ("Use online maps" off). Follows Settings › Map.
+final mapAppearanceProvider = Provider<(TileSource, bool)>((ref) {
+  final s = ref.watch(settingsProvider).valueOrNull;
+  return (
+    TileSource.forStyle(s?.mapStyle ?? MapStyle.dark),
+    !(s?.useOnlineMaps ?? true),
+  );
+});

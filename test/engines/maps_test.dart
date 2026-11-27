@@ -61,6 +61,30 @@ void main() {
       expect(ids.length, MapStyle.values.length);
     });
 
+    test('the new styles keep the stored names of the old ones', () {
+      expect(
+        MapStyle.values.map((s) => s.name),
+        containsAll(['dark', 'light', 'terrain', 'grey', 'satellite']),
+      );
+      expect(TileSource.forStyle(MapStyle.grey).label, 'Light');
+      expect(TileSource.forStyle(MapStyle.satellite).label, 'Satellite');
+      expect(TileSource.forStyle(MapStyle.light).label, 'Street');
+    });
+
+    test('dark, light and satellite carry a labels layer', () {
+      for (final s in [
+        TileSource.esriDark,
+        TileSource.esriLight,
+        TileSource.esriSatellite,
+      ]) {
+        final labels = s.labelsUrlTemplate;
+        expect(labels, isNotNull, reason: s.id);
+        expect(labels!.startsWith('https://'), isTrue, reason: s.id);
+        expect(labels.contains('{z}'), isTrue, reason: s.id);
+      }
+      expect(TileSource.osm.labelsUrlTemplate, isNull);
+    });
+
     test('byId falls back to dark for unknown ids', () {
       expect(TileSource.byId('nope').id, TileSource.esriDark.id);
       expect(TileSource.byId('opentopo').id, TileSource.openTopo.id);
@@ -103,7 +127,9 @@ void main() {
     });
 
     test('unknown stored style falls back to dark', () async {
-      await db.into(db.userSettings).insertOnConflictUpdate(
+      await db
+          .into(db.userSettings)
+          .insertOnConflictUpdate(
             UserSettingsCompanion.insert(
               key: 'map_style',
               value: 'not_a_style',

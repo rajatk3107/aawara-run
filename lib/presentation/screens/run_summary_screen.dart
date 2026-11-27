@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../application/providers.dart';
 import '../../data/maps/tile_cache.dart';
 import '../../core/theme/app_theme.dart';
+import '../../data/maps/tile_sources.dart';
 import '../../domain/engines/trophy_engine.dart';
 import '../../core/utils/formatters.dart';
 import '../../domain/models/activity.dart';
@@ -119,6 +120,8 @@ class _SummaryBody extends ConsumerWidget {
           track: track.valueOrNull ?? const [],
           hasPr: (activity.newPrCount as int) > 0,
           tileCache: ref.watch(tileCacheProvider).valueOrNull,
+          source: ref.watch(mapAppearanceProvider).$1,
+          offline: ref.watch(mapAppearanceProvider).$2,
         ),
         const SizedBox(height: AppSpace.md),
         _NewTrophies(activityId: activity.id as String),
@@ -268,6 +271,8 @@ class _SummaryBody extends ConsumerWidget {
           points: track.valueOrNull ?? const [],
           height: 220,
           tileCache: ref.watch(tileCacheProvider).valueOrNull,
+          source: ref.watch(mapAppearanceProvider).$1,
+          offline: ref.watch(mapAppearanceProvider).$2,
         ),
         const SizedBox(height: AppSpace.xl),
 
@@ -285,6 +290,8 @@ class _HeroRouteCard extends StatelessWidget {
     required this.track,
     required this.hasPr,
     required this.tileCache,
+    required this.source,
+    required this.offline,
   });
 
   final String activityId;
@@ -293,6 +300,8 @@ class _HeroRouteCard extends StatelessWidget {
   final List<TrackPoint> track;
   final bool hasPr;
   final TileCache? tileCache;
+  final TileSource source;
+  final bool offline;
 
   @override
   Widget build(BuildContext context) {
@@ -310,6 +319,8 @@ class _HeroRouteCard extends StatelessWidget {
               interactive: false,
               padding: const EdgeInsets.all(34),
               tileCache: tileCache,
+              source: source,
+              offline: offline,
             ),
             Positioned(
               left: AppSpace.lg,

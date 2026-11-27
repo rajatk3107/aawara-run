@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -31,6 +30,7 @@ class RouteMapView extends StatefulWidget {
     this.followLatest = false,
     this.padding = const EdgeInsets.all(28),
     this.tileCache,
+    this.offline = false,
   });
 
   final List<TrackPoint> points;
@@ -46,6 +46,9 @@ class RouteMapView extends StatefulWidget {
 
   /// Persistent tile cache. When null, tiles are fetched without caching.
   final TileCache? tileCache;
+
+  /// Always use the drawn fallback ("Use online maps" is off).
+  final bool offline;
 
   @override
   State<RouteMapView> createState() => _RouteMapViewState();
@@ -114,12 +117,13 @@ class _RouteMapViewState extends State<RouteMapView> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.points.length < 2 || _tilesFailed) {
+    if (widget.points.length < 2 || _tilesFailed || widget.offline) {
       return _OfflineFallback(
         points: widget.points,
         height: widget.height,
         borderRadius: widget.borderRadius,
-        showOfflineBadge: _tilesFailed && widget.points.length >= 2,
+        showOfflineBadge:
+            _tilesFailed && !widget.offline && widget.points.length >= 2,
       );
     }
 
@@ -172,6 +176,16 @@ class _RouteMapViewState extends State<RouteMapView> {
                     setState(() => _tilesFailed = true);
                   },
                 ),
+                if (widget.source.labelsUrlTemplate != null)
+                  TileLayer(
+                    urlTemplate: widget.source.labelsUrlTemplate,
+                    maxNativeZoom: widget.source.maxZoom,
+                    maxZoom: widget.source.maxZoom + 2,
+                    userAgentPackageName: 'com.aawara.aawara_run',
+                    tileProvider: widget.tileCache != null
+                        ? widget.tileCache!.provider()
+                        : NetworkTileProvider(silenceExceptions: true),
+                  ),
                 PolylineLayer(
                   polylines: [
                     // Glow pass.
@@ -216,7 +230,9 @@ class _RouteMapViewState extends State<RouteMapView> {
                     child: Container(
                       key: const Key('map-attribution'),
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 4, vertical: 1),
+                        horizontal: 4,
+                        vertical: 1,
+                      ),
                       color: Colors.black.withValues(alpha: 0.45),
                       child: Text(
                         widget.source.attribution,
@@ -311,9 +327,7 @@ class _OfflineFallback extends StatelessWidget {
               decoration: BoxDecoration(
                 color: Colors.black.withValues(alpha: 0.55),
                 borderRadius: BorderRadius.circular(AppRadius.pill),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.12),
-                ),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,

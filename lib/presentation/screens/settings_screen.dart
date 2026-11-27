@@ -624,14 +624,17 @@ class _MapStyleRow extends StatelessWidget {
                           borderRadius: BorderRadius.circular(AppRadius.md),
                         ),
                         child: Center(
-                          child: Text(
-                            TileSource.forStyle(style).label,
-                            style: AppText.caption.copyWith(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                              color: style == selected
-                                  ? AppColors.onLime
-                                  : AppColors.textSecondary,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              TileSource.forStyle(style).label,
+                              style: AppText.caption.copyWith(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: style == selected
+                                    ? AppColors.onLime
+                                    : AppColors.textSecondary,
+                              ),
                             ),
                           ),
                         ),

@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../data/maps/tile_sources.dart';
 import '../../core/utils/formatters.dart';
 import '../../domain/models/activity.dart';
 import '../../domain/models/gps_point.dart';
+import '../widgets/map_style_sheet.dart';
 import '../widgets/photo_grid.dart';
 import '../widgets/activity_charts.dart';
 import '../widgets/common.dart';
@@ -341,6 +343,7 @@ class _MapHeader extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cache = ref.watch(tileCacheProvider).valueOrNull;
+    final (source, offline) = ref.watch(mapAppearanceProvider);
 
     return SizedBox(
       height: 380,
@@ -353,6 +356,8 @@ class _MapHeader extends ConsumerWidget {
               borderRadius: 0,
               padding: const EdgeInsets.all(40),
               tileCache: cache,
+              source: source,
+              offline: offline,
             ),
           ),
 
@@ -365,6 +370,26 @@ class _MapHeader extends ConsumerWidget {
               children: [
                 _CircleButton(icon: Icons.arrow_back_rounded, onTap: onBack),
                 const Spacer(),
+                if (!offline) ...[
+                  _CircleButton(
+                    key: const Key('map-layers'),
+                    icon: Icons.layers_outlined,
+                    tooltip: 'Map style',
+                    onTap: () async {
+                      final style = await showMapStyleSheet(
+                        context,
+                        ref.read(settingsProvider).valueOrNull?.mapStyle ??
+                            MapStyle.dark,
+                      );
+                      if (style != null) {
+                        await ref
+                            .read(settingsProvider.notifier)
+                            .setMapStyle(style);
+                      }
+                    },
+                  ),
+                  const SizedBox(width: AppSpace.sm),
+                ],
                 if (track.length >= 2) ...[
                   _CircleButton(
                     icon: Icons.content_cut_rounded,
@@ -410,7 +435,12 @@ class _MapHeader extends ConsumerWidget {
 }
 
 class _CircleButton extends StatelessWidget {
-  const _CircleButton({required this.icon, required this.onTap, this.tooltip});
+  const _CircleButton({
+    super.key,
+    required this.icon,
+    required this.onTap,
+    this.tooltip,
+  });
 
   final IconData icon;
   final VoidCallback onTap;

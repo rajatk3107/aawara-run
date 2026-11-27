@@ -24,8 +24,9 @@ void main() {
       expect(find.byType(FlutterMap), findsNothing);
     });
 
-    testWidgets('renders the offline renderer with a single point',
-        (tester) async {
+    testWidgets('renders the offline renderer with a single point', (
+      tester,
+    ) async {
       final track = buildTrack(sim.straight(meters: 1));
       await tester.pumpWidget(
         wrap(RouteMapView(points: track.points.take(1).toList(), height: 200)),
@@ -36,8 +37,9 @@ void main() {
       expect(find.byType(FlutterMap), findsNothing);
     });
 
-    testWidgets('renders a tile map once there is a real track',
-        (tester) async {
+    testWidgets('renders a tile map once there is a real track', (
+      tester,
+    ) async {
       final track = buildTrack(sim.straight(meters: 300));
       await tester.pumpWidget(
         wrap(RouteMapView(points: track.points, height: 200)),
@@ -65,15 +67,44 @@ void main() {
       expect(layer.urlTemplate, TileSource.openTopo.urlTemplate);
     });
 
-    testWidgets('non-interactive maps disable gestures', (tester) async {
+    testWidgets('a source with labels draws the labels above the base', (
+      tester,
+    ) async {
       final track = buildTrack(sim.straight(meters: 300));
       await tester.pumpWidget(
         wrap(
           RouteMapView(
             points: track.points,
             height: 200,
-            interactive: false,
+            source: TileSource.esriDark,
           ),
+        ),
+      );
+      await tester.pump();
+      final layers = tester
+          .widgetList<TileLayer>(find.byType(TileLayer))
+          .toList();
+      expect(layers.map((l) => l.urlTemplate), [
+        TileSource.esriDark.urlTemplate,
+        TileSource.esriDark.labelsUrlTemplate,
+      ]);
+    });
+
+    testWidgets('offline maps use the drawn renderer', (tester) async {
+      final track = buildTrack(sim.straight(meters: 300));
+      await tester.pumpWidget(
+        wrap(RouteMapView(points: track.points, height: 200, offline: true)),
+      );
+      await tester.pump();
+      expect(find.byType(RouteMap), findsOneWidget);
+      expect(find.byType(FlutterMap), findsNothing);
+    });
+
+    testWidgets('non-interactive maps disable gestures', (tester) async {
+      final track = buildTrack(sim.straight(meters: 300));
+      await tester.pumpWidget(
+        wrap(
+          RouteMapView(points: track.points, height: 200, interactive: false),
         ),
       );
       await tester.pump();
@@ -82,8 +113,7 @@ void main() {
       expect(map.options.interactionOptions.flags, InteractiveFlag.none);
     });
 
-    testWidgets('interactive maps allow drag but not rotation',
-        (tester) async {
+    testWidgets('interactive maps allow drag but not rotation', (tester) async {
       final track = buildTrack(sim.straight(meters: 300));
       await tester.pumpWidget(
         wrap(RouteMapView(points: track.points, height: 200)),
@@ -131,20 +161,25 @@ void main() {
     });
   });
 
-  testWidgets('the map credit fits a small preview without overflowing',
-      (tester) async {
+  testWidgets('the map credit fits a small preview without overflowing', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1080, 2316);
     tester.view.devicePixelRatio = 2.8;
     addTearDown(tester.view.reset);
     final track = buildTrack(sim.straight(meters: 300));
-    await tester.pumpWidget(wrap(Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: RouteMapView(
-        points: track.points,
-        height: 150,
-        source: TileSource.openTopo,
+    await tester.pumpWidget(
+      wrap(
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: RouteMapView(
+            points: track.points,
+            height: 150,
+            source: TileSource.openTopo,
+          ),
+        ),
       ),
-    )));
+    );
     await tester.pump();
     expect(tester.takeException(), isNull);
     expect(find.byKey(const Key('map-attribution')), findsOneWidget);

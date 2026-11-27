@@ -14,6 +14,12 @@ enum MapStyle {
 
   /// Terrain shading, useful for hilly routes.
   terrain,
+
+  /// Clean light-grey basemap with street names (label "Light").
+  grey,
+
+  /// Aerial imagery with place names.
+  satellite,
 }
 
 class TileSource {
@@ -26,6 +32,7 @@ class TileSource {
     required this.maxZoom,
     this.subdomains = const [],
     this.dark = true,
+    this.labelsUrlTemplate,
   });
 
   final String id;
@@ -36,6 +43,10 @@ class TileSource {
   final int maxZoom;
   final List<String> subdomains;
   final bool dark;
+
+  /// Street and place names drawn over the base tiles, when the base has
+  /// none of its own.
+  final String? labelsUrlTemplate;
 
   /// Resolves the template for a specific tile, honouring `{s}` subdomains.
   String urlFor(int z, int x, int y) {
@@ -58,6 +69,9 @@ class TileSource {
     urlTemplate:
         'https://server.arcgisonline.com/ArcGIS/rest/services/'
         'Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+    labelsUrlTemplate:
+        'https://server.arcgisonline.com/ArcGIS/rest/services/'
+        'Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
     attribution: 'Tiles © Esri — Esri, DeLorme, NAVTEQ',
     attributionUrl:
         'https://www.esri.com/en-us/arcgis/products/'
@@ -88,12 +102,50 @@ class TileSource {
     dark: false,
   );
 
-  static const all = [esriDark, osm, openTopo];
+  /// Esri's light grey canvas with labels — calm, readable, keyless.
+  static const esriLight = TileSource(
+    id: 'esri_light',
+    label: 'Light',
+    urlTemplate:
+        'https://server.arcgisonline.com/ArcGIS/rest/services/'
+        'Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+    labelsUrlTemplate:
+        'https://server.arcgisonline.com/ArcGIS/rest/services/'
+        'Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
+    attribution: 'Tiles © Esri — Esri, HERE, Garmin, OpenStreetMap',
+    attributionUrl:
+        'https://www.esri.com/en-us/arcgis/products/'
+        'arcgis-living-atlas/mapping-basemaps',
+    maxZoom: 16,
+    dark: false,
+  );
+
+  /// Esri World Imagery with place names — keyless.
+  static const esriSatellite = TileSource(
+    id: 'esri_satellite',
+    label: 'Satellite',
+    urlTemplate:
+        'https://server.arcgisonline.com/ArcGIS/rest/services/'
+        'World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    labelsUrlTemplate:
+        'https://server.arcgisonline.com/ArcGIS/rest/services/'
+        'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+    attribution: 'Tiles © Esri — Esri, Maxar, Earthstar Geographics',
+    attributionUrl:
+        'https://www.esri.com/en-us/arcgis/products/'
+        'arcgis-living-atlas/mapping-basemaps',
+    maxZoom: 18,
+    dark: true,
+  );
+
+  static const all = [esriDark, osm, openTopo, esriLight, esriSatellite];
 
   static TileSource forStyle(MapStyle style) => switch (style) {
     MapStyle.dark => esriDark,
     MapStyle.light => osm,
     MapStyle.terrain => openTopo,
+    MapStyle.grey => esriLight,
+    MapStyle.satellite => esriSatellite,
   };
 
   static TileSource byId(String id) =>
