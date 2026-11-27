@@ -8,16 +8,20 @@ import '../data/maps/tile_cache.dart';
 import '../data/maps/tile_sources.dart';
 import '../data/repositories/activity_repository.dart';
 import '../data/repositories/gear_repository.dart';
+import '../data/repositories/goal_repository.dart';
 import '../data/repositories/pr_repository.dart';
 import '../data/repositories/profile_repository.dart';
 import '../data/repositories/settings_repository.dart';
+import '../domain/engines/progress_engine.dart';
 import '../domain/engines/splits_engine.dart';
 import '../domain/engines/track_builder.dart';
 import '../domain/models/activity.dart';
 import '../domain/models/activity_track.dart';
 import '../domain/models/effort_entry.dart';
+import '../domain/models/goal.dart';
 import '../domain/models/gps_point.dart';
 import '../domain/models/matched_activity.dart';
+import '../domain/models/sport.dart';
 
 /// Single database instance for the app.
 final databaseProvider = Provider<AppDatabase>((ref) {
@@ -80,6 +84,49 @@ final effortsAtDistanceProvider =
 });
 
 /// The local profile. Invalidate after saving.
+/// The current time. Overridden in tests so week boundaries are fixed.
+final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
+final goalRepositoryProvider = Provider<GoalRepository>((ref) {
+  return GoalRepository(ref.watch(databaseProvider));
+});
+
+/// Every saved activity reduced to what progress analysis needs.
+final factsProvider = FutureProvider<List<ActivityFacts>>((ref) async {
+  final rows = await ref.watch(activitiesProvider.future);
+  return [
+    for (final r in rows)
+      ActivityFacts(
+        id: r.id,
+        startedAt: r.startedAt,
+        distanceMeters: r.distanceMeters,
+        moving: Duration(milliseconds: r.movingMs),
+        elevationGain: r.elevationGain,
+        sport: SportType.fromId(r.sportType),
+      ),
+  ];
+});
+
+final goalsProvider =
+    AsyncNotifierProvider<GoalsNotifier, List<Goal>>(GoalsNotifier.new);
+
+class GoalsNotifier extends AsyncNotifier<List<Goal>> {
+  @override
+  Future<List<Goal>> build() => ref.watch(goalRepositoryProvider).load();
+
+  Future<void> add(Goal goal) async => _write([...await future, goal]);
+
+  Future<void> removeAt(int index) async {
+    final next = [...await future]..removeAt(index);
+    await _write(next);
+  }
+
+  Future<void> _write(List<Goal> next) async {
+    state = AsyncData(next);
+    await ref.read(goalRepositoryProvider).save(next);
+  }
+}
+
 final profileProvider = FutureProvider<Profile>((ref) {
   return ref.watch(profileRepositoryProvider).load();
 });

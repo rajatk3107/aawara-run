@@ -5,7 +5,7 @@ import '../core/theme/app_theme.dart';
 import 'app_tabs.dart';
 import 'screens/heatmap_screen.dart';
 import 'screens/home_screen.dart';
-import 'screens/records_screen.dart';
+import 'screens/progress_screen.dart';
 import 'screens/run_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/you_screen.dart';
@@ -52,7 +52,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           HomeScreen(),
           HeatmapScreen(),
           RunScreen(),
-          RecordsScreen(),
+          ProgressScreen(),
           YouScreen(),
         ],
       ),

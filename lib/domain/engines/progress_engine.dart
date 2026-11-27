@@ -9,8 +9,11 @@ class ActivityFacts {
     required this.moving,
     required this.elevationGain,
     required this.sport,
+    this.id,
   });
 
+  /// The activity this came from, when the caller needs to open it.
+  final String? id;
   final DateTime startedAt;
   final double distanceMeters;
   final Duration moving;

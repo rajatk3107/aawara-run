@@ -6,6 +6,7 @@ import '../../application/start_run.dart';
 import '../app_shell.dart';
 import '../app_tabs.dart';
 import '../../domain/engines/pr_engine.dart';
+import '../../domain/engines/progress_engine.dart';
 import '../../domain/engines/splits_engine.dart';
 import '../../domain/engines/track_builder.dart';
 import '../../domain/models/activity.dart';
@@ -14,6 +15,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/database/app_database.dart';
 import '../widgets/common.dart';
+import '../widgets/goal_sheet.dart';
 import '../widgets/route_map.dart';
 import 'activity_detail_screen.dart';
 import 'manual_activity_screen.dart';
@@ -51,6 +53,7 @@ class HomeScreen extends ConsumerWidget {
                 const _QuickStartCard(),
                 const SizedBox(height: AppSpace.md),
                 const _PresetRow(),
+                _ProgressCards(useMiles: useMiles),
                 const SizedBox(height: AppSpace.xl),
                 SectionHeader(
                   title: 'Previous session',
@@ -107,6 +110,75 @@ class HomeScreen extends ConsumerWidget {
             ),
           ),
           const SliverToBoxAdapter(child: SizedBox(height: AppSpace.xxl)),
+        ],
+      ),
+    );
+  }
+}
+
+/// The current streak and the first goal, each opening the Progress tab.
+class _ProgressCards extends ConsumerWidget {
+  const _ProgressCards({required this.useMiles});
+
+  final bool useMiles;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final facts = ref.watch(factsProvider).valueOrNull ?? const [];
+    if (facts.isEmpty) return const SizedBox.shrink();
+    final now = ref.watch(clockProvider)();
+    final goals = ref.watch(goalsProvider).valueOrNull ?? const [];
+    final streak = ProgressEngine.streakWeeks(facts, now: now);
+    final thisWeekDone = facts.any((f) =>
+        !f.startedAt.isBefore(ProgressEngine.mondayOf(now)) &&
+        !f.startedAt.isAfter(now));
+    void openProgress() =>
+        ref.read(selectedTabProvider.notifier).state = AppTab.progress;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpace.xl),
+      child: Column(
+        children: [
+          AppCard(
+            key: const Key('home-streak'),
+            onTap: openProgress,
+            child: Row(
+              children: [
+                const Icon(Icons.local_fire_department_rounded,
+                    color: AppColors.lime, size: 22),
+                const SizedBox(width: AppSpace.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('$streak week streak', style: AppText.bodyStrong),
+                      Text(
+                        streak == 0
+                            ? 'Get out this week to start one.'
+                            : thisWeekDone
+                                ? 'This week is done. Keep it going.'
+                                : 'Get out this week to keep it alive.',
+                        style: AppText.caption,
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_right_rounded,
+                    color: AppColors.textTertiary),
+              ],
+            ),
+          ),
+          if (goals.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.md),
+            GoalCard(
+              key: const Key('home-goal'),
+              goal: goals.first,
+              progress:
+                  ProgressEngine.goalProgress(goals.first, facts, now: now),
+              useMiles: useMiles,
+              onTap: openProgress,
+            ),
+          ],
         ],
       ),
     );

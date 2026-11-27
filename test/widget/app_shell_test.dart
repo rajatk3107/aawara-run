@@ -86,12 +86,12 @@ void main() {
     expect(find.text('READY').hitTestable(), findsOneWidget);
   });
 
-  testWidgets('Progress shows records and You shows the profile',
+  testWidgets('Progress shows the progress tab and You shows the profile',
       (tester) async {
     await pumpShell(tester);
     await tester.tap(tabLabel('Progress'));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('PERSONAL RECORDS').hitTestable(), findsOneWidget);
+    expect(find.text('PROGRESS').hitTestable(), findsOneWidget);
     await tester.tap(tabLabel('You'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('YOU').hitTestable(), findsOneWidget);
