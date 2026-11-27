@@ -1,6 +1,7 @@
 import '../data/repositories/activity_repository.dart';
 import '../data/repositories/profile_repository.dart';
 import '../domain/engines/route_privacy.dart';
+import '../domain/models/gps_point.dart';
 import '../domain/models/share_data.dart';
 import '../domain/models/sport.dart';
 
@@ -21,6 +22,11 @@ Future<ShareData?> loadShareData(
       ? const <Never>[]
       : await activities.splitsFor(id, unit: useMiles ? 'mi' : 'km');
   final efforts = await activities.bestEffortsFor(id);
+  final visible = visibleTrack(
+    points,
+    hideStartMeters: row.hideStartMeters,
+    hideEndMeters: row.hideEndMeters,
+  );
   final profile = await profiles.load();
 
   return ShareData(
@@ -34,11 +40,9 @@ Future<ShareData?> loadShareData(
     avgPaceSecondsPerKm: row.avgPaceSecondsPerKm,
     avgSpeedKmh: row.avgSpeedKmh,
     calories: row.calories,
-    route: visibleRoute(
-      points,
-      hideStartMeters: row.hideStartMeters,
-      hideEndMeters: row.hideEndMeters,
-    ),
+    route: [for (final p in visible) (p.lat, p.lon)],
+    track: visible,
+    elevations: sampleElevations(visible),
     splits: [
       for (final s in splits)
         if (!s.isPartial) s.duration,
@@ -53,4 +57,19 @@ Future<ShareData?> loadShareData(
     isManual: row.isManual,
     hasTrack: points.length >= 2,
   );
+}
+
+/// Up to [max] altitudes spread evenly along [track]; points without an
+/// altitude are skipped. Empty when fewer than two altitudes exist.
+List<double> sampleElevations(List<TrackPoint> track, {int max = 80}) {
+  final alts = [
+    for (final p in track)
+      if (p.point.altitude != null) p.point.altitude!,
+  ];
+  if (alts.length < 2) return const [];
+  if (alts.length <= max) return alts;
+  return [
+    for (var i = 0; i < max; i++)
+      alts[(i * (alts.length - 1) / (max - 1)).round()],
+  ];
 }

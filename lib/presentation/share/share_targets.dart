@@ -53,46 +53,70 @@ class ShareTargetsBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget button(String key, IconData icon, String label, VoidCallback onTap) =>
-        Expanded(
-          child: InkWell(
-            key: Key(key),
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            onTap: busy ? null : onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: const BoxDecoration(
-                        shape: BoxShape.circle, color: AppColors.surfaceHigh),
-                    child: Icon(icon,
-                        size: 20,
-                        color: busy ? AppColors.textTertiary : AppColors.lime),
-                  ),
-                  const SizedBox(height: 6),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(label, style: AppText.caption),
-                  ),
-                ],
+    Widget button(
+      String key,
+      IconData icon,
+      String label,
+      VoidCallback onTap,
+    ) => Expanded(
+      child: InkWell(
+        key: Key(key),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        onTap: busy ? null : onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.surfaceHigh,
+                ),
+                child: Icon(
+                  icon,
+                  size: 20,
+                  color: busy ? AppColors.textTertiary : AppColors.lime,
+                ),
               ),
-            ),
+              const SizedBox(height: 6),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(label, style: AppText.caption),
+              ),
+            ],
           ),
-        );
+        ),
+      ),
+    );
     return Row(
       children: [
-        button('target-instagram', Icons.amp_stories_rounded, 'Story',
-            () => onTarget(ShareTarget.instagram)),
-        button('target-whatsapp', Icons.chat_rounded, 'WhatsApp',
-            () => onTarget(ShareTarget.whatsapp)),
-        button('target-more', Icons.ios_share_rounded, 'More',
-            () => onTarget(ShareTarget.more)),
-        button('target-save', Icons.download_rounded, 'Save',
-            () => onTarget(ShareTarget.save)),
+        button(
+          'target-instagram',
+          Icons.amp_stories_rounded,
+          'Story',
+          () => onTarget(ShareTarget.instagram),
+        ),
+        button(
+          'target-whatsapp',
+          Icons.chat_rounded,
+          'WhatsApp',
+          () => onTarget(ShareTarget.whatsapp),
+        ),
+        button(
+          'target-more',
+          Icons.ios_share_rounded,
+          'More',
+          () => onTarget(ShareTarget.more),
+        ),
+        button(
+          'target-save',
+          Icons.download_rounded,
+          'Save',
+          () => onTarget(ShareTarget.save),
+        ),
         if (onGpx != null)
           button('target-gpx', Icons.route_rounded, 'GPX', onGpx!),
       ],

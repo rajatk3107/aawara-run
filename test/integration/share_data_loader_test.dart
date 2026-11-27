@@ -73,6 +73,8 @@ void main() {
     expect(data.prs.map((p) => p.label), containsAll(['1K', '2K']));
     expect(data.isManual, isFalse);
     expect(data.hasTrack, isTrue);
+    expect(data.track, hasLength(data.route.length));
+    expect(data.track.first.cumulativeMeters, greaterThanOrEqualTo(300));
 
     // Nothing of the first 300 m may appear: every visible point is at
     // least ~300 m from where the run began.
@@ -99,5 +101,26 @@ void main() {
 
   test('an unknown id gives null', () async {
     expect(await loadShareData(activities, profiles, 'nope'), isNull);
+  });
+
+  test('elevations are sampled from the altitudes, at most 80', () {
+    final pts = [
+      for (var i = 0; i < 500; i++)
+        TrackPoint(
+          point: GpsPoint(
+              lat: 12.97,
+              lon: 77.59,
+              timestamp: DateTime(2026, 11, 1, 7, 0, i),
+              altitude: i.isEven ? 900.0 + i : null),
+          cumulativeMeters: i * 10.0,
+          elapsed: Duration(seconds: i),
+          moving: Duration(seconds: i),
+        ),
+    ];
+    final e = sampleElevations(pts);
+    expect(e.length, lessThanOrEqualTo(80));
+    expect(e.first, 900);
+    expect(e.last, greaterThan(1300));
+    expect(sampleElevations(const []), isEmpty);
   });
 }

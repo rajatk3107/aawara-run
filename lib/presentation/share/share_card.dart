@@ -6,6 +6,8 @@ import 'package:intl/intl.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../domain/models/share_data.dart';
+import 'replay_frame_painter.dart';
+import 'share_map.dart';
 import 'share_route_painter.dart';
 import 'share_template.dart';
 
@@ -22,9 +24,16 @@ const _shadow = [Shadow(color: Color(0x99000000), blurRadius: 10)];
 TextStyle _big(double size, {Color color = _white}) =>
     AppText.metric(size: size, color: color).copyWith(shadows: _shadow);
 
-TextStyle _small({double size = 11, Color color = _soft, double spacing = 1.4}) =>
-    AppText.label.copyWith(
-        fontSize: size, color: color, letterSpacing: spacing, shadows: _shadow);
+TextStyle _small({
+  double size = 11,
+  Color color = _soft,
+  double spacing = 1.4,
+}) => AppText.label.copyWith(
+  fontSize: size,
+  color: color,
+  letterSpacing: spacing,
+  shadows: _shadow,
+);
 
 /// One metric: label, value and unit.
 class _Stat {
@@ -41,18 +50,23 @@ class _Stats {
   bool get hasDistance => d.distanceMeters >= 10;
 
   _Stat get distance => _Stat(
-      'Distance',
-      Fmt.distance(d.distanceMeters, useMiles: d.useMiles),
-      Fmt.unitLabelLower(useMiles: d.useMiles));
+    'Distance',
+    Fmt.distance(d.distanceMeters, useMiles: d.useMiles),
+    Fmt.unitLabelLower(useMiles: d.useMiles),
+  );
 
   _Stat get primary => d.sport.showsSpeed
       ? _Stat(
           'Speed',
           (d.useMiles ? d.avgSpeedKmh / 1.609344 : d.avgSpeedKmh)
               .toStringAsFixed(1),
-          d.useMiles ? 'mph' : 'km/h')
-      : _Stat('Pace', Fmt.pace(d.avgPaceSecondsPerKm, useMiles: d.useMiles),
-          '/${Fmt.unitLabelLower(useMiles: d.useMiles)}');
+          d.useMiles ? 'mph' : 'km/h',
+        )
+      : _Stat(
+          'Pace',
+          Fmt.pace(d.avgPaceSecondsPerKm, useMiles: d.useMiles),
+          '/${Fmt.unitLabelLower(useMiles: d.useMiles)}',
+        );
 
   _Stat get time => _Stat('Time', Fmt.duration(d.moving));
   _Stat get elevation => _Stat('Elevation', '${d.elevationGain.round()}', 'm');
@@ -76,6 +90,9 @@ class ShareCard extends StatelessWidget {
     required this.data,
     this.showAthlete = true,
     this.prLabel,
+    this.mapBuilder,
+    this.replayBuilder,
+    this.replayProgress = 1,
   });
 
   final ShareTemplate template;
@@ -85,20 +102,43 @@ class ShareCard extends StatelessWidget {
   /// Which PR the medal shows; defaults to the longest distance.
   final String? prLabel;
 
+  /// The real map for map designs; without it they show the drawn grid.
+  final Widget Function(MapLayout layout)? mapBuilder;
+
+  /// The replay at a moment (with its map); without it a drawn frame.
+  final Widget Function(double progress)? replayBuilder;
+
+  /// Which moment of the replay a still shows (1 = the finish).
+  final double replayProgress;
+
   @override
   Widget build(BuildContext context) {
     final s = _Stats(data);
     final child = switch (template) {
+      ShareTemplate.prMedal => _prMedal(),
       ShareTemplate.statsLine => _statsLine(s),
       ShareTemplate.statsGrid => _statsGrid(s),
       ShareTemplate.routeStats => _routeStats(s),
-      ShareTemplate.routeOnly => _routeOnly(),
-      ShareTemplate.prMedal => _prMedal(),
-      ShareTemplate.splits => _splits(),
-      ShareTemplate.ticket => _ticket(s),
+      ShareTemplate.routeBehind => _routeBehind(s),
+      ShareTemplate.bigStack => _bigStack(s),
+      ShareTemplate.dottedList => _dottedList(s),
       ShareTemplate.chips => _chips(s),
+      ShareTemplate.sideways => _sideways(s),
+      ShareTemplate.routeOnly => _routeOnly(),
+      ShareTemplate.routeWordmark => _routeWordmark(),
+      ShareTemplate.splits => _splits(),
+      ShareTemplate.elevation => _elevation(s),
+      ShareTemplate.ticket => _ticket(s),
       ShareTemplate.mapCard => _mapCard(s),
+      ShareTemplate.mapFull => _mapFull(s),
+      ShareTemplate.mapStory => _mapStory(s),
       ShareTemplate.story => _story(s),
+      ShareTemplate.replay =>
+        replayBuilder?.call(replayProgress) ??
+            CustomPaint(
+              size: shareCardSize,
+              painter: ReplayFramePainter(data: data, progress: replayProgress),
+            ),
     };
     return SizedBox.fromSize(
       size: shareCardSize,
@@ -112,23 +152,29 @@ class ShareCard extends StatelessWidget {
   // ── shared pieces ─────────────────────────────────────────────────────
 
   Widget _brand({Color color = AppColors.lime}) => FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text('AAWARA RUN',
-            style: _big(15, color: color).copyWith(letterSpacing: 3.5)),
-      );
+    fit: BoxFit.scaleDown,
+    child: Text(
+      'AAWARA RUN',
+      style: _big(15, color: color).copyWith(letterSpacing: 3.5),
+    ),
+  );
 
   /// Brand on the left, [trailing] on the right; both shrink to fit.
-  Widget _header(String trailing) => Row(children: [
-        Flexible(child: _brand()),
-        const SizedBox(width: 12),
-        Flexible(
-          child: Align(
-            alignment: Alignment.centerRight,
-            child: FittedBox(
-                fit: BoxFit.scaleDown, child: Text(trailing, style: _small())),
+  Widget _header(String trailing) => Row(
+    children: [
+      Flexible(child: _brand()),
+      const SizedBox(width: 12),
+      Flexible(
+        child: Align(
+          alignment: Alignment.centerRight,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(trailing, style: _small()),
           ),
         ),
-      ]);
+      ),
+    ],
+  );
 
   Widget _athlete({double avatar = 22}) {
     final name = data.athleteName;
@@ -150,22 +196,29 @@ class ShareCard extends StatelessWidget {
             color: AppColors.lime,
             image: hasPhoto
                 ? DecorationImage(
-                    image: FileImage(File(photo)), fit: BoxFit.cover)
+                    image: FileImage(File(photo)),
+                    fit: BoxFit.cover,
+                  )
                 : null,
           ),
           child: hasPhoto
               ? null
-              : Text(name.characters.first.toUpperCase(),
+              : Text(
+                  name.characters.first.toUpperCase(),
                   style: AppText.bodyStrong.copyWith(
-                      color: AppColors.onLime, fontSize: avatar * 0.5)),
+                    color: AppColors.onLime,
+                    fontSize: avatar * 0.5,
+                  ),
+                ),
         ),
         const SizedBox(width: 8),
         Flexible(
-          child: Text(name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style:
-                  AppText.bodyStrong.copyWith(color: _white, shadows: _shadow)),
+          child: Text(
+            name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppText.bodyStrong.copyWith(color: _white, shadows: _shadow),
+          ),
         ),
       ],
     );
@@ -174,59 +227,92 @@ class ShareCard extends StatelessWidget {
   String get _date => DateFormat('d MMM y').format(data.startedAt);
 
   Widget _metric(_Stat s, {double size = 40, bool center = true}) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment:
-            center ? CrossAxisAlignment.center : CrossAxisAlignment.start,
-        children: [
-          FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(s.label.toUpperCase(), style: _small())),
-          const SizedBox(height: 2),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Text(s.value, style: _big(size)),
-                if (s.unit != null) ...[
-                  const SizedBox(width: 3),
-                  Text(s.unit!, style: _small(size: size * 0.32)),
-                ],
-              ],
-            ),
-          ),
-        ],
-      );
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: center
+        ? CrossAxisAlignment.center
+        : CrossAxisAlignment.start,
+    children: [
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(s.label.toUpperCase(), style: _small()),
+      ),
+      const SizedBox(height: 2),
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Text(s.value, style: _big(size)),
+            if (s.unit != null) ...[
+              const SizedBox(width: 3),
+              Text(s.unit!, style: _small(size: size * 0.32)),
+            ],
+          ],
+        ),
+      ),
+    ],
+  );
 
   Widget _row(List<_Stat> stats, {double size = 40}) => Row(
-        children: [
-          for (final st in stats) Expanded(child: _metric(st, size: size)),
-        ],
-      );
+    children: [
+      for (final st in stats) Expanded(child: _metric(st, size: size)),
+    ],
+  );
 
   Widget _route({double stroke = 4, Color color = AppColors.lime}) =>
       CustomPaint(
         size: Size.infinite,
-        painter: ShareRoutePainter(data.route, strokeWidth: stroke, color: color),
+        painter: ShareRoutePainter(
+          data.route,
+          strokeWidth: stroke,
+          color: color,
+        ),
       );
+
+  Widget _map(ShareTemplate t) {
+    final layout = t.mapLayout!;
+    return mapBuilder?.call(layout) ??
+        DrawnMap(route: data.route, layout: layout);
+  }
+
+  /// A dark fade behind text that sits on a map.
+  Widget _scrim({required bool top, double height = 140, double alpha = 0.7}) =>
+      IgnorePointer(
+        child: Container(
+          height: height,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: top ? Alignment.topCenter : Alignment.bottomCenter,
+              end: top ? Alignment.bottomCenter : Alignment.topCenter,
+              colors: [
+                Colors.black.withValues(alpha: alpha),
+                Colors.black.withValues(alpha: 0),
+              ],
+            ),
+          ),
+        ),
+      );
+
+  String _withUnit(_Stat st) =>
+      st.unit == null ? st.value : '${st.value} ${st.unit}';
 
   // ── templates ─────────────────────────────────────────────────────────
 
   Widget _statsLine(_Stats s) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            _row(s.line, size: 44),
-            const SizedBox(height: 18),
-            _athlete(),
-            const SizedBox(height: 10),
-            _brand(),
-          ],
-        ),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 16),
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        _row(s.line, size: 44),
+        const SizedBox(height: 18),
+        _athlete(),
+        const SizedBox(height: 10),
+        _brand(),
+      ],
+    ),
+  );
 
   Widget _statsGrid(_Stats s) {
     final g = s.grid;
@@ -235,22 +321,27 @@ class ShareCard extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text(data.name,
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: AppText.title.copyWith(color: _white, shadows: _shadow)),
+          Text(
+            data.name,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: AppText.title.copyWith(color: _white, shadows: _shadow),
+          ),
           const SizedBox(height: 4),
           Text(_date, style: _small()),
           const SizedBox(height: 28),
           for (var i = 0; i < g.length; i += 2) ...[
-            Row(children: [
-              Expanded(child: _metric(g[i], size: 52)),
-              Expanded(
+            Row(
+              children: [
+                Expanded(child: _metric(g[i], size: 52)),
+                Expanded(
                   child: i + 1 < g.length
                       ? _metric(g[i + 1], size: 52)
-                      : const SizedBox.shrink()),
-            ]),
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ),
             const SizedBox(height: 22),
           ],
           _athlete(),
@@ -262,33 +353,36 @@ class ShareCard extends StatelessWidget {
   }
 
   Widget _routeStats(_Stats s) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 60),
-        child: Column(
-          children: [
-            Expanded(child: _route(stroke: 5)),
-            const SizedBox(height: 24),
-            _row(s.line, size: 40),
-            const SizedBox(height: 16),
-            _athlete(),
-            const SizedBox(height: 10),
-            _brand(),
-          ],
-        ),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 60),
+    child: Column(
+      children: [
+        Expanded(child: _route(stroke: 5)),
+        const SizedBox(height: 24),
+        _row(s.line, size: 40),
+        const SizedBox(height: 16),
+        _athlete(),
+        const SizedBox(height: 10),
+        _brand(),
+      ],
+    ),
+  );
 
   Widget _routeOnly() => Padding(
-        padding: const EdgeInsets.fromLTRB(24, 80, 24, 80),
-        child: Column(
-          children: [
-            Expanded(child: _route(stroke: 6)),
-            const SizedBox(height: 20),
-            _brand(),
-          ],
-        ),
-      );
+    padding: const EdgeInsets.fromLTRB(24, 80, 24, 80),
+    child: Column(
+      children: [
+        Expanded(child: _route(stroke: 6)),
+        const SizedBox(height: 20),
+        _brand(),
+      ],
+    ),
+  );
 
   SharePr get _pr {
-    final chosen = [for (final p in data.prs) if (p.label == prLabel) p];
+    final chosen = [
+      for (final p in data.prs)
+        if (p.label == prLabel) p,
+    ];
     return chosen.isNotEmpty ? chosen.first : data.prs.last;
   }
 
@@ -315,21 +409,28 @@ class ShareCard extends StatelessWidget {
               FittedBox(
                 child: Text(pr.label, style: _big(44, color: _gold)),
               ),
-              Text(Fmt.duration(Duration(seconds: pr.seconds)),
-                  style: _big(40)),
+              Text(
+                Fmt.duration(Duration(seconds: pr.seconds)),
+                style: _big(40),
+              ),
             ],
           ),
         ),
         const SizedBox(height: 26),
-        Text('PERSONAL RECORD', style: _small(size: 14, color: _gold, spacing: 3)),
+        Text(
+          'PERSONAL RECORD',
+          style: _small(size: 14, color: _gold, spacing: 3),
+        ),
         const SizedBox(height: 6),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 32),
-          child: Text('${data.name} · $_date',
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: AppText.body.copyWith(color: _white, shadows: _shadow)),
+          child: Text(
+            '${data.name} · $_date',
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: AppText.body.copyWith(color: _white, shadows: _shadow),
+          ),
         ),
         const SizedBox(height: 16),
         _athlete(),
@@ -392,8 +493,11 @@ class ShareCard extends StatelessWidget {
                   const SizedBox(width: 10),
                   SizedBox(
                     width: 52,
-                    child: Text(Fmt.duration(splits[i]),
-                        textAlign: TextAlign.right, style: _big(20)),
+                    child: Text(
+                      Fmt.duration(splits[i]),
+                      textAlign: TextAlign.right,
+                      style: _big(20),
+                    ),
                   ),
                 ],
               ),
@@ -410,60 +514,65 @@ class ShareCard extends StatelessWidget {
   }
 
   Widget _ticket(_Stats s) => Center(
-        child: ClipPath(
-          clipper: _TicketClipper(),
-          child: Container(
-            width: 300,
-            color: AppColors.surfaceRaised,
-            padding: const EdgeInsets.fromLTRB(24, 24, 24, 22),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _header(data.sport.label.toUpperCase()),
-                const SizedBox(height: 18),
-                Text(data.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.title.copyWith(color: _white)),
-                const SizedBox(height: 4),
-                Text(
-                    '$_date · ${DateFormat('HH:mm').format(data.startedAt)}',
-                    style: _small()),
-                const SizedBox(height: 22),
-                CustomPaint(
-                    size: const Size(double.infinity, 1),
-                    painter: _DashPainter()),
-                const SizedBox(height: 22),
-                for (final st in s.grid) ...[
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
-                    children: [
-                      Expanded(
-                          child: Text(st.label.toUpperCase(), style: _small())),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 140),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(st.value, style: _big(30)),
-                        ),
-                      ),
-                      if (st.unit != null) ...[
-                        const SizedBox(width: 3),
-                        Text(st.unit!, style: _small(size: 10)),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                ],
-                const SizedBox(height: 8),
-                _athlete(avatar: 20),
-              ],
+    child: ClipPath(
+      clipper: _TicketClipper(),
+      child: Container(
+        width: 300,
+        color: AppColors.surfaceRaised,
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 22),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _header(data.sport.label.toUpperCase()),
+            const SizedBox(height: 18),
+            Text(
+              data.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.title.copyWith(color: _white),
             ),
-          ),
+            const SizedBox(height: 4),
+            Text(
+              '$_date · ${DateFormat('HH:mm').format(data.startedAt)}',
+              style: _small(),
+            ),
+            const SizedBox(height: 22),
+            CustomPaint(
+              size: const Size(double.infinity, 1),
+              painter: _DashPainter(),
+            ),
+            const SizedBox(height: 22),
+            for (final st in s.grid) ...[
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Expanded(
+                    child: Text(st.label.toUpperCase(), style: _small()),
+                  ),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 140),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(st.value, style: _big(30)),
+                    ),
+                  ),
+                  if (st.unit != null) ...[
+                    const SizedBox(width: 3),
+                    Text(st.unit!, style: _small(size: 10)),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 8),
+            ],
+            const SizedBox(height: 8),
+            _athlete(avatar: 20),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 
   Widget _chips(_Stats s) {
     final stats = s.grid;
@@ -476,8 +585,10 @@ class ShareCard extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.only(bottom: 14),
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 22,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
                   color: i == 0 ? AppColors.lime : const Color(0xE60B0C0E),
                   borderRadius: BorderRadius.circular(40),
@@ -488,16 +599,20 @@ class ShareCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.baseline,
                   textBaseline: TextBaseline.alphabetic,
                   children: [
-                    Text(stats[i].value,
-                        style: AppText.metric(
-                            size: 34,
-                            color: i == 0 ? AppColors.onLime : _white)),
+                    Text(
+                      stats[i].value,
+                      style: AppText.metric(
+                        size: 34,
+                        color: i == 0 ? AppColors.onLime : _white,
+                      ),
+                    ),
                     const SizedBox(width: 5),
                     Text(
                       stats[i].unit ?? stats[i].label.toLowerCase(),
                       style: AppText.label.copyWith(
-                          fontSize: 12,
-                          color: i == 0 ? AppColors.onLime : _soft),
+                        fontSize: 12,
+                        color: i == 0 ? AppColors.onLime : _soft,
+                      ),
                     ),
                   ],
                 ),
@@ -513,106 +628,387 @@ class ShareCard extends StatelessWidget {
   }
 
   Widget _mapCard(_Stats s) => Container(
-        color: AppColors.bg,
-        child: Stack(
-          children: [
-            Positioned.fill(child: CustomPaint(painter: _GridPainter())),
-            Positioned(
-              left: 24,
-              right: 24,
-              top: 70,
-              height: 360,
-              child: _route(stroke: 5),
+    color: AppColors.bg,
+    child: Stack(
+      children: [
+        Positioned.fill(child: _map(ShareTemplate.mapCard)),
+        Positioned(top: 0, left: 0, right: 0, child: _scrim(top: true)),
+        Positioned(left: 24, right: 24, top: 28, child: _header(_date)),
+        Positioned(
+          left: 16,
+          right: 16,
+          bottom: 24,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(12, 16, 12, 16),
+            decoration: BoxDecoration(
+              color: AppColors.surface.withValues(alpha: 0.94),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppColors.hairline),
             ),
-            Positioned(
-              left: 24,
-              right: 24,
-              top: 28,
-              child: _header(_date),
-            ),
-            Positioned(
-              left: 16,
-              right: 16,
-              bottom: 24,
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(12, 16, 12, 16),
-                decoration: BoxDecoration(
-                  color: AppColors.surface.withValues(alpha: 0.92),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: AppColors.hairline),
+            child: Column(
+              children: [
+                Text(
+                  data.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.bodyStrong.copyWith(color: _white),
                 ),
-                child: Column(
-                  children: [
-                    Text(data.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppText.bodyStrong.copyWith(color: _white)),
-                    const SizedBox(height: 12),
-                    _row(s.line, size: 32),
-                    const SizedBox(height: 12),
-                    _athlete(avatar: 20),
-                  ],
-                ),
-              ),
+                const SizedBox(height: 12),
+                _row(s.line, size: 32),
+                const SizedBox(height: 12),
+                _athlete(avatar: 20),
+              ],
             ),
-          ],
-        ),
-      );
-
-  Widget _story(_Stats s) => Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF1B2210), AppColors.bg],
           ),
         ),
-        padding: const EdgeInsets.fromLTRB(28, 36, 28, 0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _header(_date),
-            const SizedBox(height: 14),
-            _athlete(),
-            const Spacer(),
-            Text(data.sport.label.toUpperCase(),
-                style: _small(size: 13, color: AppColors.lime, spacing: 3)),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
+      ],
+    ),
+  );
+
+  Widget _mapFull(_Stats s) => Container(
+    color: AppColors.bg,
+    child: Stack(
+      children: [
+        Positioned.fill(child: _map(ShareTemplate.mapFull)),
+        Positioned(top: 0, left: 0, right: 0, child: _scrim(top: true)),
+        Positioned(
+          bottom: 0,
+          left: 0,
+          right: 0,
+          child: _scrim(top: false, height: 240, alpha: 0.88),
+        ),
+        Positioned(left: 22, right: 22, top: 26, child: _header(_date)),
+        Positioned(
+          left: 22,
+          right: 22,
+          bottom: 26,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                data.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.title.copyWith(
+                  color: _white,
+                  fontSize: 22,
+                  shadows: _shadow,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
                 children: [
-                  Text(s.line.first.value, style: _big(110)),
-                  if (s.line.first.unit != null) ...[
-                    const SizedBox(width: 6),
-                    Text(s.line.first.unit!, style: _small(size: 22)),
-                  ],
+                  for (final st in s.line)
+                    Expanded(child: _metric(st, size: 30, center: false)),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: _athlete(avatar: 20),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _mapStory(_Stats s) {
+    final layout = ShareTemplate.mapStory.mapLayout!;
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF26311A), AppColors.bg, Color(0xFF0E1008)],
+        ),
+      ),
+      child: Stack(
+        children: [
+          Positioned.fill(child: CustomPaint(painter: _StripesPainter())),
+          Positioned(
+            top: 36,
+            left: 24,
+            right: 24,
+            child: Column(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(22),
+                  child: SizedBox.fromSize(
+                    size: layout.size,
+                    child: Stack(
+                      children: [
+                        _map(ShareTemplate.mapStory),
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: _scrim(top: false, height: 120, alpha: 0.85),
+                        ),
+                        Positioned(
+                          left: 12,
+                          right: 12,
+                          bottom: 14,
+                          child: _row(s.line, size: 26),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  data.name,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.title.copyWith(
+                    color: _white,
+                    fontSize: 24,
+                    shadows: _shadow,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(_date, style: _small()),
+                const SizedBox(height: 12),
+                _athlete(),
+              ],
+            ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 34,
+            child: Center(child: _brand()),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _routeBehind(_Stats s) => Stack(
+    children: [
+      Positioned.fill(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(36, 110, 36, 110),
+          child: _route(stroke: 7),
+        ),
+      ),
+      Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final st in s.line) ...[
+              _metric(st, size: 46),
+              const SizedBox(height: 12),
+            ],
+            const SizedBox(height: 4),
+            _brand(color: _white),
+          ],
+        ),
+      ),
+    ],
+  );
+
+  Widget _bigStack(_Stats s) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 24),
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        for (final st in s.line) ...[
+          _metric(st, size: 64),
+          const SizedBox(height: 16),
+        ],
+        _athlete(),
+        const SizedBox(height: 10),
+        _brand(),
+      ],
+    ),
+  );
+
+  Widget _dottedList(_Stats s) {
+    final rows = [
+      ...s.grid,
+      if (s.hasDistance && !s.grid.contains(s.calories) && data.calories > 0)
+        s.calories,
+    ];
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 34),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Align(alignment: Alignment.centerLeft, child: _brand()),
+          const SizedBox(height: 14),
+          for (final st in rows)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    st.label,
+                    style: _small(size: 13, color: _white, spacing: 0.6),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: CustomPaint(
+                        size: const Size(double.infinity, 2),
+                        painter: _DotLeaderPainter(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(_withUnit(st), style: _big(22)),
+                    ),
+                  ),
                 ],
               ),
             ),
-            const SizedBox(height: 8),
-            Row(children: [
-              for (final st in s.grid.skip(1))
-                Expanded(child: _metric(st, size: 28, center: false)),
-            ]),
-            if (data.route.length >= 2) ...[
-              const SizedBox(height: 18),
-              SizedBox(height: 130, child: _route(stroke: 3.5)),
+          const SizedBox(height: 14),
+          _athlete(),
+        ],
+      ),
+    );
+  }
+
+  Widget _sideways(_Stats s) => Row(
+    children: [
+      Expanded(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(26, 120, 10, 120),
+          child: _route(stroke: 5),
+        ),
+      ),
+      SizedBox(
+        width: 96,
+        child: RotatedBox(
+          quarterTurns: 3,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 56),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                for (final st in s.grid)
+                  Flexible(child: _metric(st, size: 30, center: false)),
+                Flexible(child: _brand()),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ],
+  );
+
+  Widget _routeWordmark() => Padding(
+    padding: const EdgeInsets.fromLTRB(26, 96, 26, 70),
+    child: Column(
+      children: [
+        Expanded(child: _route(stroke: 6)),
+        const SizedBox(height: 22),
+        Text(
+          data.name,
+          textAlign: TextAlign.center,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: AppText.title.copyWith(color: _white, shadows: _shadow),
+        ),
+        const SizedBox(height: 4),
+        Text(_date, style: _small()),
+        const SizedBox(height: 12),
+        _brand(),
+      ],
+    ),
+  );
+
+  Widget _elevation(_Stats s) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 26),
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        _metric(
+          _Stat('Elevation gain', '${data.elevationGain.round()}', 'm'),
+          size: 64,
+        ),
+        const SizedBox(height: 14),
+        SizedBox(
+          height: 150,
+          width: double.infinity,
+          child: CustomPaint(painter: _ProfilePainter(data.elevations)),
+        ),
+        const SizedBox(height: 18),
+        _row([if (s.hasDistance) s.distance, s.time], size: 32),
+        const SizedBox(height: 14),
+        _athlete(),
+        const SizedBox(height: 10),
+        _brand(),
+      ],
+    ),
+  );
+
+  Widget _story(_Stats s) => Container(
+    decoration: const BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color(0xFF1B2210), AppColors.bg],
+      ),
+    ),
+    padding: const EdgeInsets.fromLTRB(28, 36, 28, 0),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _header(_date),
+        const SizedBox(height: 14),
+        _athlete(),
+        const Spacer(),
+        Text(
+          data.sport.label.toUpperCase(),
+          style: _small(size: 13, color: AppColors.lime, spacing: 3),
+        ),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(s.line.first.value, style: _big(110)),
+              if (s.line.first.unit != null) ...[
+                const SizedBox(width: 6),
+                Text(s.line.first.unit!, style: _small(size: 22)),
+              ],
             ],
-            // Left empty for a link sticker added in the story editor.
-            const SizedBox(height: 150),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            for (final st in s.grid.skip(1))
+              Expanded(child: _metric(st, size: 28, center: false)),
           ],
         ),
-      );
+        if (data.route.length >= 2) ...[
+          const SizedBox(height: 18),
+          SizedBox(height: 130, child: _route(stroke: 3.5)),
+        ],
+        // Left empty for a link sticker added in the story editor.
+        const SizedBox(height: 150),
+      ],
+    ),
+  );
 }
 
 class _TicketClipper extends CustomClipper<Path> {
   @override
   Path getClip(Size size) {
     final body = Path()
-      ..addRRect(RRect.fromRectAndRadius(
-          Offset.zero & size, const Radius.circular(18)));
+      ..addRRect(
+        RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(18)),
+      );
     final y = size.height * 0.36;
     final notches = Path()
       ..addOval(Rect.fromCircle(center: Offset(0, y), radius: 14))
@@ -639,28 +1035,84 @@ class _DashPainter extends CustomPainter {
   bool shouldRepaint(_DashPainter old) => false;
 }
 
-/// An abstract street grid. Deliberately not a real map, so the card can't
-/// reveal the area around the hidden start.
-class _GridPainter extends CustomPainter {
+/// Dots between a label and its value.
+class _DotLeaderPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final minor = Paint()
-      ..color = AppColors.hairline.withValues(alpha: 0.55)
-      ..strokeWidth = 1;
-    final major = Paint()
-      ..color = AppColors.hairline
-      ..strokeWidth = 2.5;
-    for (var x = 0.0; x < size.width; x += 30) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height),
-          (x ~/ 30) % 4 == 0 ? major : minor);
+    final p = Paint()..color = const Color(0xCCFFFFFF);
+    for (var x = 1.5; x < size.width; x += 6) {
+      canvas.drawCircle(Offset(x, size.height / 2), 1.1, p);
     }
-    for (var y = 0.0; y < size.height; y += 30) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y),
-          (y ~/ 30) % 5 == 0 ? major : minor);
-    }
-    canvas.drawLine(Offset(0, size.height * 0.75), Offset(size.width, size.height * 0.2), major);
   }
 
   @override
-  bool shouldRepaint(_GridPainter old) => false;
+  bool shouldRepaint(_DotLeaderPainter old) => false;
+}
+
+/// An elevation profile: filled area with a lime edge.
+class _ProfilePainter extends CustomPainter {
+  _ProfilePainter(this.values);
+  final List<double> values;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (values.length < 2) return;
+    var lo = values.first, hi = values.first;
+    for (final v in values) {
+      if (v < lo) lo = v;
+      if (v > hi) hi = v;
+    }
+    final span = (hi - lo) < 5 ? 5.0 : hi - lo;
+    Offset at(int i) => Offset(
+      size.width * i / (values.length - 1),
+      size.height - 6 - (values[i] - lo) / span * (size.height - 16),
+    );
+    final line = Path()..moveTo(at(0).dx, at(0).dy);
+    for (var i = 1; i < values.length; i++) {
+      line.lineTo(at(i).dx, at(i).dy);
+    }
+    final area = Path.from(line)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(
+      area,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            AppColors.lime.withValues(alpha: 0.45),
+            AppColors.lime.withValues(alpha: 0.02),
+          ],
+        ).createShader(Offset.zero & size),
+    );
+    canvas.drawPath(
+      line,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..strokeJoin = StrokeJoin.round
+        ..color = AppColors.lime,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_ProfilePainter old) => old.values != values;
+}
+
+/// Faint diagonal lime stripes for the map story backdrop.
+class _StripesPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = AppColors.lime.withValues(alpha: 0.07)
+      ..strokeWidth = 26;
+    for (var x = -size.height; x < size.width; x += 90) {
+      canvas.drawLine(Offset(x, size.height), Offset(x + size.height, 0), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_StripesPainter old) => false;
 }

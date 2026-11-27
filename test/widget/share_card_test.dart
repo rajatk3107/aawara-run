@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:aawara_run/core/theme/app_theme.dart';
+import 'package:aawara_run/domain/models/gps_point.dart';
 import 'package:aawara_run/domain/models/share_data.dart';
 import 'package:aawara_run/domain/models/sport.dart';
 import 'package:aawara_run/presentation/share/card_capture.dart';
@@ -32,6 +33,19 @@ ShareData full() => ShareData(
       prs: const [SharePr(label: '1K', seconds: 300), SharePr(label: '5K', seconds: 1700)],
       athleteName: 'Rajat',
       hasTrack: true,
+      track: [
+        for (var i = 0; i < 60; i++)
+          TrackPoint(
+            point: GpsPoint(
+                lat: 12.97 + i * 0.0003,
+                lon: 77.59 + math.sin(i / 8) * 0.002,
+                timestamp: DateTime(2026, 11, 27, 7).add(Duration(seconds: i * 29))),
+            cumulativeMeters: i * 88.8,
+            elapsed: Duration(seconds: i * 29),
+            moving: Duration(seconds: i * 29),
+          ),
+      ],
+      elevations: [for (var i = 0; i < 40; i++) 900 + 20 * math.sin(i / 6)],
     );
 
 ShareData manual() => ShareData(
@@ -74,6 +88,8 @@ void main() {
     expect(ShareTemplate.availableFor(manual()).toSet(), {
       ShareTemplate.statsLine,
       ShareTemplate.statsGrid,
+      ShareTemplate.bigStack,
+      ShareTemplate.dottedList,
       ShareTemplate.ticket,
       ShareTemplate.chips,
       ShareTemplate.story,
@@ -155,5 +171,51 @@ void main() {
     await pumpCard(
         tester, ShareCard(template: ShareTemplate.prMedal, data: full()));
     expect(find.text('5K'), findsOneWidget, reason: 'defaults to the longest');
+  });
+
+  testWidgets('map designs draw the map the screen provides', (tester) async {
+    for (final t in [
+      ShareTemplate.mapCard,
+      ShareTemplate.mapFull,
+      ShareTemplate.mapStory,
+    ]) {
+      expect(t.mapLayout, isNotNull, reason: t.label);
+      await pumpCard(
+          tester,
+          ShareCard(
+              template: t,
+              data: full(),
+              mapBuilder: (layout) =>
+                  SizedBox.fromSize(key: const Key('given-map'), size: layout.size)));
+      expect(find.byKey(const Key('given-map')), findsOneWidget, reason: t.label);
+      await pumpCard(tester, ShareCard(template: t, data: full()));
+      expect(find.byKey(const Key('drawn-map')), findsOneWidget, reason: t.label);
+    }
+  });
+
+  test('full-frame designs are opaque and the replay is a video', () {
+    for (final t in [
+      ShareTemplate.mapCard,
+      ShareTemplate.mapFull,
+      ShareTemplate.mapStory,
+      ShareTemplate.story,
+      ShareTemplate.replay,
+    ]) {
+      expect(t.isOpaque, isTrue, reason: t.label);
+    }
+    expect(ShareTemplate.replay.isVideo, isTrue);
+    expect(ShareTemplate.mapCard.isVideo, isFalse);
+  });
+
+  test('elevation needs a profile and some climb', () {
+    final flat = full().copyWith(elevations: const []);
+    expect(ShareTemplate.availableFor(flat), isNot(contains(ShareTemplate.elevation)));
+    expect(ShareTemplate.availableFor(full()), contains(ShareTemplate.elevation));
+  });
+
+  testWidgets('the replay paints its first frame too', (tester) async {
+    await pumpCard(tester,
+        ShareCard(template: ShareTemplate.replay, data: full(), replayProgress: 0));
+    expect(tester.takeException(), isNull);
   });
 }

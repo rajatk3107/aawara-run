@@ -40,4 +40,16 @@ void main() {
         visibleRoute(track(2000), hideStartMeters: 1500, hideEndMeters: 1500),
         isEmpty);
   });
+
+  test('visibleTrack trims exactly like visibleRoute and keeps the times',
+      () {
+    final t = track(2000);
+    final pts = visibleTrack(t, hideStartMeters: 200, hideEndMeters: 300);
+    final route = visibleRoute(t, hideStartMeters: 200, hideEndMeters: 300);
+    expect(pts.map((p) => (p.lat, p.lon)), route);
+    expect(pts.first.cumulativeMeters, greaterThanOrEqualTo(200));
+    expect(pts.last.cumulativeMeters, lessThanOrEqualTo(1700));
+    expect(visibleTrack(t, hideStartMeters: 1500, hideEndMeters: 1500),
+        isEmpty);
+  });
 }

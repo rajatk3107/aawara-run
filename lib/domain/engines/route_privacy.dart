@@ -11,16 +11,28 @@ List<RoutePoint> visibleRoute(
   List<TrackPoint> track, {
   double hideStartMeters = 0,
   double hideEndMeters = 0,
+}) =>
+    [
+      for (final p in visibleTrack(track,
+          hideStartMeters: hideStartMeters, hideEndMeters: hideEndMeters))
+        (p.point.lat, p.point.lon),
+    ];
+
+/// The track points behind [visibleRoute], with their distance and time,
+/// for replays and profiles.
+List<TrackPoint> visibleTrack(
+  List<TrackPoint> track, {
+  double hideStartMeters = 0,
+  double hideEndMeters = 0,
 }) {
   if (track.length < 2) return const [];
   final total = track.last.cumulativeMeters;
   final from = hideStartMeters < 0 ? 0.0 : hideStartMeters;
   final to = total - (hideEndMeters < 0 ? 0.0 : hideEndMeters);
   if (to <= from) return const [];
-  final out = <RoutePoint>[
+  final out = [
     for (final p in track)
-      if (p.cumulativeMeters >= from && p.cumulativeMeters <= to)
-        (p.point.lat, p.point.lon),
+      if (p.cumulativeMeters >= from && p.cumulativeMeters <= to) p,
   ];
   return out.length < 2 ? const [] : out;
 }

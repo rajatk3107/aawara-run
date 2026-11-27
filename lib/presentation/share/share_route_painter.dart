@@ -35,14 +35,14 @@ class ShareRoutePainter extends CustomPainter {
     final w = math.max((maxLon - minLon) * k, 1e-9);
     final h = math.max(maxLat - minLat, 1e-9);
     final pad = strokeWidth * 2;
-    final scale =
-        math.min((size.width - 2 * pad) / w, (size.height - 2 * pad) / h);
+    final scale = math.min(
+      (size.width - 2 * pad) / w,
+      (size.height - 2 * pad) / h,
+    );
     final dx = (size.width - w * scale) / 2;
     final dy = (size.height - h * scale) / 2;
-    Offset at(RoutePoint p) => Offset(
-          dx + (p.$2 - minLon) * k * scale,
-          dy + (maxLat - p.$1) * scale,
-        );
+    Offset at(RoutePoint p) =>
+        Offset(dx + (p.$2 - minLon) * k * scale, dy + (maxLat - p.$1) * scale);
 
     final path = Path()..moveTo(at(route.first).dx, at(route.first).dy);
     for (final p in route.skip(1)) {
@@ -69,7 +69,11 @@ class ShareRoutePainter extends CustomPainter {
         ..strokeWidth = strokeWidth
         ..maskFilter = null,
     );
-    canvas.drawCircle(at(route.last), strokeWidth * 1.3, Paint()..color = color);
+    canvas.drawCircle(
+      at(route.last),
+      strokeWidth * 1.3,
+      Paint()..color = color,
+    );
   }
 
   @override
