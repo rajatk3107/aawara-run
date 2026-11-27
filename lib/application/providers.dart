@@ -1,9 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../application/records_service.dart';
 import '../application/run_controller.dart';
 import '../application/share_data_loader.dart';
+import '../data/backup/backup_service.dart';
+import '../data/backup/document_picker.dart';
 import '../data/database/app_database.dart';
 import '../data/location/device_location_source.dart';
 import '../data/maps/tile_cache.dart';
@@ -81,16 +84,16 @@ final heatmapTracksProvider = FutureProvider<List<ActivityTrack>>((ref) {
 /// Runs on the same route as an activity (including itself), oldest first.
 final matchedActivitiesProvider =
     FutureProvider.family<List<MatchedActivity>, String>((ref, id) {
-  ref.watch(activitiesProvider);
-  return ref.watch(activityRepositoryProvider).matchedActivities(id);
-});
+      ref.watch(activitiesProvider);
+      return ref.watch(activityRepositoryProvider).matchedActivities(id);
+    });
 
 /// Every stored effort at a distance, fastest first.
 final effortsAtDistanceProvider =
     FutureProvider.family<List<EffortEntry>, double>((ref, meters) {
-  ref.watch(activitiesProvider);
-  return ref.watch(activityRepositoryProvider).effortsAtDistance(meters);
-});
+      ref.watch(activitiesProvider);
+      return ref.watch(activityRepositoryProvider).effortsAtDistance(meters);
+    });
 
 /// The local profile. Invalidate after saving.
 final shareServiceProvider = Provider<ShareService>((ref) => ShareService());
@@ -98,19 +101,26 @@ final shareServiceProvider = Provider<ShareService>((ref) => ShareService());
 /// Picks a photo from the gallery; null when the user cancels.
 final photoPickerProvider = Provider<Future<String?> Function()>((ref) {
   return () async {
-    final file = await ImagePicker()
-        .pickImage(source: ImageSource.gallery, maxWidth: 2160);
+    final file = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 2160,
+    );
     return file?.path;
   };
 });
 
 /// What the share cards show for one activity.
-final shareDataProvider =
-    FutureProvider.family<ShareData?, String>((ref, id) async {
+final shareDataProvider = FutureProvider.family<ShareData?, String>((
+  ref,
+  id,
+) async {
   final useMiles = ref.watch(settingsProvider).valueOrNull?.useMiles ?? false;
-  return loadShareData(ref.watch(activityRepositoryProvider),
-      ref.watch(profileRepositoryProvider), id,
-      useMiles: useMiles);
+  return loadShareData(
+    ref.watch(activityRepositoryProvider),
+    ref.watch(profileRepositoryProvider),
+    id,
+    useMiles: useMiles,
+  );
 });
 
 /// The current time. Overridden in tests so week boundaries are fixed.
@@ -136,8 +146,9 @@ final factsProvider = FutureProvider<List<ActivityFacts>>((ref) async {
   ];
 });
 
-final goalsProvider =
-    AsyncNotifierProvider<GoalsNotifier, List<Goal>>(GoalsNotifier.new);
+final goalsProvider = AsyncNotifierProvider<GoalsNotifier, List<Goal>>(
+  GoalsNotifier.new,
+);
 
 class GoalsNotifier extends AsyncNotifier<List<Goal>> {
   @override
@@ -169,8 +180,7 @@ final tileCacheProvider = FutureProvider<TileCache?>((ref) async {
 });
 
 /// Cached tile statistics, refreshed after downloads and clears.
-final tileCacheStatsProvider =
-    FutureProvider<TileCacheStats>((ref) async {
+final tileCacheStatsProvider = FutureProvider<TileCacheStats>((ref) async {
   final cache = await ref.watch(tileCacheProvider.future);
   if (cache == null) {
     return const TileCacheStats(bytes: 0, count: 0, persistent: false);
@@ -201,8 +211,9 @@ class TileCacheStats {
 }
 
 /// User settings, loaded once and mutated through the notifier.
-final settingsProvider =
-    AsyncNotifierProvider<SettingsNotifier, RunSettings>(SettingsNotifier.new);
+final settingsProvider = AsyncNotifierProvider<SettingsNotifier, RunSettings>(
+  SettingsNotifier.new,
+);
 
 class SettingsNotifier extends AsyncNotifier<RunSettings> {
   @override
@@ -218,13 +229,17 @@ class SettingsNotifier extends AsyncNotifier<RunSettings> {
   }
 
   /// Switching units keeps the cue step: 2 km becomes 2 mi.
-  Future<void> setUseMiles(bool value) => mutate((s) => s.useMiles == value
-      ? s
-      : s.copyWith(
-          useMiles: value,
-          audioCueIntervalMeters:
-              convertCue(s.audioCueIntervalMeters, toMiles: value),
-        ));
+  Future<void> setUseMiles(bool value) => mutate(
+    (s) => s.useMiles == value
+        ? s
+        : s.copyWith(
+            useMiles: value,
+            audioCueIntervalMeters: convertCue(
+              s.audioCueIntervalMeters,
+              toMiles: value,
+            ),
+          ),
+  );
 
   Future<void> setAutoLoop(bool value) =>
       mutate((s) => s.copyWith(autoLoopDetection: value));
@@ -309,8 +324,10 @@ final activityProvider = FutureProvider.family<ActivityRow?, String>((ref, id) {
 });
 
 /// The GPS track for an activity, rebuilt into annotated track points.
-final activityTrackProvider =
-    FutureProvider.family<List<TrackPoint>, String>((ref, id) async {
+final activityTrackProvider = FutureProvider.family<List<TrackPoint>, String>((
+  ref,
+  id,
+) async {
   final repo = ref.watch(activityRepositoryProvider);
   final raw = await repo.pointsFor(id);
   if (raw.isEmpty) return const [];
@@ -325,30 +342,37 @@ final activityTrackProvider =
 /// Splits for an activity in a given unit.
 final activitySplitsProvider =
     FutureProvider.family<List<RunSplit>, (String, String)>((ref, args) {
-  return ref.watch(activityRepositoryProvider).splitsFor(args.$1, unit: args.$2);
-});
+      return ref
+          .watch(activityRepositoryProvider)
+          .splitsFor(args.$1, unit: args.$2);
+    });
 
 /// Loops for an activity.
-final activityLoopsProvider =
-    FutureProvider.family<List<Loop>, String>((ref, id) {
+final activityLoopsProvider = FutureProvider.family<List<Loop>, String>((
+  ref,
+  id,
+) {
   return ref.watch(activityRepositoryProvider).loopsFor(id);
 });
 
 /// Laps for an activity.
-final activityLapsProvider =
-    FutureProvider.family<List<Lap>, String>((ref, id) {
+final activityLapsProvider = FutureProvider.family<List<Lap>, String>((
+  ref,
+  id,
+) {
   return ref.watch(activityRepositoryProvider).lapsFor(id);
 });
 
 /// Milestones for an activity.
 final activityMilestonesProvider =
     FutureProvider.family<List<Milestone>, String>((ref, id) {
-  return ref.watch(activityRepositoryProvider).milestonesFor(id);
-});
+      return ref.watch(activityRepositoryProvider).milestonesFor(id);
+    });
 
 /// An unfinished session recovered from a previous app run, if any.
-final recoverableSessionProvider =
-    FutureProvider<RecoveredSession?>((ref) async {
+final recoverableSessionProvider = FutureProvider<RecoveredSession?>((
+  ref,
+) async {
   final repo = ref.watch(activityRepositoryProvider);
   final payload = await repo.loadActiveSession();
   if (payload == null) return null;
@@ -360,8 +384,7 @@ final recoverableSessionProvider =
 
   return RecoveredSession(
     id: payload['id'] as String,
-    startedAt:
-        DateTime.fromMillisecondsSinceEpoch(payload['startedAt'] as int),
+    startedAt: DateTime.fromMillisecondsSinceEpoch(payload['startedAt'] as int),
     points: points,
   );
 });
@@ -391,34 +414,34 @@ class RecoveredSession {
 /// Best efforts recorded for an activity.
 final activityBestEffortsProvider =
     FutureProvider.family<List<BestEffort>, String>((ref, id) {
-  return ref.watch(activityRepositoryProvider).bestEffortsFor(id);
-});
+      return ref.watch(activityRepositoryProvider).bestEffortsFor(id);
+    });
 
 /// Pace series for an activity's chart.
 final activityPaceSeriesProvider =
     FutureProvider.family<List<(double, double)>, String>((ref, id) async {
-  final track = await ref.watch(activityTrackProvider(id).future);
-  if (track.length < 2) return const [];
-  final builder = TrackBuilder();
-  builder.start(track.first.timestamp);
-  for (final p in track) {
-    builder.add(p.point);
-  }
-  return builder.paceSeries(stepMeters: 50);
-});
+      final track = await ref.watch(activityTrackProvider(id).future);
+      if (track.length < 2) return const [];
+      final builder = TrackBuilder();
+      builder.start(track.first.timestamp);
+      for (final p in track) {
+        builder.add(p.point);
+      }
+      return builder.paceSeries(stepMeters: 50);
+    });
 
 /// Elevation series for an activity's chart.
 final activityElevationSeriesProvider =
     FutureProvider.family<List<(double, double)>, String>((ref, id) async {
-  final track = await ref.watch(activityTrackProvider(id).future);
-  if (track.length < 2) return const [];
-  final builder = TrackBuilder();
-  builder.start(track.first.timestamp);
-  for (final p in track) {
-    builder.add(p.point);
-  }
-  return builder.elevationSeries(maxPoints: 160);
-});
+      final track = await ref.watch(activityTrackProvider(id).future);
+      if (track.length < 2) return const [];
+      final builder = TrackBuilder();
+      builder.start(track.first.timestamp);
+      for (final p in track) {
+        builder.add(p.point);
+      }
+      return builder.elevationSeries(maxPoints: 160);
+    });
 
 /// Track-derived stats for activities saved before schema v2.
 ///
@@ -427,34 +450,36 @@ final activityElevationSeriesProvider =
 /// GPS points when the column is empty.
 final activityDerivedStatsProvider =
     FutureProvider.family<ActivityDerivedStats, String>((ref, id) async {
-  final track = await ref.watch(activityTrackProvider(id).future);
-  if (track.length < 2) return ActivityDerivedStats.empty();
+      final track = await ref.watch(activityTrackProvider(id).future);
+      if (track.length < 2) return ActivityDerivedStats.empty();
 
-  final builder = TrackBuilder();
-  builder.start(track.first.timestamp);
-  for (final p in track) {
-    builder.add(p.point);
-  }
+      final builder = TrackBuilder();
+      builder.start(track.first.timestamp);
+      for (final p in track) {
+        builder.add(p.point);
+      }
 
-  final kmSplits = const SplitsEngine().compute(
-    builder,
-    unitMeters: 1000,
-    unitLabel: 'km',
-  );
-  // Include partial splits: a short run still has a meaningful fastest pace,
-  // and showing "--:--" for a real effort is misleading.
-  final usable = kmSplits.where((s) => s.distanceMeters > 100).toList();
-  final fastest = usable.isEmpty
-      ? 0.0
-      : usable.map((s) => s.paceSecondsPerKm).reduce((a, b) => a < b ? a : b);
+      final kmSplits = const SplitsEngine().compute(
+        builder,
+        unitMeters: 1000,
+        unitLabel: 'km',
+      );
+      // Include partial splits: a short run still has a meaningful fastest pace,
+      // and showing "--:--" for a real effort is misleading.
+      final usable = kmSplits.where((s) => s.distanceMeters > 100).toList();
+      final fastest = usable.isEmpty
+          ? 0.0
+          : usable
+                .map((s) => s.paceSecondsPerKm)
+                .reduce((a, b) => a < b ? a : b);
 
-  return ActivityDerivedStats(
-    maxElevation: builder.maxElevation,
-    minElevation: builder.minElevation,
-    maxSpeedKmh: builder.maxSpeedKmh,
-    fastestSplitSecondsPerKm: fastest,
-  );
-});
+      return ActivityDerivedStats(
+        maxElevation: builder.maxElevation,
+        minElevation: builder.minElevation,
+        maxSpeedKmh: builder.maxSpeedKmh,
+        fastestSplitSecondsPerKm: fastest,
+      );
+    });
 
 class ActivityDerivedStats {
   const ActivityDerivedStats({
@@ -470,9 +495,44 @@ class ActivityDerivedStats {
   final double fastestSplitSecondsPerKm;
 
   static ActivityDerivedStats empty() => const ActivityDerivedStats(
-        maxElevation: 0,
-        minElevation: 0,
-        maxSpeedKmh: 0,
-        fastestSplitSecondsPerKm: 0,
-      );
+    maxElevation: 0,
+    minElevation: 0,
+    maxSpeedKmh: 0,
+    fastestSplitSecondsPerKm: 0,
+  );
+}
+
+/// Writes and restores the one-file backup.
+final backupServiceProvider = Provider<BackupService>(
+  (ref) => BackupService(
+    db: ref.watch(databaseProvider),
+    docsDir: getApplicationDocumentsDirectory,
+    tempDir: getTemporaryDirectory,
+  ),
+);
+
+/// Android's Save-as / Open pickers. Overridden in tests.
+final documentPickerProvider = Provider<DocumentPicker>(
+  (ref) => const DocumentPicker(),
+);
+
+/// When the last backup was saved; null when never.
+final lastBackupProvider = FutureProvider<DateTime?>(
+  (ref) => ref.watch(backupServiceProvider).lastBackupAt(),
+);
+
+/// Makes every screen re-read the database, e.g. after a restore swapped
+/// all of its rows. Everything that reads data goes through a repository.
+void reloadAllData(WidgetRef ref) {
+  for (final p in <ProviderOrFamily>[
+    activityRepositoryProvider,
+    prRepositoryProvider,
+    settingsRepositoryProvider,
+    gearRepositoryProvider,
+    profileRepositoryProvider,
+    goalRepositoryProvider,
+    lastBackupProvider,
+  ]) {
+    ref.invalidate(p);
+  }
 }

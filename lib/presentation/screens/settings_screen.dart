@@ -8,6 +8,7 @@ import 'package:geolocator/geolocator.dart';
 import '../../data/maps/tile_prefetcher.dart';
 import '../../data/maps/tile_sources.dart';
 import '../../domain/models/cue_steps.dart';
+import '../widgets/backup_flow.dart';
 import '../widgets/common.dart';
 import '../widgets/rebuild_progress.dart';
 
@@ -214,6 +215,32 @@ class SettingsScreen extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpace.xl),
 
+            const SectionHeader(title: 'Backup'),
+            AppCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  _ActionRow(
+                    key: const Key('backup-now'),
+                    label: 'Back up now',
+                    subtitle: lastBackupLabel(
+                        ref.watch(lastBackupProvider).valueOrNull),
+                    icon: Icons.backup_outlined,
+                    onTap: () => runBackup(context, ref),
+                  ),
+                  const _Divider(),
+                  _ActionRow(
+                    key: const Key('backup-restore'),
+                    label: 'Restore from backup',
+                    subtitle: 'Replaces everything on this phone',
+                    icon: Icons.settings_backup_restore_rounded,
+                    onTap: () => runRestore(context, ref),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpace.xl),
+
             const SectionHeader(title: 'About'),
             AppCard(
               child: Column(
@@ -255,7 +282,8 @@ class SettingsScreen extends ConsumerWidget {
                   const SizedBox(height: AppSpace.md),
                   Text(
                     'All data stays on this device. No account, no cloud, '
-                    'no network required for recording or analytics.',
+                    'no network required for recording or analytics. '
+                    'Back up to a file to move it to another phone.',
                     style: AppText.body.copyWith(fontSize: 12),
                   ),
                 ],
@@ -819,6 +847,7 @@ class _SliderRow extends StatelessWidget {
 
 class _ActionRow extends StatelessWidget {
   const _ActionRow({
+    super.key,
     required this.label,
     required this.subtitle,
     required this.icon,

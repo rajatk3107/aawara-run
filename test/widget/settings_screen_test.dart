@@ -44,7 +44,8 @@ void main() {
     // scrollUntilVisible only scrolls down, so finding each in turn proves
     // the order.
     for (final h in const [
-      'UNITS', 'RECORDING', 'VOICE AND ALERTS', 'MAP', 'RECORDS', 'ABOUT',
+      'UNITS', 'RECORDING', 'VOICE AND ALERTS', 'MAP', 'RECORDS', 'BACKUP',
+      'ABOUT',
     ]) {
       await tester.scrollUntilVisible(find.text(h), 200,
           scrollable: scrollable());
