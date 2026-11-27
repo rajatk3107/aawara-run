@@ -146,18 +146,28 @@ class _IdleRunViewState extends ConsumerState<_IdleRunView> {
 
   SportType _sport = SportType.run;
 
-  static String _cueLabel(double meters) => meters <= 0
-      ? 'Cues: off'
-      : meters == 500
-          ? 'Cues: every 0.5 km'
-          : 'Cues: every ${(meters / 1000).toStringAsFixed(0)} km';
+  /// Cues are only heard when voice announcements are on, so the label
+  /// reflects both settings.
+  static String _cueLabel(RunSettings? s) {
+    if (s == null || !s.voiceAnnouncements || s.audioCueIntervalMeters <= 0) {
+      return 'Cues: off';
+    }
+    final m = s.audioCueIntervalMeters;
+    return m == 500
+        ? 'Cues: every 0.5 km'
+        : 'Cues: every ${(m / 1000).toStringAsFixed(0)} km';
+  }
 
-  /// 1 km → 0.5 km → off → 1 km.
-  static double _nextCue(double meters) => meters >= 1000
-      ? 500
-      : meters > 0
-          ? 0
-          : 1000;
+  /// off → every 1 km (voice on) → every 0.5 km → off (voice off).
+  static RunSettings _nextCue(RunSettings s) {
+    if (!s.voiceAnnouncements || s.audioCueIntervalMeters <= 0) {
+      return s.copyWith(voiceAnnouncements: true, audioCueIntervalMeters: 1000);
+    }
+    if (s.audioCueIntervalMeters >= 1000) {
+      return s.copyWith(audioCueIntervalMeters: 500);
+    }
+    return s.copyWith(voiceAnnouncements: false, audioCueIntervalMeters: 1000);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -197,12 +207,10 @@ class _IdleRunViewState extends ConsumerState<_IdleRunView> {
                 ),
                 AppChip(
                   key: const Key('cue-chip'),
-                  label: _cueLabel(settings?.audioCueIntervalMeters ?? 1000),
+                  label: _cueLabel(settings),
                   icon: Icons.record_voice_over_outlined,
-                  onTap: () => ref.read(settingsProvider.notifier).mutate(
-                      (s) => s.copyWith(
-                          audioCueIntervalMeters:
-                              _nextCue(s.audioCueIntervalMeters))),
+                  onTap: () =>
+                      ref.read(settingsProvider.notifier).mutate(_nextCue),
                 ),
               ],
             ),

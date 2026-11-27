@@ -94,19 +94,27 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('idle shows the sport chip and cycles audio cues', (tester) async {
+  testWidgets('cue chip reflects the voice setting and cycles off/1 km/0.5 km',
+      (tester) async {
+    // Voice announcements are off by default, so the chip must say so.
     await useSettings(tester);
     await pumpRecord(tester);
     expect(find.byKey(const Key('sport-chip')), findsOneWidget);
+    expect(find.text('Cues: off'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('cue-chip')));
+    await settle(tester);
     expect(find.text('Cues: every 1 km'), findsOneWidget);
+    var saved = await tester.runAsync(() => SettingsRepository(db).load());
+    expect(saved!.voiceAnnouncements, isTrue);
+    expect(saved.audioCueIntervalMeters, 1000);
     await tester.tap(find.byKey(const Key('cue-chip')));
     await settle(tester);
     expect(find.text('Cues: every 0.5 km'), findsOneWidget);
     await tester.tap(find.byKey(const Key('cue-chip')));
     await settle(tester);
     expect(find.text('Cues: off'), findsOneWidget);
-    final saved = await tester.runAsync(() => SettingsRepository(db).load());
-    expect(saved!.audioCueIntervalMeters, 0);
+    saved = await tester.runAsync(() => SettingsRepository(db).load());
+    expect(saved!.voiceAnnouncements, isFalse);
   });
 
   testWidgets('running shows one Pause; paused shows Resume and Finish',
