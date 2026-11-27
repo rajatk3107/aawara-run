@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+
 import '../../application/providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
@@ -12,6 +13,7 @@ import '../widgets/common.dart';
 import '../widgets/route_map_view.dart';
 import '../widgets/results_section.dart';
 import '../widgets/splits_table.dart';
+import 'save_activity_screen.dart';
 
 /// Full activity detail, modelled on Strava's activity view:
 /// full-bleed map with achievement badges, athlete header, PR banner,
@@ -117,6 +119,8 @@ class _DetailBody extends ConsumerWidget {
             bestEfforts: bestEfforts,
             onBack: () => Navigator.of(context).pop(),
             onExport: () => _exportGpx(context, ref, id),
+            onEdit: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => SaveActivityScreen.edit(activityId: id))),
           ),
         ),
 
@@ -333,6 +337,7 @@ class _MapHeader extends ConsumerWidget {
     required this.bestEfforts,
     required this.onBack,
     required this.onExport,
+    required this.onEdit,
   });
 
   final String activityId;
@@ -340,6 +345,7 @@ class _MapHeader extends ConsumerWidget {
   final List<BestEffort> bestEfforts;
   final VoidCallback onBack;
   final VoidCallback onExport;
+  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -369,7 +375,14 @@ class _MapHeader extends ConsumerWidget {
                 _CircleButton(icon: Icons.arrow_back_rounded, onTap: onBack),
                 const Spacer(),
                 _CircleButton(
+                  icon: Icons.edit_outlined,
+                  tooltip: 'Edit activity',
+                  onTap: onEdit,
+                ),
+                const SizedBox(width: AppSpace.sm),
+                _CircleButton(
                   icon: Icons.ios_share_rounded,
+                  tooltip: 'Export GPX',
                   onTap: onExport,
                 ),
               ],
@@ -398,14 +411,15 @@ class _MapHeader extends ConsumerWidget {
 }
 
 class _CircleButton extends StatelessWidget {
-  const _CircleButton({required this.icon, required this.onTap});
+  const _CircleButton({required this.icon, required this.onTap, this.tooltip});
 
   final IconData icon;
   final VoidCallback onTap;
+  final String? tooltip;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
+    final button = Material(
       color: Colors.black.withValues(alpha: 0.55),
       shape: const CircleBorder(),
       child: InkWell(
@@ -418,6 +432,8 @@ class _CircleButton extends StatelessWidget {
         ),
       ),
     );
+    final t = tooltip;
+    return t == null ? button : Tooltip(message: t, child: button);
   }
 }
 
