@@ -3,11 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../domain/models/activity_photo.dart';
 import '../../domain/models/activity_details.dart';
 import '../../domain/models/activity_naming.dart';
 import '../../domain/models/sport.dart';
 import '../app_shell.dart';
 import '../app_tabs.dart';
+import '../widgets/photo_strip.dart';
 import '../widgets/common.dart';
 import '../widgets/rebuild_progress.dart';
 import '../widgets/effort_picker.dart';
@@ -20,10 +22,10 @@ import 'run_summary_screen.dart';
 /// resumes the run, and discarding needs an explicit confirm.
 class SaveActivityScreen extends ConsumerStatefulWidget {
   const SaveActivityScreen.newRecording({super.key, this.onSaved})
-      : activityId = null;
+    : activityId = null;
 
   const SaveActivityScreen.edit({super.key, required String this.activityId})
-      : onSaved = null;
+    : onSaved = null;
 
   /// Null for a new recording.
   final String? activityId;
@@ -53,6 +55,11 @@ class _SaveActivityScreenState extends ConsumerState<SaveActivityScreen> {
   bool _confirmDiscard = false;
   bool _leaving = false;
 
+  // Photo changes apply on Save only, so backing out changes nothing.
+  List<ActivityPhoto> _photos = const [];
+  final Set<String> _removedPhotos = {};
+  final List<String> _addedPhotos = [];
+
   @override
   void initState() {
     super.initState();
@@ -63,8 +70,10 @@ class _SaveActivityScreenState extends ConsumerState<SaveActivityScreen> {
     final id = widget.activityId;
     if (id != null) {
       final d = await ref.read(activityRepositoryProvider).detailsFor(id);
+      final photos = await ref.read(photoRepositoryProvider).photosFor(id);
       if (!mounted || d == null) return;
       setState(() {
+        _photos = photos;
         _title.text = d.name;
         _description.text = d.description ?? '';
         _notes.text = d.privateNotes ?? '';
@@ -99,16 +108,16 @@ class _SaveActivityScreenState extends ConsumerState<SaveActivityScreen> {
       c.text.trim().isEmpty ? null : c.text.trim();
 
   ActivityDetails get _details => ActivityDetails(
-        name: _title.text.trim(),
-        sport: _sport,
-        description: _clean(_description),
-        privateNotes: _clean(_notes),
-        tag: _tag,
-        perceivedEffort: _effort,
-        gearId: _gearId,
-        hideStartMeters: _hideStart,
-        hideEndMeters: _hideEnd,
-      );
+    name: _title.text.trim(),
+    sport: _sport,
+    description: _clean(_description),
+    privateNotes: _clean(_notes),
+    tag: _tag,
+    perceivedEffort: _effort,
+    gearId: _gearId,
+    hideStartMeters: _hideStart,
+    hideEndMeters: _hideEnd,
+  );
 
   Future<void> _save() async {
     setState(() => _saving = true);
@@ -118,17 +127,22 @@ class _SaveActivityScreenState extends ConsumerState<SaveActivityScreen> {
       final d = _details;
       await withRebuildProgress(
         context,
-        (onProgress) => ref.read(recordsServiceProvider).updateDetails(
+        (onProgress) => ref
+            .read(recordsServiceProvider)
+            .updateDetails(
               id,
               d.name.isEmpty
-                  ? d.copyWith(name: defaultActivityName(d.sport, DateTime.now()))
+                  ? d.copyWith(
+                      name: defaultActivityName(d.sport, DateTime.now()),
+                    )
                   : d,
               customDistances:
                   ref.read(settingsProvider).valueOrNull?.customPrDistances ??
-                      const [],
+                  const [],
               onProgress: onProgress,
             ),
       );
+      await _applyPhotos(id);
       ref.invalidate(activityProvider(id));
       _leaving = true;
       if (mounted) navigator.pop();
@@ -139,6 +153,7 @@ class _SaveActivityScreenState extends ConsumerState<SaveActivityScreen> {
     final savedId = await ref
         .read(runControllerProvider)
         .finish(details: _details, weightKg: weight);
+    if (savedId != null) await _applyPhotos(savedId);
     if (!mounted) return;
     _leaving = true;
     if (savedId == null) {
@@ -151,9 +166,61 @@ class _SaveActivityScreenState extends ConsumerState<SaveActivityScreen> {
     if (onSaved != null) {
       onSaved(savedId);
     } else {
-      navigator.pushReplacement(MaterialPageRoute(
-          builder: (_) => RunSummaryScreen(activityId: savedId)));
+      navigator.pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => RunSummaryScreen(activityId: savedId),
+        ),
+      );
     }
+  }
+
+  Future<void> _applyPhotos(String activityId) async {
+    final repo = ref.read(photoRepositoryProvider);
+    for (final id in _removedPhotos) {
+      await repo.delete(id);
+    }
+    await repo.addPhotos(activityId, _addedPhotos);
+  }
+
+  Future<void> _addPhotos() async {
+    final source = await showPhotoSourceSheet(context);
+    if (source == null) return;
+    final paths = await ref.read(photoSourceProvider)(source);
+    if (!mounted || paths.isEmpty) return;
+    setState(() => _addedPhotos.addAll(paths));
+  }
+
+  Widget _photoRow() {
+    final kept = [
+      for (final p in _photos)
+        if (!_removedPhotos.contains(p.id)) p,
+    ];
+    final thumbs = <Widget>[
+      for (final (i, photo) in kept.indexed)
+        PhotoThumb(
+          key: Key('photo-thumb-$i'),
+          path: photo.path,
+          removeKey: Key('photo-remove-$i'),
+          onRemove: () => setState(() => _removedPhotos.add(photo.id)),
+        ),
+      for (final (j, path) in _addedPhotos.indexed)
+        PhotoThumb(
+          key: Key('photo-thumb-${kept.length + j}'),
+          path: path,
+          removeKey: Key('photo-remove-${kept.length + j}'),
+          onRemove: () => setState(() => _addedPhotos.removeAt(j)),
+        ),
+      AddPhotoTile(key: const Key('add-photos'), onTap: _addPhotos),
+    ];
+    return SizedBox(
+      height: 76,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: thumbs.length,
+        separatorBuilder: (_, _) => const SizedBox(width: AppSpace.sm),
+        itemBuilder: (_, i) => thumbs[i],
+      ),
+    );
   }
 
   Future<void> _discard() async {
@@ -190,7 +257,8 @@ class _SaveActivityScreenState extends ConsumerState<SaveActivityScreen> {
         ),
         body: !_loaded
             ? const Center(
-                child: CircularProgressIndicator(color: AppColors.lime))
+                child: CircularProgressIndicator(color: AppColors.lime),
+              )
             : ListView(
                 padding: const EdgeInsets.all(AppSpace.lg),
                 children: [
@@ -209,26 +277,41 @@ class _SaveActivityScreenState extends ConsumerState<SaveActivityScreen> {
                     maxLines: 3,
                     minLines: 2,
                     textCapitalization: TextCapitalization.sentences,
-                    decoration:
-                        const InputDecoration(labelText: 'How did it go?'),
+                    decoration: const InputDecoration(
+                      labelText: 'How did it go?',
+                    ),
                   ),
-                  const SizedBox(height: AppSpace.md),
+                  const SizedBox(height: AppSpace.lg),
+                  Text('PHOTOS', style: AppText.label),
+                  const SizedBox(height: AppSpace.sm),
+                  _photoRow(),
+                  const SizedBox(height: AppSpace.lg),
                   AppCard(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpace.lg, vertical: AppSpace.md),
+                      horizontal: AppSpace.lg,
+                      vertical: AppSpace.md,
+                    ),
                     onTap: () async {
-                      final s = await showSportPicker(context,
-                          selected: _sport, gpsOnly: !widget.isEdit);
+                      final s = await showSportPicker(
+                        context,
+                        selected: _sport,
+                        gpsOnly: !widget.isEdit,
+                      );
                       if (s != null) setState(() => _sport = s);
                     },
-                    child: Row(children: [
-                      Icon(sportIcon(_sport), color: AppColors.lime),
-                      const SizedBox(width: AppSpace.md),
-                      Expanded(
-                          child: Text(_sport.label, style: AppText.bodyStrong)),
-                      const Icon(Icons.chevron_right_rounded,
-                          color: AppColors.textTertiary),
-                    ]),
+                    child: Row(
+                      children: [
+                        Icon(sportIcon(_sport), color: AppColors.lime),
+                        const SizedBox(width: AppSpace.md),
+                        Expanded(
+                          child: Text(_sport.label, style: AppText.bodyStrong),
+                        ),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          color: AppColors.textTertiary,
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: AppSpace.xl),
                   Text('TYPE OF SESSION', style: AppText.label),
@@ -279,19 +362,25 @@ class _SaveActivityScreenState extends ConsumerState<SaveActivityScreen> {
                     decoration: const InputDecoration(labelText: 'Shoes'),
                     items: [
                       const DropdownMenuItem<String?>(
-                          value: null, child: Text('No shoe')),
+                        value: null,
+                        child: Text('No shoe'),
+                      ),
                       for (final s in shoes)
                         DropdownMenuItem<String?>(
-                            value: s.gear.id, child: Text(s.gear.name)),
+                          value: s.gear.id,
+                          child: Text(s.gear.name),
+                        ),
                     ],
                     onChanged: (v) => setState(() => _gearId = v),
                   ),
                   const SizedBox(height: AppSpace.xl),
                   Text('PRIVACY', style: AppText.label),
                   const SizedBox(height: AppSpace.xs),
-                  Text('Hidden on share images, so your start and finish '
-                      "(often home) aren't shown.",
-                      style: AppText.caption),
+                  Text(
+                    'Hidden on share images, so your start and finish '
+                    "(often home) aren't shown.",
+                    style: AppText.caption,
+                  ),
                   _HideSlider(
                     label: 'Hide the start of my route',
                     value: _hideStart,
@@ -322,32 +411,38 @@ class _SaveActivityScreenState extends ConsumerState<SaveActivityScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Permanently discard this activity?',
-                                style: AppText.bodyStrong),
+                            Text(
+                              'Permanently discard this activity?',
+                              style: AppText.bodyStrong,
+                            ),
                             const SizedBox(height: 4),
-                            Text('This recording will be deleted.',
-                                style: AppText.caption),
+                            Text(
+                              'This recording will be deleted.',
+                              style: AppText.caption,
+                            ),
                             const SizedBox(height: AppSpace.md),
-                            Row(children: [
-                              Expanded(
-                                child: GhostButton(
-                                  label: 'Cancel',
-                                  height: 44,
-                                  onPressed: () =>
-                                      setState(() => _confirmDiscard = false),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: GhostButton(
+                                    label: 'Cancel',
+                                    height: 44,
+                                    onPressed: () =>
+                                        setState(() => _confirmDiscard = false),
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(width: AppSpace.md),
-                              Expanded(
-                                child: GhostButton(
-                                  key: const Key('confirm-discard'),
-                                  label: 'Discard',
-                                  height: 44,
-                                  color: AppColors.danger,
-                                  onPressed: _discard,
+                                const SizedBox(width: AppSpace.md),
+                                Expanded(
+                                  child: GhostButton(
+                                    key: const Key('confirm-discard'),
+                                    label: 'Discard',
+                                    height: 44,
+                                    color: AppColors.danger,
+                                    onPressed: _discard,
+                                  ),
                                 ),
-                              ),
-                            ]),
+                              ],
+                            ),
                           ],
                         ),
                       ),
@@ -377,11 +472,15 @@ class _HideSlider extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: AppSpace.md),
-        Row(children: [
-          Expanded(child: Text(label, style: AppText.body)),
-          Text(value == 0 ? 'Off' : '${value.round()} m',
-              style: AppText.bodyStrong.copyWith(color: AppColors.lime)),
-        ]),
+        Row(
+          children: [
+            Expanded(child: Text(label, style: AppText.body)),
+            Text(
+              value == 0 ? 'Off' : '${value.round()} m',
+              style: AppText.bodyStrong.copyWith(color: AppColors.lime),
+            ),
+          ],
+        ),
         Slider(
           value: value,
           min: 0,

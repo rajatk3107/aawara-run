@@ -131,6 +131,32 @@ final photoPickerProvider = Provider<Future<String?> Function()>((ref) {
   };
 });
 
+enum PhotoSource { camera, gallery }
+
+/// Takes or picks photos for an activity; empty when the user cancels.
+/// Images are resized to 2160 px on the long side.
+final photoSourceProvider =
+    Provider<Future<List<String>> Function(PhotoSource source)>((ref) {
+      return (source) async {
+        final picker = ImagePicker();
+        if (source == PhotoSource.camera) {
+          final file = await picker.pickImage(
+            source: ImageSource.camera,
+            maxWidth: 2160,
+            maxHeight: 2160,
+            imageQuality: 88,
+          );
+          return file == null ? const [] : [file.path];
+        }
+        final files = await picker.pickMultiImage(
+          maxWidth: 2160,
+          maxHeight: 2160,
+          imageQuality: 88,
+        );
+        return [for (final f in files) f.path];
+      };
+    });
+
 /// What the share cards show for one activity.
 final shareDataProvider = FutureProvider.family<ShareData?, String>((
   ref,
