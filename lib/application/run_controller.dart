@@ -9,6 +9,8 @@ import '../../data/repositories/activity_repository.dart';
 import '../../data/location/device_location_source.dart';
 import '../../data/repositories/pr_repository.dart';
 import '../../data/voice/voice_announcer.dart';
+import '../../domain/engines/audio_cues.dart';
+import '../../domain/engines/auto_pause.dart';
 import '../../domain/engines/gps_filter.dart';
 import '../../domain/engines/loop_detector.dart';
 import '../../domain/engines/milestone_engine.dart';
@@ -18,7 +20,10 @@ import '../../domain/engines/track_builder.dart';
 import '../../domain/models/activity.dart';
 import '../../data/maps/tile_sources.dart';
 import '../../domain/models/distances.dart';
+import '../../domain/models/activity_details.dart';
+import '../../domain/models/activity_naming.dart';
 import '../../domain/models/gps_point.dart';
+import '../../domain/models/sport.dart';
 
 /// Where the run controller gets its GPS samples from.
 ///
@@ -216,6 +221,22 @@ class RunController extends ChangeNotifier {
   bool _isPaused = false;
   bool _isFinishing = false;
 
+  /// The sport chosen at start time.
+  SportType _sport = SportType.run;
+  SportType get sport => _sport;
+
+  /// Paused by the auto-pause detector rather than by the runner.
+  bool _autoPaused = false;
+  bool get isAutoPaused => _autoPaused;
+
+  /// The runner pressed Finish and the Save screen is open. The run stays
+  /// recordable (and recoverable) until it is saved or discarded.
+  bool _awaitingSave = false;
+  bool get isAwaitingSave => _awaitingSave;
+
+  AutoPauseDetector? _autoPause;
+  AudioCueEngine? _cues;
+
   /// Whether automatic loop detection is active for *this* run.
   ///
   /// Chosen at start time and independent of the persisted preference, so a
@@ -288,8 +309,23 @@ class RunController extends ChangeNotifier {
   Future<void> start(
     LocationSource source, {
     bool? autoLoopDetection,
+    SportType sport = SportType.run,
   }) async {
     if (_isRecording) return;
+
+    _sport = sport;
+    _autoPaused = false;
+    _awaitingSave = false;
+    final autoPauseOn =
+        sport.showsSpeed ? _settings.autoPauseRide : _settings.autoPauseRun;
+    _autoPause = autoPauseOn
+        ? AutoPauseDetector(
+            sport.showsSpeed ? AutoPauseConfig.ride : AutoPauseConfig.run)
+        : null;
+    _cues = AudioCueEngine(
+      intervalMeters: _settings.audioCueIntervalMeters,
+      useMiles: _settings.useMiles,
+    );
 
     _autoLoopForRun = autoLoopDetection ?? _settings.autoLoopDetection;
 
@@ -329,6 +365,7 @@ class RunController extends ChangeNotifier {
 
     _bestTimes = await _prs.bestTimes();
     await _voice.configure(enabled: _settings.voiceAnnouncements);
+    _announce(RecordingStatus.started);
 
     _source = source;
     _subscription = source.stream.listen(_onPoint);
@@ -353,6 +390,20 @@ class RunController extends ChangeNotifier {
 
     if (_track.startTime == null) {
       _track.start(point.timestamp);
+    }
+
+    // Auto-pause watches every fix, including while auto-paused, so it can
+    // notice the runner moving again. A manual pause is never auto-resumed.
+    final detector = _autoPause;
+    if (detector != null && (!_isPaused || _autoPaused) && !_awaitingSave) {
+      switch (detector.add(point)) {
+        case AutoPauseChange.paused:
+          if (!_isPaused) _autoPauseAt(point.timestamp);
+        case AutoPauseChange.resumed:
+          if (_autoPaused) _autoResumeAt(point.timestamp);
+        case AutoPauseChange.none:
+          break;
+      }
     }
 
     if (_isPaused) {
@@ -387,7 +438,10 @@ class RunController extends ChangeNotifier {
       if (_settings.milestoneNotifications) {
         _events.add(MilestoneReached(m));
       }
-      _voice.announceMilestone(m, useMiles: _settings.useMiles);
+      // Distance cues already say "1 kilometre"; only PRs get extra speech.
+      if (_settings.audioCueIntervalMeters <= 0 || m.isPersonalRecord) {
+        _voice.announceMilestone(m, useMiles: _settings.useMiles);
+      }
     }
 
     _emitStats();
@@ -437,7 +491,20 @@ class RunController extends ChangeNotifier {
       loopCount: _completedLoops.length,
       lapCount: _laps.length,
       track: _track.points,
+      isAutoPaused: _autoPaused,
+      sport: _sport,
     );
+
+    final cues = _cues;
+    if (cues != null && !_isPaused && _voice.enabled) {
+      final phrase = cues.update(
+        distanceMeters: total,
+        moving: _track.moving,
+        avgPaceSecondsPerKm: _track.averagePace,
+        showsSpeed: _sport.showsSpeed,
+      );
+      if (phrase != null) unawaited(_voice.speak(phrase));
+    }
     notifyListeners();
   }
 
@@ -459,15 +526,67 @@ class RunController extends ChangeNotifier {
   }
 
   void pause() {
-    if (!_isRecording || _isPaused) return;
+    if (!_isRecording) return;
+    if (_isPaused) {
+      // Pausing while auto-paused turns it into a manual pause, which only
+      // the runner can resume.
+      if (_autoPaused) {
+        _autoPaused = false;
+        _autoPause?.reset();
+        _announce(RecordingStatus.paused);
+        _emitStats();
+      }
+      return;
+    }
     _isPaused = true;
     _pausedAt = DateTime.now();
     _track.pause(_pausedAt!);
+    _announce(RecordingStatus.paused);
     _emitStats();
   }
 
+  void _autoPauseAt(DateTime at) {
+    _isPaused = true;
+    _autoPaused = true;
+    _pausedAt = DateTime.now();
+    _track.pause(at);
+    _announce(RecordingStatus.autoPaused);
+    _emitStats();
+  }
+
+  void _autoResumeAt(DateTime at) {
+    final pausedAt = _pausedAt;
+    if (pausedAt != null) {
+      _pausedTotal += DateTime.now().difference(pausedAt);
+      _pausedAt = null;
+    }
+    _isPaused = false;
+    _autoPaused = false;
+    _track.resume(at);
+    _announce(RecordingStatus.resumed);
+    _emitStats();
+  }
+
+  /// Called when the runner presses Finish: pauses and waits for the Save
+  /// screen. GPS, the clock and the crash-recovery snapshot keep running,
+  /// so nothing is lost if the app is killed before saving.
+  void prepareToFinish() {
+    if (!_isRecording) return;
+    pause();
+    _awaitingSave = true;
+    notifyListeners();
+  }
+
+  void _announce(RecordingStatus status) {
+    if (!_settings.announceStatus || !_voice.enabled) return;
+    unawaited(_voice.speak(statusPhrase(status)));
+  }
+
   void resume() {
+    _awaitingSave = false;
     if (!_isRecording || !_isPaused) return;
+    _autoPaused = false;
+    _autoPause?.reset();
     final pausedAt = _pausedAt;
     if (pausedAt != null) {
       _pausedTotal += DateTime.now().difference(pausedAt);
@@ -475,6 +594,7 @@ class RunController extends ChangeNotifier {
     }
     _isPaused = false;
     _track.resume(DateTime.now());
+    _announce(RecordingStatus.resumed);
     _emitStats();
   }
 
@@ -516,15 +636,24 @@ class RunController extends ChangeNotifier {
   }
 
   /// Finishes the run, persists everything, and returns the activity id.
-  Future<String?> finish() async {
+  Future<String?> finish({ActivityDetails? details, double? weightKg}) async {
     if (!_isRecording || _isFinishing) return null;
     _isFinishing = true;
+    details?.validate();
 
     await _subscription?.cancel();
     await _source?.stop();
     _ticker?.cancel();
     _snapshotTimer?.cancel();
-    await _voice.stop();
+    if (_settings.announceStatus && _voice.enabled) {
+      await _voice.speak(statusPhrase(RecordingStatus.finished));
+    } else {
+      await _voice.stop();
+    }
+
+    // The sport can be changed on the Save screen (e.g. a run that turned
+    // into a walk); the final choice decides whether running records apply.
+    final sport = details?.sport ?? _sport;
 
     final id = _activityId;
     if (id == null || _track.points.length < 2) {
@@ -544,11 +673,11 @@ class RunController extends ChangeNotifier {
       unitLabel: 'mi',
     );
 
-    // Rolling PRs are computed over the whole activity, not per split.
-    final efforts = _prEngine.allEfforts(
-      _track,
-      distances: _prDistances(),
-    );
+    // Rolling PRs are computed over the whole activity, not per split, and
+    // only for running sports.
+    final efforts = sport.countsTowardRunRecords
+        ? _prEngine.allEfforts(_track, distances: _prDistances())
+        : <double, Effort>{};
     // Capture the previous bests before applying, so each effort can be
     // ranked and captioned the way Strava does.
     final previousBests = Map<int, int>.from(_bestTimes);
@@ -603,7 +732,8 @@ class RunController extends ChangeNotifier {
       avgPaceSecondsPerKm: _track.averagePace,
       bestPaceSecondsPerKm: _track.bestPace(),
       avgSpeedKmh: _track.averageSpeedKmh,
-      calories: Fmt.calories(_track.distanceMeters, _track.moving),
+      calories: Fmt.calories(_track.distanceMeters, _track.moving,
+          weightKg: weightKg ?? 70),
       loopCount: _completedLoops.length,
       milestoneCount: _reachedMilestones.length,
       newPrCount: improved.length,
@@ -615,9 +745,15 @@ class RunController extends ChangeNotifier {
       fastestSplitSecondsPerKm: _fastestSplit(kmSplits),
     );
 
+    final typed = details?.name.trim() ?? '';
+    final name = typed.isEmpty ? defaultActivityName(sport, endedAt) : typed;
+    final saved = (details ?? ActivityDetails(name: name, sport: sport))
+        .copyWith(name: name, sport: sport);
+
     await _activities.saveCompleted(
       id: id,
-      name: _defaultName(endedAt),
+      name: name,
+      details: saved,
       startedAt: _startedAt!,
       endedAt: endedAt,
       summary: summary,
@@ -660,13 +796,6 @@ class RunController extends ChangeNotifier {
     return out;
   }
 
-  String _defaultName(DateTime at) {
-    final hour = at.hour;
-    if (hour < 11) return 'Morning Run';
-    if (hour < 15) return 'Midday Run';
-    if (hour < 19) return 'Afternoon Run';
-    return 'Evening Run';
-  }
 
   /// Discards the current session without saving.
   Future<void> discard() async {
@@ -682,6 +811,10 @@ class RunController extends ChangeNotifier {
   void _reset() {
     _isRecording = false;
     _isPaused = false;
+    _autoPaused = false;
+    _awaitingSave = false;
+    _autoPause = null;
+    _cues = null;
     _isFinishing = false;
     _activityId = null;
     _startedAt = null;
@@ -700,6 +833,7 @@ class RunController extends ChangeNotifier {
     final payload = jsonEncode({
       'id': id,
       'startedAt': _startedAt!.millisecondsSinceEpoch,
+      'sport': _sport.id,
       'points': _track.points.map((p) => p.point.toJson()).toList(),
       'lapCount': _laps.length,
       'loopCount': _completedLoops.length,

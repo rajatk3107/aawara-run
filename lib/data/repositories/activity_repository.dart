@@ -34,7 +34,9 @@ class ActivityRepository {
     required List<Milestone> milestones,
     List<BestEffort> bestEfforts = const [],
     String status = 'completed',
+    ActivityDetails? details,
   }) async {
+    details?.validate();
     await _db.transaction(() async {
       await _db.into(_db.activities).insert(
             ActivitiesCompanion.insert(
@@ -62,6 +64,14 @@ class ActivityRepository {
                   Value(summary.fastestSplitSecondsPerKm),
               status: Value(status),
               boundsJson: Value(_boundsJson(track)),
+              sportType: Value(details?.sport.id ?? 'run'),
+              description: Value(details?.description),
+              privateNotes: Value(details?.privateNotes),
+              tag: Value(details?.tag?.id),
+              perceivedEffort: Value(details?.perceivedEffort),
+              gearId: Value(details?.gearId),
+              hideStartMeters: Value(details?.hideStartMeters ?? 0),
+              hideEndMeters: Value(details?.hideEndMeters ?? 0),
             ),
             mode: InsertMode.insertOrReplace,
           );

@@ -1,4 +1,5 @@
 import 'gps_point.dart';
+import 'sport.dart';
 
 /// Quality grade for a segment, derived from GPS accuracy and point density.
 enum GpsQuality { good, fair, poor }
@@ -367,6 +368,8 @@ class LiveStats {
     required this.loopCount,
     required this.lapCount,
     required this.track,
+    this.isAutoPaused = false,
+    this.sport = SportType.run,
   });
 
   final double distanceMeters;
@@ -387,6 +390,12 @@ class LiveStats {
   final int loopCount;
   final int lapCount;
   final List<TrackPoint> track;
+
+  /// Paused by auto-pause (implies [isPaused]).
+  final bool isAutoPaused;
+
+  /// The sport being recorded; ride-type sports show speed.
+  final SportType sport;
 
   static LiveStats idle() => const LiveStats(
         distanceMeters: 0,

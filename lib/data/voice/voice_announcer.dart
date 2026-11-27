@@ -78,6 +78,17 @@ class VoiceAnnouncer {
     } catch (_) {}
   }
 
+  /// Speaks arbitrary text (distance cues, status changes).
+  Future<void> speak(String text) async {
+    if (!_enabled || !_ready) return;
+    try {
+      await _tts?.stop();
+      await _tts?.speak(text);
+    } catch (_) {
+      // Ignore playback failures.
+    }
+  }
+
   Future<void> stop() async {
     try {
       await _tts?.stop();
