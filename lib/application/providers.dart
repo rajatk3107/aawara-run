@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -10,6 +11,7 @@ import '../data/backup/document_picker.dart';
 import '../data/database/app_database.dart';
 import '../data/device/screen_awake.dart';
 import '../data/location/device_location_source.dart';
+import '../data/maps/static_map.dart';
 import '../data/maps/tile_cache.dart';
 import '../data/maps/tile_sources.dart';
 import '../data/repositories/activity_repository.dart';
@@ -605,4 +607,46 @@ final mapAppearanceProvider = Provider<(TileSource, bool)>((ref) {
     TileSource.forStyle(s?.mapStyle ?? MapStyle.dark),
     !(s?.useOnlineMaps ?? true),
   );
+});
+
+/// Fetches one map tile: through the tile cache when there is one.
+final tileFetcherProvider = Provider<TileFetch>((ref) {
+  return (url) async {
+    final cache = await ref.read(tileCacheProvider.future);
+    if (cache != null) return cache.fetchBytes(url);
+    try {
+      final r = await http.get(
+        Uri.parse(url),
+        headers: const {'User-Agent': 'AawaraRun/1.0 (running app)'},
+      );
+      return r.statusCode == 200 && r.bodyBytes.isNotEmpty ? r.bodyBytes : null;
+    } catch (_) {
+      return null;
+    }
+  };
+});
+
+final staticMapRendererProvider = Provider<StaticMapRenderer>(
+  (ref) => StaticMapRenderer(ref.watch(tileFetcherProvider)),
+);
+
+/// A real map behind a share card's route; null offline or without a route.
+final staticMapProvider = FutureProvider.family<StaticMap?, StaticMapKey>((
+  ref,
+  key,
+) async {
+  final data = await ref.watch(shareDataProvider(key.activityId).future);
+  if (data == null || data.route.length < 2) return null;
+  try {
+    return await ref
+        .watch(staticMapRendererProvider)
+        .render(
+          data.route,
+          size: key.size,
+          source: TileSource.byId(key.sourceId),
+          padding: key.padding,
+        );
+  } catch (_) {
+    return null;
+  }
 });

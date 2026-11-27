@@ -1,4 +1,7 @@
 import 'dart:io' show Platform;
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
 
 import 'package:dio_cache_interceptor/dio_cache_interceptor.dart';
 import 'package:dio_cache_interceptor_db_store/dio_cache_interceptor_db_store.dart';
@@ -59,6 +62,44 @@ class TileCache {
   }
 
   /// Builds a caching tile provider for the map.
+  Dio? _dio;
+
+  /// One tile's bytes, from the cache when present (the map screens fill
+  /// the same store), else the network; null on failure or an empty body.
+  Future<Uint8List?> fetchBytes(String url) async {
+    final dio = _dio ??=
+        Dio(
+            BaseOptions(
+              connectTimeout: const Duration(seconds: 15),
+              receiveTimeout: const Duration(seconds: 20),
+              headers: kIsWeb
+                  ? null
+                  : const {'User-Agent': 'AawaraRun/1.0 (running app)'},
+            ),
+          )
+          ..interceptors.add(
+            DioCacheInterceptor(
+              options: CacheOptions(
+                store: store,
+                policy: CachePolicy.forceCache,
+                maxStale: const Duration(days: 30),
+                hitCacheOnErrorExcept: const [],
+              ),
+            ),
+          );
+    try {
+      final r = await dio.get<List<int>>(
+        url,
+        options: Options(responseType: ResponseType.bytes),
+      );
+      final data = r.data;
+      if (r.statusCode != 200 || data == null || data.isEmpty) return null;
+      return Uint8List.fromList(data);
+    } catch (_) {
+      return null;
+    }
+  }
+
   CachedTileProvider provider() {
     return CachedTileProvider(
       store: store,

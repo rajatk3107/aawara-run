@@ -48,9 +48,15 @@ class TileSource {
   /// none of its own.
   final String? labelsUrlTemplate;
 
+  /// Resolves the labels template for a tile; throws if there is none.
+  String labelsUrlFor(int z, int x, int y) =>
+      _fill(labelsUrlTemplate!, z, x, y);
+
   /// Resolves the template for a specific tile, honouring `{s}` subdomains.
-  String urlFor(int z, int x, int y) {
-    var url = urlTemplate
+  String urlFor(int z, int x, int y) => _fill(urlTemplate, z, x, y);
+
+  String _fill(String template, int z, int x, int y) {
+    var url = template
         .replaceAll('{z}', '$z')
         .replaceAll('{x}', '$x')
         .replaceAll('{y}', '$y');
