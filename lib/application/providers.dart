@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../application/records_service.dart';
 import '../application/run_controller.dart';
+import '../application/share_data_loader.dart';
 import '../data/database/app_database.dart';
 import '../data/location/device_location_source.dart';
 import '../data/maps/tile_cache.dart';
@@ -21,6 +22,7 @@ import '../domain/models/effort_entry.dart';
 import '../domain/models/goal.dart';
 import '../domain/models/gps_point.dart';
 import '../domain/models/matched_activity.dart';
+import '../domain/models/share_data.dart';
 import '../domain/models/sport.dart';
 
 /// Single database instance for the app.
@@ -84,6 +86,15 @@ final effortsAtDistanceProvider =
 });
 
 /// The local profile. Invalidate after saving.
+/// What the share cards show for one activity.
+final shareDataProvider =
+    FutureProvider.family<ShareData?, String>((ref, id) async {
+  final useMiles = ref.watch(settingsProvider).valueOrNull?.useMiles ?? false;
+  return loadShareData(ref.watch(activityRepositoryProvider),
+      ref.watch(profileRepositoryProvider), id,
+      useMiles: useMiles);
+});
+
 /// The current time. Overridden in tests so week boundaries are fixed.
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
