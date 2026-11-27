@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-
 import '../../application/providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../domain/models/activity.dart';
 import '../../domain/models/gps_point.dart';
+import '../widgets/photo_grid.dart';
 import '../widgets/activity_charts.dart';
 import '../widgets/common.dart';
 import '../widgets/route_map_view.dart';
@@ -96,8 +96,9 @@ class _DetailBody extends ConsumerWidget {
         ? storedMinElev
         : (derived?.minElevation ?? 0);
     final storedSpeed = activity.maxSpeedKmh as double;
-    final maxSpeed =
-        storedSpeed > 0 ? storedSpeed : (derived?.maxSpeedKmh ?? 0);
+    final maxSpeed = storedSpeed > 0
+        ? storedSpeed
+        : (derived?.maxSpeedKmh ?? 0);
     final storedFastest = activity.fastestSplitSecondsPerKm as double;
     final fastestSplit = storedFastest > 0
         ? storedFastest
@@ -120,12 +121,21 @@ class _DetailBody extends ConsumerWidget {
             track: track.valueOrNull ?? const [],
             bestEfforts: bestEfforts,
             onBack: () => Navigator.of(context).pop(),
-            onExport: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => ShareActivityScreen(activityId: id))),
-            onEdit: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => SaveActivityScreen.edit(activityId: id))),
-            onCrop: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => CropActivityScreen(activityId: id))),
+            onExport: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => ShareActivityScreen(activityId: id),
+              ),
+            ),
+            onEdit: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => SaveActivityScreen.edit(activityId: id),
+              ),
+            ),
+            onCrop: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => CropActivityScreen(activityId: id),
+              ),
+            ),
           ),
         ),
 
@@ -153,13 +163,13 @@ class _DetailBody extends ConsumerWidget {
 
               const SizedBox(height: AppSpace.lg),
 
+              ActivityPhotoStrip(activityId: id),
+
               // PR banner.
               if (prCount > 0)
                 _PrBanner(
                   count: prCount,
-                  bestEffort: bestEfforts.firstWhere(
-                    (e) => e.isPersonalRecord,
-                  ),
+                  bestEffort: bestEfforts.firstWhere((e) => e.isPersonalRecord),
                   useMiles: useMiles,
                 ),
 
@@ -168,10 +178,16 @@ class _DetailBody extends ConsumerWidget {
               // Primary stat grid — Strava's 2-column layout.
               _StatGrid(
                 entries: [
-                  ('Distance', Fmt.distance(distance, useMiles: useMiles),
-                      Fmt.unitLabelLower(useMiles: useMiles)),
-                  ('Avg Pace', Fmt.pace(avgPace, useMiles: useMiles),
-                      '/${Fmt.unitLabelLower(useMiles: useMiles)}'),
+                  (
+                    'Distance',
+                    Fmt.distance(distance, useMiles: useMiles),
+                    Fmt.unitLabelLower(useMiles: useMiles),
+                  ),
+                  (
+                    'Avg Pace',
+                    Fmt.pace(avgPace, useMiles: useMiles),
+                    '/${Fmt.unitLabelLower(useMiles: useMiles)}',
+                  ),
                   ('Moving Time', Fmt.duration(moving), null),
                   ('Elevation Gain', '${elevation.round()}', 'm'),
                   ('Calories', '$calories', 'Cal'),
@@ -183,10 +199,7 @@ class _DetailBody extends ConsumerWidget {
 
               // Results — best efforts with ranks.
               if (bestEfforts.isNotEmpty) ...[
-                ResultsSection(
-                  efforts: bestEfforts,
-                  useMiles: useMiles,
-                ),
+                ResultsSection(efforts: bestEfforts, useMiles: useMiles),
                 const SizedBox(height: AppSpace.xl),
               ],
 
@@ -227,16 +240,23 @@ class _DetailBody extends ConsumerWidget {
               // Pace detail rows.
               _DetailRows(
                 rows: [
-                  ('Avg Pace', Fmt.pace(avgPace, useMiles: useMiles),
-                      '/${Fmt.unitLabelLower(useMiles: useMiles)}'),
+                  (
+                    'Avg Pace',
+                    Fmt.pace(avgPace, useMiles: useMiles),
+                    '/${Fmt.unitLabelLower(useMiles: useMiles)}',
+                  ),
                   ('Moving Time', Fmt.duration(moving), null),
-                  ('Avg Elapsed Pace',
-                      Fmt.pace(avgElapsedPace, useMiles: useMiles),
-                      '/${Fmt.unitLabelLower(useMiles: useMiles)}'),
+                  (
+                    'Avg Elapsed Pace',
+                    Fmt.pace(avgElapsedPace, useMiles: useMiles),
+                    '/${Fmt.unitLabelLower(useMiles: useMiles)}',
+                  ),
                   ('Elapsed Time', Fmt.duration(elapsed), null),
-                  ('Fastest Split',
-                      Fmt.pace(fastestSplit, useMiles: useMiles),
-                      '/${Fmt.unitLabelLower(useMiles: useMiles)}'),
+                  (
+                    'Fastest Split',
+                    Fmt.pace(fastestSplit, useMiles: useMiles),
+                    '/${Fmt.unitLabelLower(useMiles: useMiles)}',
+                  ),
                   ('Max Speed', maxSpeed.toStringAsFixed(1), 'km/h'),
                 ],
               ),
@@ -296,7 +316,6 @@ class _DetailBody extends ConsumerWidget {
       ],
     );
   }
-
 }
 
 /// Full-bleed map with floating back/export buttons and achievement badges.
@@ -462,11 +481,11 @@ class _AchievementBadge extends StatelessWidget {
   }
 
   String _ordinal(int? n) => switch (n) {
-        1 => 'st',
-        2 => 'nd',
-        3 => 'rd',
-        _ => 'th',
-      };
+    1 => 'st',
+    2 => 'nd',
+    3 => 'rd',
+    _ => 'th',
+  };
 }
 
 class _AthleteHeader extends StatelessWidget {
@@ -497,10 +516,7 @@ class _AthleteHeader extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'You',
-                style: AppText.bodyStrong.copyWith(fontSize: 13),
-              ),
+              Text('You', style: AppText.bodyStrong.copyWith(fontSize: 13)),
               const SizedBox(height: 2),
               Row(
                 children: [

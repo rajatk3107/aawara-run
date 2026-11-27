@@ -85,16 +85,14 @@ class PhotoRepository {
     ];
   }
 
-  Stream<List<ActivityPhoto>> watchFor(String activityId) async* {
-    final root = await _root();
-    yield* _forActivity(
-      activityId,
-    ).watch().map((rows) => [for (final r in rows) _map(r, root)]);
-  }
+  Stream<List<ActivityPhoto>> watchFor(String activityId) =>
+      _forActivity(activityId).watch().asyncMap((rows) async {
+        final root = await _root();
+        return [for (final r in rows) _map(r, root)];
+      });
 
   /// Every photo, newest activity first.
-  Stream<List<PhotoWithActivity>> watchAll() async* {
-    final root = await _root();
+  Stream<List<PhotoWithActivity>> watchAll() {
     final query =
         _db.select(_db.activityPhotos).join([
           innerJoin(
@@ -106,16 +104,17 @@ class PhotoRepository {
           OrderingTerm.asc(_db.activityPhotos.sortOrder),
           OrderingTerm.asc(_db.activityPhotos.addedAt),
         ]);
-    yield* query.watch().map(
-      (rows) => [
+    return query.watch().asyncMap((rows) async {
+      final root = await _root();
+      return [
         for (final r in rows)
           PhotoWithActivity(
             photo: _map(r.readTable(_db.activityPhotos), root),
             activityName: r.readTable(_db.activities).name,
             startedAt: r.readTable(_db.activities).startedAt,
           ),
-      ],
-    );
+      ];
+    });
   }
 
   Future<void> delete(String photoId) async {

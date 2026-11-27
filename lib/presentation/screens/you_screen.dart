@@ -9,6 +9,7 @@ import '../../data/repositories/profile_repository.dart';
 import '../../domain/models/activity_details.dart';
 import '../../domain/models/activity_filter.dart';
 import '../../domain/models/sport.dart';
+import '../widgets/photo_grid.dart';
 import '../widgets/activity_list.dart';
 import '../widgets/common.dart';
 import '../widgets/profile_avatar.dart';
@@ -17,7 +18,7 @@ import 'profile_edit_screen.dart';
 import 'settings_screen.dart';
 import 'shoe_edit_screen.dart';
 
-enum _YouSection { activities, shoes }
+enum _YouSection { activities, photos, shoes }
 
 /// You tab: profile header, then your activities or your shoes.
 class YouScreen extends ConsumerStatefulWidget {
@@ -51,26 +52,28 @@ class _YouScreenState extends ConsumerState<YouScreen> {
     required bool selected,
     required List<(T, String)> options,
     required void Function(T value) onPick,
-  }) =>
-      Padding(
-        padding: const EdgeInsets.only(right: AppSpace.sm),
-        child: PopupMenuButton<int>(
-          key: Key(key),
-          color: AppColors.surfaceHigh,
-          onSelected: (i) => onPick(options[i].$1),
-          itemBuilder: (_) => [
-            for (var i = 0; i < options.length; i++)
-              PopupMenuItem(
-                  value: i, child: Text(options[i].$2, style: AppText.body)),
-          ],
-          child: AppChip(label: label, selected: selected, trailing: '▾'),
-        ),
-      );
+  }) => Padding(
+    padding: const EdgeInsets.only(right: AppSpace.sm),
+    child: PopupMenuButton<int>(
+      key: Key(key),
+      color: AppColors.surfaceHigh,
+      onSelected: (i) => onPick(options[i].$1),
+      itemBuilder: (_) => [
+        for (var i = 0; i < options.length; i++)
+          PopupMenuItem(
+            value: i,
+            child: Text(options[i].$2, style: AppText.body),
+          ),
+      ],
+      child: AppChip(label: label, selected: selected, trailing: '▾'),
+    ),
+  );
 
   Widget _filterBar() {
     final rows = ref.watch(activitiesProvider).valueOrNull ?? const [];
-    final sports = {for (final r in rows) SportType.fromId(r.sportType)}.toList()
-      ..sort((a, b) => a.index.compareTo(b.index));
+    final sports = {
+      for (final r in rows) SportType.fromId(r.sportType),
+    }.toList()..sort((a, b) => a.index.compareTo(b.index));
     final f = _filter;
     final useMiles = ref.watch(settingsProvider).valueOrNull?.useMiles ?? false;
     return Column(
@@ -98,7 +101,8 @@ class _YouScreenState extends ConsumerState<YouScreen> {
                   ),
             isDense: true,
           ),
-          onChanged: (q) => setState(() => _filter = _filter.copyWith(query: q)),
+          onChanged: (q) =>
+              setState(() => _filter = _filter.copyWith(query: q)),
         ),
         const SizedBox(height: AppSpace.sm),
         SingleChildScrollView(
@@ -113,9 +117,11 @@ class _YouScreenState extends ConsumerState<YouScreen> {
                   (null, 'All sports'),
                   for (final sp in sports) (sp, sp.label),
                 ],
-                onPick: (v) => setState(() => _filter = v == null
-                    ? _filter.copyWith(clearSport: true)
-                    : _filter.copyWith(sport: v)),
+                onPick: (v) => setState(
+                  () => _filter = v == null
+                      ? _filter.copyWith(clearSport: true)
+                      : _filter.copyWith(sport: v),
+                ),
               ),
               _menuChip<DistanceBand>(
                 key: 'filter-distance',
@@ -133,7 +139,8 @@ class _YouScreenState extends ConsumerState<YouScreen> {
                 label: f.date.label,
                 selected: f.date != DateWindow.any,
                 options: [for (final w in DateWindow.values) (w, w.label)],
-                onPick: (v) => setState(() => _filter = _filter.copyWith(date: v)),
+                onPick: (v) =>
+                    setState(() => _filter = _filter.copyWith(date: v)),
               ),
               _menuChip<ActivityTag?>(
                 key: 'filter-tag',
@@ -143,9 +150,11 @@ class _YouScreenState extends ConsumerState<YouScreen> {
                   (null, 'Any tag'),
                   for (final t in ActivityTag.values) (t, t.label),
                 ],
-                onPick: (v) => setState(() => _filter = v == null
-                    ? _filter.copyWith(clearTag: true)
-                    : _filter.copyWith(tag: v)),
+                onPick: (v) => setState(
+                  () => _filter = v == null
+                      ? _filter.copyWith(clearTag: true)
+                      : _filter.copyWith(tag: v),
+                ),
               ),
             ],
           ),
@@ -159,8 +168,10 @@ class _YouScreenState extends ConsumerState<YouScreen> {
     final profile = ref.watch(profileProvider).valueOrNull ?? const Profile();
     final activities = ref.watch(activitiesProvider).valueOrNull ?? const [];
     final useMiles = ref.watch(settingsProvider).valueOrNull?.useMiles ?? false;
-    final totalMeters =
-        activities.fold<double>(0, (sum, a) => sum + a.distanceMeters);
+    final totalMeters = activities.fold<double>(
+      0,
+      (sum, a) => sum + a.distanceMeters,
+    );
     final count = activities.length;
 
     return SafeArea(
@@ -169,7 +180,11 @@ class _YouScreenState extends ConsumerState<YouScreen> {
         slivers: [
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(
-                AppSpace.lg, AppSpace.md, AppSpace.sm, AppSpace.lg),
+              AppSpace.lg,
+              AppSpace.md,
+              AppSpace.sm,
+              AppSpace.lg,
+            ),
             sliver: SliverToBoxAdapter(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -180,11 +195,14 @@ class _YouScreenState extends ConsumerState<YouScreen> {
                       const Spacer(),
                       IconButton(
                         tooltip: 'Settings',
-                        icon: const Icon(Icons.settings_outlined,
-                            color: AppColors.textSecondary),
+                        icon: const Icon(
+                          Icons.settings_outlined,
+                          color: AppColors.textSecondary,
+                        ),
                         onPressed: () => Navigator.of(context).push(
                           MaterialPageRoute(
-                              builder: (_) => const SettingsScreen()),
+                            builder: (_) => const SettingsScreen(),
+                          ),
                         ),
                       ),
                     ],
@@ -198,10 +216,12 @@ class _YouScreenState extends ConsumerState<YouScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(profile.displayName,
-                                style: AppText.title.copyWith(fontSize: 24),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis),
+                            Text(
+                              profile.displayName,
+                              style: AppText.title.copyWith(fontSize: 24),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                             const SizedBox(height: 4),
                             Text(
                               '$count ${count == 1 ? 'activity' : 'activities'}'
@@ -223,7 +243,8 @@ class _YouScreenState extends ConsumerState<YouScreen> {
                       height: 44,
                       onPressed: () => Navigator.of(context).push(
                         MaterialPageRoute(
-                            builder: (_) => const ProfileEditScreen()),
+                          builder: (_) => const ProfileEditScreen(),
+                        ),
                       ),
                     ),
                   ),
@@ -234,10 +255,17 @@ class _YouScreenState extends ConsumerState<YouScreen> {
                       showSelectedIcon: false,
                       segments: const [
                         ButtonSegment(
-                            value: _YouSection.activities,
-                            label: Text('Activities')),
+                          value: _YouSection.activities,
+                          label: Text('Activities'),
+                        ),
                         ButtonSegment(
-                            value: _YouSection.shoes, label: Text('Shoes')),
+                          value: _YouSection.photos,
+                          label: Text('Photos'),
+                        ),
+                        ButtonSegment(
+                          value: _YouSection.shoes,
+                          label: Text('Shoes'),
+                        ),
                       ],
                       selected: {_section},
                       onSelectionChanged: (s) =>
@@ -254,7 +282,8 @@ class _YouScreenState extends ConsumerState<YouScreen> {
                               : AppColors.textPrimary,
                         ),
                         side: const WidgetStatePropertyAll(
-                            BorderSide(color: AppColors.hairline)),
+                          BorderSide(color: AppColors.hairline),
+                        ),
                       ),
                     ),
                   ),
@@ -265,7 +294,11 @@ class _YouScreenState extends ConsumerState<YouScreen> {
           if (_section == _YouSection.activities) ...[
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(
-                  AppSpace.lg, 0, AppSpace.lg, AppSpace.md),
+                AppSpace.lg,
+                0,
+                AppSpace.lg,
+                AppSpace.md,
+              ),
               sliver: SliverToBoxAdapter(
                 child: GhostButton(
                   label: 'Add manual activity',
@@ -273,18 +306,25 @@ class _YouScreenState extends ConsumerState<YouScreen> {
                   height: 44,
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute(
-                        builder: (_) => const ManualActivityScreen()),
+                      builder: (_) => const ManualActivityScreen(),
+                    ),
                   ),
                 ),
               ),
             ),
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(
-                  AppSpace.lg, 0, AppSpace.lg, AppSpace.md),
+                AppSpace.lg,
+                0,
+                AppSpace.lg,
+                AppSpace.md,
+              ),
               sliver: SliverToBoxAdapter(child: _filterBar()),
             ),
             ActivityListSliver(filter: _filter, onClearFilters: _clearFilters),
-          ] else
+          ] else if (_section == _YouSection.photos)
+            const PhotoGridSliver()
+          else
             const _ShoesSliver(),
           const SliverToBoxAdapter(child: SizedBox(height: AppSpace.xxl)),
         ],
@@ -303,9 +343,9 @@ class _ShoesSliver extends ConsumerWidget {
     final active = shoes.where((s) => !s.isRetired).toList();
     final retired = shoes.where((s) => s.isRetired).toList();
 
-    void edit([GearWithDistance? shoe]) => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => ShoeEditScreen(shoe: shoe?.gear)),
-        );
+    void edit([GearWithDistance? shoe]) => Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => ShoeEditScreen(shoe: shoe?.gear)));
 
     return SliverPadding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
@@ -332,15 +372,22 @@ class _ShoesSliver extends ConsumerWidget {
           ),
           if (retired.isNotEmpty)
             Theme(
-              data: Theme.of(context)
-                  .copyWith(dividerColor: Colors.transparent),
+              data: Theme.of(
+                context,
+              ).copyWith(dividerColor: Colors.transparent),
               child: ExpansionTile(
                 tilePadding: EdgeInsets.zero,
-                title: Text('Retired (${retired.length})',
-                    style: AppText.bodyStrong),
+                title: Text(
+                  'Retired (${retired.length})',
+                  style: AppText.bodyStrong,
+                ),
                 children: [
                   for (final s in retired) ...[
-                    _ShoeCard(shoe: s, useMiles: useMiles, onTap: () => edit(s)),
+                    _ShoeCard(
+                      shoe: s,
+                      useMiles: useMiles,
+                      onTap: () => edit(s),
+                    ),
                     const SizedBox(height: AppSpace.md),
                   ],
                 ],
@@ -366,13 +413,14 @@ class _ShoeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final g = shoe.gear;
-    final subtitle = [g.brand, g.model]
-        .whereType<String>()
-        .where((s) => s.trim().isNotEmpty)
-        .join(' · ');
+    final subtitle = [
+      g.brand,
+      g.model,
+    ].whereType<String>().where((s) => s.trim().isNotEmpty).join(' · ');
     final unit = Fmt.unitLabelLower(useMiles: useMiles);
-    final progress =
-        g.alertMeters <= 0 ? 0.0 : (shoe.totalMeters / g.alertMeters);
+    final progress = g.alertMeters <= 0
+        ? 0.0
+        : (shoe.totalMeters / g.alertMeters);
 
     return AppCard(
       onTap: onTap,
@@ -385,19 +433,26 @@ class _ShoeCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(children: [
-                      Flexible(
-                        child: Text(g.name,
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            g.name,
                             style: AppText.bodyStrong,
-                            overflow: TextOverflow.ellipsis),
-                      ),
-                      if (g.isDefault) ...[
-                        const SizedBox(width: AppSpace.sm),
-                        Text('DEFAULT',
-                            style: AppText.label
-                                .copyWith(color: AppColors.lime)),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (g.isDefault) ...[
+                          const SizedBox(width: AppSpace.sm),
+                          Text(
+                            'DEFAULT',
+                            style: AppText.label.copyWith(
+                              color: AppColors.lime,
+                            ),
+                          ),
+                        ],
                       ],
-                    ]),
+                    ),
                     if (subtitle.isNotEmpty)
                       Text(subtitle, style: AppText.caption),
                   ],
@@ -424,16 +479,21 @@ class _ShoeCard extends StatelessWidget {
               const Spacer(),
               if (shoe.alertReached)
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.warning.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(AppRadius.pill),
                   ),
-                  child: Text('Replace soon',
-                      style: AppText.caption.copyWith(
-                          color: AppColors.warning,
-                          fontWeight: FontWeight.w700)),
+                  child: Text(
+                    'Replace soon',
+                    style: AppText.caption.copyWith(
+                      color: AppColors.warning,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
             ],
           ),

@@ -14,6 +14,7 @@ import '../../domain/models/distances.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/database/app_database.dart';
+import '../widgets/photo_strip.dart';
 import '../widgets/common.dart';
 import '../widgets/goal_sheet.dart';
 import '../widgets/route_map.dart';
@@ -104,8 +105,10 @@ class HomeScreen extends ConsumerWidget {
             error: (e, _) => SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.all(AppSpace.lg),
-                child: Text('Could not load activities: $e',
-                    style: AppText.caption),
+                child: Text(
+                  'Could not load activities: $e',
+                  style: AppText.caption,
+                ),
               ),
             ),
           ),
@@ -129,9 +132,11 @@ class _ProgressCards extends ConsumerWidget {
     final now = ref.watch(clockProvider)();
     final goals = ref.watch(goalsProvider).valueOrNull ?? const [];
     final streak = ProgressEngine.streakWeeks(facts, now: now);
-    final thisWeekDone = facts.any((f) =>
-        !f.startedAt.isBefore(ProgressEngine.mondayOf(now)) &&
-        !f.startedAt.isAfter(now));
+    final thisWeekDone = facts.any(
+      (f) =>
+          !f.startedAt.isBefore(ProgressEngine.mondayOf(now)) &&
+          !f.startedAt.isAfter(now),
+    );
     void openProgress() =>
         ref.read(selectedTabProvider.notifier).state = AppTab.progress;
 
@@ -144,8 +149,11 @@ class _ProgressCards extends ConsumerWidget {
             onTap: openProgress,
             child: Row(
               children: [
-                const Icon(Icons.local_fire_department_rounded,
-                    color: AppColors.lime, size: 22),
+                const Icon(
+                  Icons.local_fire_department_rounded,
+                  color: AppColors.lime,
+                  size: 22,
+                ),
                 const SizedBox(width: AppSpace.md),
                 Expanded(
                   child: Column(
@@ -156,15 +164,17 @@ class _ProgressCards extends ConsumerWidget {
                         streak == 0
                             ? 'Get out this week to start one.'
                             : thisWeekDone
-                                ? 'This week is done. Keep it going.'
-                                : 'Get out this week to keep it alive.',
+                            ? 'This week is done. Keep it going.'
+                            : 'Get out this week to keep it alive.',
                         style: AppText.caption,
                       ),
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right_rounded,
-                    color: AppColors.textTertiary),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: AppColors.textTertiary,
+                ),
               ],
             ),
           ),
@@ -173,8 +183,11 @@ class _ProgressCards extends ConsumerWidget {
             GoalCard(
               key: const Key('home-goal'),
               goal: goals.first,
-              progress:
-                  ProgressEngine.goalProgress(goals.first, facts, now: now),
+              progress: ProgressEngine.goalProgress(
+                goals.first,
+                facts,
+                now: now,
+              ),
               useMiles: useMiles,
               onTap: openProgress,
             ),
@@ -328,9 +341,9 @@ class _RecoveryBanner extends ConsumerWidget {
     ref.invalidate(activitiesProvider);
 
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Recovered run saved')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Recovered run saved')));
   }
 }
 
@@ -382,16 +395,19 @@ class _Header extends StatelessWidget {
                 shape: BoxShape.circle,
                 border: Border.all(color: AppColors.hairline),
               ),
-              child: const Icon(Icons.add_rounded,
-                  size: 20, color: AppColors.textPrimary),
+              child: const Icon(
+                Icons.add_rounded,
+                size: 20,
+                color: AppColors.textPrimary,
+              ),
             ),
           ),
         ),
         const SizedBox(width: AppSpace.sm),
         GestureDetector(
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const SettingsScreen()),
-          ),
+          onTap: () => Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (_) => const SettingsScreen())),
           child: Container(
             width: 40,
             height: 40,
@@ -538,8 +554,8 @@ class _DayBar extends StatelessWidget {
                   color: isToday
                       ? AppColors.lime
                       : (fraction > 0
-                          ? AppColors.lime.withValues(alpha: 0.32)
-                          : AppColors.chartTrack),
+                            ? AppColors.lime.withValues(alpha: 0.32)
+                            : AppColors.chartTrack),
                   borderRadius: BorderRadius.circular(4),
                 ),
               ),
@@ -668,7 +684,7 @@ extension on _QuickStartCard {
 
     final message = outcome == StartOutcome.permissionDenied
         ? 'Location permission is required to record a run. '
-            'Enable it in Settings > Apps > Aawara Run > Permissions.'
+              'Enable it in Settings > Apps > Aawara Run > Permissions.'
         : 'Location services are turned off. Turn on Location to record a run.';
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -801,6 +817,30 @@ class _MiniRoute extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final photo = ref
+        .watch(activityPhotosProvider(activityId))
+        .valueOrNull
+        ?.firstOrNull;
+    final route = _route(ref);
+    if (photo == null) return route;
+    return Row(
+      children: [
+        Expanded(child: route),
+        const SizedBox(width: AppSpace.sm),
+        SizedBox(
+          key: const Key('feed-photo'),
+          width: 96,
+          height: 96,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            child: PhotoImage(photo.path, cacheWidth: 300),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _route(WidgetRef ref) {
     final points = ref.watch(activityTrackProvider(activityId));
     return points.when(
       data: (track) => RouteMap(
@@ -841,15 +881,9 @@ class _EmptyPrevious extends StatelessWidget {
             size: 26,
           ),
           const SizedBox(height: AppSpace.md),
-          Text(
-            'No runs yet',
-            style: AppText.bodyStrong.copyWith(fontSize: 14),
-          ),
+          Text('No runs yet', style: AppText.bodyStrong.copyWith(fontSize: 14)),
           const SizedBox(height: 4),
-          Text(
-            'Your first run will appear here.',
-            style: AppText.caption,
-          ),
+          Text('Your first run will appear here.', style: AppText.caption),
         ],
       ),
     );
