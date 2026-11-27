@@ -17,6 +17,10 @@ class SettingsRepository {
   static const _kOnboarded = 'onboarded';
   static const _kMapStyle = 'map_style';
   static const _kUseOnlineMaps = 'use_online_maps';
+  static const _kAutoPauseRun = 'auto_pause_run';
+  static const _kAutoPauseRide = 'auto_pause_ride';
+  static const _kAudioCueInterval = 'audio_cue_interval';
+  static const _kAnnounceStatus = 'announce_status';
 
   Future<Map<String, String>> _all() async {
     final rows = await _db.select(_db.userSettings).get();
@@ -49,6 +53,11 @@ class SettingsRepository {
         orElse: () => MapStyle.dark,
       ),
       useOnlineMaps: map[_kUseOnlineMaps] != 'false',
+      autoPauseRun: map[_kAutoPauseRun] == 'true',
+      autoPauseRide: map[_kAutoPauseRide] != 'false',
+      audioCueIntervalMeters:
+          double.tryParse(map[_kAudioCueInterval] ?? '') ?? 1000,
+      announceStatus: map[_kAnnounceStatus] != 'false',
     );
   }
 
@@ -67,6 +76,11 @@ class SettingsRepository {
     );
     await _set(_kMapStyle, settings.mapStyle.name);
     await _set(_kUseOnlineMaps, settings.useOnlineMaps.toString());
+    await _set(_kAutoPauseRun, settings.autoPauseRun.toString());
+    await _set(_kAutoPauseRide, settings.autoPauseRide.toString());
+    await _set(
+        _kAudioCueInterval, settings.audioCueIntervalMeters.toString());
+    await _set(_kAnnounceStatus, settings.announceStatus.toString());
   }
 
   Future<bool> isOnboarded() async {

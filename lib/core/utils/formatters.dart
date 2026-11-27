@@ -56,7 +56,7 @@ class Fmt {
   }
 
   /// `742` — calories estimate from distance and moving time.
-  static int calories(double meters, Duration moving) {
+  static int calories(double meters, Duration moving, {double weightKg = 70}) {
     final km = meters / 1000.0;
     final hours = moving.inSeconds / 3600.0;
     if (km <= 0 || hours <= 0) return 0;
@@ -71,7 +71,7 @@ class Fmt {
                 : speedKmh < 14
                     ? 11.8
                     : 12.8;
-    return (met * 70 * hours).round();
+    return (met * weightKg * hours).round();
   }
 
   /// `Wed, Oct 24` style date.

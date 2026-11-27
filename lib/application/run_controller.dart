@@ -82,6 +82,10 @@ class RunSettings {
     this.customPrDistances = const [],
     this.mapStyle = MapStyle.dark,
     this.useOnlineMaps = true,
+    this.autoPauseRun = false,
+    this.autoPauseRide = true,
+    this.audioCueIntervalMeters = 1000,
+    this.announceStatus = true,
   });
 
   final bool useMiles;
@@ -97,6 +101,18 @@ class RunSettings {
   /// When false the map always uses the offline coordinate renderer.
   final bool useOnlineMaps;
 
+  /// Pause automatically when you stop (runs, walks, hikes).
+  final bool autoPauseRun;
+
+  /// Pause automatically when you stop (rides).
+  final bool autoPauseRide;
+
+  /// Spoken distance cue every N metres; 0 turns cues off.
+  final double audioCueIntervalMeters;
+
+  /// Speak start / pause / resume / finish.
+  final bool announceStatus;
+
   RunSettings copyWith({
     bool? useMiles,
     bool? autoLoopDetection,
@@ -106,6 +122,10 @@ class RunSettings {
     List<double>? customPrDistances,
     MapStyle? mapStyle,
     bool? useOnlineMaps,
+    bool? autoPauseRun,
+    bool? autoPauseRide,
+    double? audioCueIntervalMeters,
+    bool? announceStatus,
   }) {
     return RunSettings(
       useMiles: useMiles ?? this.useMiles,
@@ -117,6 +137,11 @@ class RunSettings {
       customPrDistances: customPrDistances ?? this.customPrDistances,
       mapStyle: mapStyle ?? this.mapStyle,
       useOnlineMaps: useOnlineMaps ?? this.useOnlineMaps,
+      autoPauseRun: autoPauseRun ?? this.autoPauseRun,
+      autoPauseRide: autoPauseRide ?? this.autoPauseRide,
+      audioCueIntervalMeters:
+          audioCueIntervalMeters ?? this.audioCueIntervalMeters,
+      announceStatus: announceStatus ?? this.announceStatus,
     );
   }
 }
