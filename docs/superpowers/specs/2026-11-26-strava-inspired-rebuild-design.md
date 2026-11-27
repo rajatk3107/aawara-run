@@ -113,7 +113,7 @@ Aawara Run is an offline-first GPS running tracker (Flutter, Riverpod, Drift). R
 
 ## Phases (one plan each, each ships working software)
 1. **Foundation and shell:** schema v3 (sport, details, gear), domain sport types, gear and profile repositories, five-tab shell, Maps heatmap, You tab with profile and shoes.
-2. **Tracker:** record screen redesign, auto-pause, audio cue options, Save/Edit screen, discard flow, manual activity, crop.
-3. **Records and Progress:** PR ladder, Best Efforts screen, results deltas, matched runs, Progress tab (charts, streaks, training log, goals), Home cards.
+2. **Tracker:** record screen redesign, auto-pause, audio cue options, Save/Edit screen, discard flow, manual activity. (Crop moved to Phase 3, because it needs the records rebuild.)
+3. **Records and Progress:** records rebuild and crop, PR ladder, Best Efforts screen, results deltas, matched runs, Progress tab (charts, streaks, training log, goals), Home cards.
 4. **Sharing:** card renderer and templates, photo background composer, share targets (Instagram Stories intent, gallery, share sheet), monthly recap story and share, PR share.
 5. **Polish:** activity search and filters, settings reorganisation, README update, end-to-end check on device.
