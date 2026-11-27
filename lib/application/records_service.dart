@@ -3,6 +3,7 @@ import '../data/repositories/pr_repository.dart';
 import '../domain/engines/pr_engine.dart';
 import '../domain/engines/track_builder.dart';
 import '../domain/models/activity.dart';
+import '../domain/models/activity_details.dart';
 import '../domain/models/distances.dart';
 import '../domain/models/sport.dart';
 
@@ -69,6 +70,32 @@ class RecordsService {
       await activities.setNewPrCount(a.id, improved.length);
     }
     return replayed;
+  }
+
+  /// Deletes an activity. If it counted toward records, they're rebuilt so
+  /// a PR it held falls back to the next-best effort.
+  Future<void> deleteActivity(String id,
+      {List<double> customDistances = const []}) async {
+    final row = await activities.activityById(id);
+    await activities.delete(id);
+    if (row != null &&
+        !row.isManual &&
+        SportType.fromId(row.sportType).countsTowardRunRecords) {
+      await rebuildAll(customDistances: customDistances);
+    }
+  }
+
+  /// Saves edited details. Records are rebuilt when the sport change moves
+  /// the activity into or out of run records (say, a run marked as a ride).
+  Future<void> updateDetails(String id, ActivityDetails details,
+      {List<double> customDistances = const []}) async {
+    final before = await activities.detailsFor(id);
+    await activities.updateDetails(id, details);
+    if (before != null &&
+        before.sport.countsTowardRunRecords !=
+            details.sport.countsTowardRunRecords) {
+      await rebuildAll(customDistances: customDistances);
+    }
   }
 
   static List<PrDistance> _distances(List<double> custom) {

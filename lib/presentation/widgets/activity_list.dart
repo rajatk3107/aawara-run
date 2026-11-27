@@ -236,7 +236,16 @@ class _MenuButton extends ConsumerWidget {
             }
           case 'delete':
             final ok = await _confirmDelete(context);
-            if (ok == true) await repo.delete(activity.id);
+            if (ok == true) {
+              await ref.read(recordsServiceProvider).deleteActivity(
+                    activity.id,
+                    customDistances: ref
+                            .read(settingsProvider)
+                            .valueOrNull
+                            ?.customPrDistances ??
+                        const [],
+                  );
+            }
         }
       },
       itemBuilder: (context) => const [

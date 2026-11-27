@@ -115,9 +115,12 @@ class _SaveActivityScreenState extends ConsumerState<SaveActivityScreen> {
     final id = widget.activityId;
     if (id != null) {
       final d = _details;
-      await ref.read(activityRepositoryProvider).updateDetails(
+      await ref.read(recordsServiceProvider).updateDetails(
             id,
             d.name.isEmpty ? d.copyWith(name: defaultActivityName(d.sport, DateTime.now())) : d,
+            customDistances:
+                ref.read(settingsProvider).valueOrNull?.customPrDistances ??
+                    const [],
           );
       ref.invalidate(activityProvider(id));
       _leaving = true;

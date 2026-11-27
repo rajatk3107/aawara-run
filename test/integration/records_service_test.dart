@@ -120,4 +120,34 @@ void main() {
     expect(await service.rebuildAll(), 0);
     expect(await prs.all(), isEmpty);
   });
+
+  test('deleting the run that holds a PR falls back to the next best',
+      () async {
+    final sim = SimRoute(startLat: 12.9716, startLon: 77.5946);
+    final slow = await record(sim.straight(
+        meters: 1200, paceSecondsPerKm: 330, startAt: DateTime(2026, 11, 1, 7)));
+    final fast = await record(sim.straight(
+        meters: 1200, paceSecondsPerKm: 300, startAt: DateTime(2026, 11, 8, 7)));
+    Future<String> holderOf1K() async =>
+        (await prs.all()).firstWhere((p) => p.label == '1K').activityId;
+    expect(await holderOf1K(), fast);
+
+    await service.deleteActivity(fast);
+
+    expect(await activities.activityById(fast), isNull);
+    expect(await holderOf1K(), slow);
+  });
+
+  test('changing a run to a ride removes its records', () async {
+    final sim = SimRoute(startLat: 12.9716, startLon: 77.5946);
+    final id = await record(sim.straight(meters: 1200, paceSecondsPerKm: 300));
+    expect(await prs.all(), isNotEmpty);
+
+    final details = (await activities.detailsFor(id))!;
+    await service.updateDetails(id, details.copyWith(sport: SportType.ride));
+
+    expect((await activities.detailsFor(id))!.sport, SportType.ride);
+    expect(await prs.all(), isEmpty);
+    expect(await activities.bestEffortsFor(id), isEmpty);
+  });
 }
