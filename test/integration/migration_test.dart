@@ -132,10 +132,22 @@ void main() {
       "VALUES ('a1', 0, 12.9, 77.5, 1767254400)",
     );
     final db = AppDatabase.forTesting(schema.newConnection());
-    await verifier.migrateAndValidate(db, 8);
+    await verifier.migrateAndValidate(db, db.schemaVersion);
     final pt = (await db.select(db.gpsPoints).get()).single;
     expect(pt.heartRate, isNull);
     expect((await db.select(db.activities).get()).single.maxHeartRate, isNull);
+    await db.close();
+  });
+
+  test('v8 to v9 adds routes and keeps activities', () async {
+    final schema = await verifier.schemaAt(8);
+    schema.rawDatabase.execute(
+      "INSERT INTO activities (id, name, started_at) VALUES ('a1', 'Run', 1767254400)",
+    );
+    final db = AppDatabase.forTesting(schema.newConnection());
+    await verifier.migrateAndValidate(db, db.schemaVersion);
+    expect((await db.select(db.activities).get()).single.id, 'a1');
+    expect(await db.select(db.routes).get(), isEmpty);
     await db.close();
   });
 }

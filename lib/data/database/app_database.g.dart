@@ -9371,6 +9371,552 @@ class SegmentEffortsCompanion extends UpdateCompanion<SegmentEffortRecord> {
   }
 }
 
+class $RoutesTable extends Routes with TableInfo<$RoutesTable, RouteRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $RoutesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _distanceMetersMeta = const VerificationMeta(
+    'distanceMeters',
+  );
+  @override
+  late final GeneratedColumn<double> distanceMeters = GeneratedColumn<double>(
+    'distance_meters',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _elevationGainMeta = const VerificationMeta(
+    'elevationGain',
+  );
+  @override
+  late final GeneratedColumn<double> elevationGain = GeneratedColumn<double>(
+    'elevation_gain',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _pointsJsonMeta = const VerificationMeta(
+    'pointsJson',
+  );
+  @override
+  late final GeneratedColumn<String> pointsJson = GeneratedColumn<String>(
+    'points_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _elevationsJsonMeta = const VerificationMeta(
+    'elevationsJson',
+  );
+  @override
+  late final GeneratedColumn<String> elevationsJson = GeneratedColumn<String>(
+    'elevations_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sourceActivityIdMeta = const VerificationMeta(
+    'sourceActivityId',
+  );
+  @override
+  late final GeneratedColumn<String> sourceActivityId = GeneratedColumn<String>(
+    'source_activity_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    distanceMeters,
+    elevationGain,
+    pointsJson,
+    elevationsJson,
+    sourceActivityId,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'routes';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<RouteRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('distance_meters')) {
+      context.handle(
+        _distanceMetersMeta,
+        distanceMeters.isAcceptableOrUnknown(
+          data['distance_meters']!,
+          _distanceMetersMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_distanceMetersMeta);
+    }
+    if (data.containsKey('elevation_gain')) {
+      context.handle(
+        _elevationGainMeta,
+        elevationGain.isAcceptableOrUnknown(
+          data['elevation_gain']!,
+          _elevationGainMeta,
+        ),
+      );
+    }
+    if (data.containsKey('points_json')) {
+      context.handle(
+        _pointsJsonMeta,
+        pointsJson.isAcceptableOrUnknown(data['points_json']!, _pointsJsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_pointsJsonMeta);
+    }
+    if (data.containsKey('elevations_json')) {
+      context.handle(
+        _elevationsJsonMeta,
+        elevationsJson.isAcceptableOrUnknown(
+          data['elevations_json']!,
+          _elevationsJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('source_activity_id')) {
+      context.handle(
+        _sourceActivityIdMeta,
+        sourceActivityId.isAcceptableOrUnknown(
+          data['source_activity_id']!,
+          _sourceActivityIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  RouteRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return RouteRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      distanceMeters: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}distance_meters'],
+      )!,
+      elevationGain: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}elevation_gain'],
+      ),
+      pointsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}points_json'],
+      )!,
+      elevationsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}elevations_json'],
+      ),
+      sourceActivityId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_activity_id'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $RoutesTable createAlias(String alias) {
+    return $RoutesTable(attachedDatabase, alias);
+  }
+}
+
+class RouteRow extends DataClass implements Insertable<RouteRow> {
+  final String id;
+  final String name;
+  final double distanceMeters;
+
+  /// Total climb in metres; null when unknown (drawn offline).
+  final double? elevationGain;
+
+  /// `[[lat, lon], …]`, a point about every 10 m.
+  final String pointsJson;
+
+  /// Height per point, when known (routes from activities).
+  final String? elevationsJson;
+  final String? sourceActivityId;
+  final DateTime createdAt;
+  const RouteRow({
+    required this.id,
+    required this.name,
+    required this.distanceMeters,
+    this.elevationGain,
+    required this.pointsJson,
+    this.elevationsJson,
+    this.sourceActivityId,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['distance_meters'] = Variable<double>(distanceMeters);
+    if (!nullToAbsent || elevationGain != null) {
+      map['elevation_gain'] = Variable<double>(elevationGain);
+    }
+    map['points_json'] = Variable<String>(pointsJson);
+    if (!nullToAbsent || elevationsJson != null) {
+      map['elevations_json'] = Variable<String>(elevationsJson);
+    }
+    if (!nullToAbsent || sourceActivityId != null) {
+      map['source_activity_id'] = Variable<String>(sourceActivityId);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  RoutesCompanion toCompanion(bool nullToAbsent) {
+    return RoutesCompanion(
+      id: Value(id),
+      name: Value(name),
+      distanceMeters: Value(distanceMeters),
+      elevationGain: elevationGain == null && nullToAbsent
+          ? const Value.absent()
+          : Value(elevationGain),
+      pointsJson: Value(pointsJson),
+      elevationsJson: elevationsJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(elevationsJson),
+      sourceActivityId: sourceActivityId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sourceActivityId),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory RouteRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return RouteRow(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      distanceMeters: serializer.fromJson<double>(json['distanceMeters']),
+      elevationGain: serializer.fromJson<double?>(json['elevationGain']),
+      pointsJson: serializer.fromJson<String>(json['pointsJson']),
+      elevationsJson: serializer.fromJson<String?>(json['elevationsJson']),
+      sourceActivityId: serializer.fromJson<String?>(json['sourceActivityId']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'distanceMeters': serializer.toJson<double>(distanceMeters),
+      'elevationGain': serializer.toJson<double?>(elevationGain),
+      'pointsJson': serializer.toJson<String>(pointsJson),
+      'elevationsJson': serializer.toJson<String?>(elevationsJson),
+      'sourceActivityId': serializer.toJson<String?>(sourceActivityId),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  RouteRow copyWith({
+    String? id,
+    String? name,
+    double? distanceMeters,
+    Value<double?> elevationGain = const Value.absent(),
+    String? pointsJson,
+    Value<String?> elevationsJson = const Value.absent(),
+    Value<String?> sourceActivityId = const Value.absent(),
+    DateTime? createdAt,
+  }) => RouteRow(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    distanceMeters: distanceMeters ?? this.distanceMeters,
+    elevationGain: elevationGain.present
+        ? elevationGain.value
+        : this.elevationGain,
+    pointsJson: pointsJson ?? this.pointsJson,
+    elevationsJson: elevationsJson.present
+        ? elevationsJson.value
+        : this.elevationsJson,
+    sourceActivityId: sourceActivityId.present
+        ? sourceActivityId.value
+        : this.sourceActivityId,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  RouteRow copyWithCompanion(RoutesCompanion data) {
+    return RouteRow(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      distanceMeters: data.distanceMeters.present
+          ? data.distanceMeters.value
+          : this.distanceMeters,
+      elevationGain: data.elevationGain.present
+          ? data.elevationGain.value
+          : this.elevationGain,
+      pointsJson: data.pointsJson.present
+          ? data.pointsJson.value
+          : this.pointsJson,
+      elevationsJson: data.elevationsJson.present
+          ? data.elevationsJson.value
+          : this.elevationsJson,
+      sourceActivityId: data.sourceActivityId.present
+          ? data.sourceActivityId.value
+          : this.sourceActivityId,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RouteRow(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('distanceMeters: $distanceMeters, ')
+          ..write('elevationGain: $elevationGain, ')
+          ..write('pointsJson: $pointsJson, ')
+          ..write('elevationsJson: $elevationsJson, ')
+          ..write('sourceActivityId: $sourceActivityId, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    distanceMeters,
+    elevationGain,
+    pointsJson,
+    elevationsJson,
+    sourceActivityId,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is RouteRow &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.distanceMeters == this.distanceMeters &&
+          other.elevationGain == this.elevationGain &&
+          other.pointsJson == this.pointsJson &&
+          other.elevationsJson == this.elevationsJson &&
+          other.sourceActivityId == this.sourceActivityId &&
+          other.createdAt == this.createdAt);
+}
+
+class RoutesCompanion extends UpdateCompanion<RouteRow> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<double> distanceMeters;
+  final Value<double?> elevationGain;
+  final Value<String> pointsJson;
+  final Value<String?> elevationsJson;
+  final Value<String?> sourceActivityId;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const RoutesCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.distanceMeters = const Value.absent(),
+    this.elevationGain = const Value.absent(),
+    this.pointsJson = const Value.absent(),
+    this.elevationsJson = const Value.absent(),
+    this.sourceActivityId = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  RoutesCompanion.insert({
+    required String id,
+    required String name,
+    required double distanceMeters,
+    this.elevationGain = const Value.absent(),
+    required String pointsJson,
+    this.elevationsJson = const Value.absent(),
+    this.sourceActivityId = const Value.absent(),
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       distanceMeters = Value(distanceMeters),
+       pointsJson = Value(pointsJson),
+       createdAt = Value(createdAt);
+  static Insertable<RouteRow> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<double>? distanceMeters,
+    Expression<double>? elevationGain,
+    Expression<String>? pointsJson,
+    Expression<String>? elevationsJson,
+    Expression<String>? sourceActivityId,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (distanceMeters != null) 'distance_meters': distanceMeters,
+      if (elevationGain != null) 'elevation_gain': elevationGain,
+      if (pointsJson != null) 'points_json': pointsJson,
+      if (elevationsJson != null) 'elevations_json': elevationsJson,
+      if (sourceActivityId != null) 'source_activity_id': sourceActivityId,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  RoutesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<double>? distanceMeters,
+    Value<double?>? elevationGain,
+    Value<String>? pointsJson,
+    Value<String?>? elevationsJson,
+    Value<String?>? sourceActivityId,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return RoutesCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      distanceMeters: distanceMeters ?? this.distanceMeters,
+      elevationGain: elevationGain ?? this.elevationGain,
+      pointsJson: pointsJson ?? this.pointsJson,
+      elevationsJson: elevationsJson ?? this.elevationsJson,
+      sourceActivityId: sourceActivityId ?? this.sourceActivityId,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (distanceMeters.present) {
+      map['distance_meters'] = Variable<double>(distanceMeters.value);
+    }
+    if (elevationGain.present) {
+      map['elevation_gain'] = Variable<double>(elevationGain.value);
+    }
+    if (pointsJson.present) {
+      map['points_json'] = Variable<String>(pointsJson.value);
+    }
+    if (elevationsJson.present) {
+      map['elevations_json'] = Variable<String>(elevationsJson.value);
+    }
+    if (sourceActivityId.present) {
+      map['source_activity_id'] = Variable<String>(sourceActivityId.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RoutesCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('distanceMeters: $distanceMeters, ')
+          ..write('elevationGain: $elevationGain, ')
+          ..write('pointsJson: $pointsJson, ')
+          ..write('elevationsJson: $elevationsJson, ')
+          ..write('sourceActivityId: $sourceActivityId, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -9391,6 +9937,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ActivityPhotosTable activityPhotos = $ActivityPhotosTable(this);
   late final $SegmentsTable segments = $SegmentsTable(this);
   late final $SegmentEffortsTable segmentEfforts = $SegmentEffortsTable(this);
+  late final $RoutesTable routes = $RoutesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -9410,6 +9957,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     activityPhotos,
     segments,
     segmentEfforts,
+    routes,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -15878,6 +16426,267 @@ typedef $$SegmentEffortsTableProcessedTableManager =
       SegmentEffortRecord,
       PrefetchHooks Function({bool segmentId, bool activityId})
     >;
+typedef $$RoutesTableCreateCompanionBuilder =
+    RoutesCompanion Function({
+      required String id,
+      required String name,
+      required double distanceMeters,
+      Value<double?> elevationGain,
+      required String pointsJson,
+      Value<String?> elevationsJson,
+      Value<String?> sourceActivityId,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$RoutesTableUpdateCompanionBuilder =
+    RoutesCompanion Function({
+      Value<String> id,
+      Value<String> name,
+      Value<double> distanceMeters,
+      Value<double?> elevationGain,
+      Value<String> pointsJson,
+      Value<String?> elevationsJson,
+      Value<String?> sourceActivityId,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+class $$RoutesTableFilterComposer
+    extends Composer<_$AppDatabase, $RoutesTable> {
+  $$RoutesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get distanceMeters => $composableBuilder(
+    column: $table.distanceMeters,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get elevationGain => $composableBuilder(
+    column: $table.elevationGain,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get pointsJson => $composableBuilder(
+    column: $table.pointsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get elevationsJson => $composableBuilder(
+    column: $table.elevationsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceActivityId => $composableBuilder(
+    column: $table.sourceActivityId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$RoutesTableOrderingComposer
+    extends Composer<_$AppDatabase, $RoutesTable> {
+  $$RoutesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get distanceMeters => $composableBuilder(
+    column: $table.distanceMeters,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get elevationGain => $composableBuilder(
+    column: $table.elevationGain,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get pointsJson => $composableBuilder(
+    column: $table.pointsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get elevationsJson => $composableBuilder(
+    column: $table.elevationsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceActivityId => $composableBuilder(
+    column: $table.sourceActivityId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$RoutesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $RoutesTable> {
+  $$RoutesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<double> get distanceMeters => $composableBuilder(
+    column: $table.distanceMeters,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get elevationGain => $composableBuilder(
+    column: $table.elevationGain,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get pointsJson => $composableBuilder(
+    column: $table.pointsJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get elevationsJson => $composableBuilder(
+    column: $table.elevationsJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get sourceActivityId => $composableBuilder(
+    column: $table.sourceActivityId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$RoutesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $RoutesTable,
+          RouteRow,
+          $$RoutesTableFilterComposer,
+          $$RoutesTableOrderingComposer,
+          $$RoutesTableAnnotationComposer,
+          $$RoutesTableCreateCompanionBuilder,
+          $$RoutesTableUpdateCompanionBuilder,
+          (RouteRow, BaseReferences<_$AppDatabase, $RoutesTable, RouteRow>),
+          RouteRow,
+          PrefetchHooks Function()
+        > {
+  $$RoutesTableTableManager(_$AppDatabase db, $RoutesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$RoutesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$RoutesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$RoutesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<double> distanceMeters = const Value.absent(),
+                Value<double?> elevationGain = const Value.absent(),
+                Value<String> pointsJson = const Value.absent(),
+                Value<String?> elevationsJson = const Value.absent(),
+                Value<String?> sourceActivityId = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => RoutesCompanion(
+                id: id,
+                name: name,
+                distanceMeters: distanceMeters,
+                elevationGain: elevationGain,
+                pointsJson: pointsJson,
+                elevationsJson: elevationsJson,
+                sourceActivityId: sourceActivityId,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                required double distanceMeters,
+                Value<double?> elevationGain = const Value.absent(),
+                required String pointsJson,
+                Value<String?> elevationsJson = const Value.absent(),
+                Value<String?> sourceActivityId = const Value.absent(),
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => RoutesCompanion.insert(
+                id: id,
+                name: name,
+                distanceMeters: distanceMeters,
+                elevationGain: elevationGain,
+                pointsJson: pointsJson,
+                elevationsJson: elevationsJson,
+                sourceActivityId: sourceActivityId,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$RoutesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $RoutesTable,
+      RouteRow,
+      $$RoutesTableFilterComposer,
+      $$RoutesTableOrderingComposer,
+      $$RoutesTableAnnotationComposer,
+      $$RoutesTableCreateCompanionBuilder,
+      $$RoutesTableUpdateCompanionBuilder,
+      (RouteRow, BaseReferences<_$AppDatabase, $RoutesTable, RouteRow>),
+      RouteRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -15908,4 +16717,6 @@ class $AppDatabaseManager {
       $$SegmentsTableTableManager(_db, _db.segments);
   $$SegmentEffortsTableTableManager get segmentEfforts =>
       $$SegmentEffortsTableTableManager(_db, _db.segmentEfforts);
+  $$RoutesTableTableManager get routes =>
+      $$RoutesTableTableManager(_db, _db.routes);
 }

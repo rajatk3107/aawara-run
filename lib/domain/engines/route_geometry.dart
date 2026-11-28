@@ -36,6 +36,19 @@ abstract final class RouteGeometry {
     return out;
   }
 
+  /// Indices of the points to keep so consecutive kept points are at
+  /// least [every] metres apart (always keeps both ends).
+  static List<int> thinIndices(List<RoutePoint> points, {double every = 10}) {
+    if (points.length <= 2) return [for (var i = 0; i < points.length; i++) i];
+    final keep = <int>[0];
+    for (var i = 1; i < points.length - 1; i++) {
+      final a = points[keep.last], b = points[i];
+      if (Geo.distance(a.$1, a.$2, b.$1, b.$2) >= every) keep.add(i);
+    }
+    keep.add(points.length - 1);
+    return keep;
+  }
+
   /// Total climb: the sum of every rise between samples.
   static double gain(List<double> elevations) {
     var up = 0.0;

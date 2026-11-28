@@ -23,6 +23,7 @@ part 'app_database.g.dart';
     ActivityPhotos,
     Segments,
     SegmentEfforts,
+    Routes,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -34,7 +35,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.file(File file) : super(NativeDatabase(file));
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -126,6 +127,10 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(gpsPoints, gpsPoints.heartRate);
         await m.addColumn(activities, activities.avgHeartRate);
         await m.addColumn(activities, activities.maxHeartRate);
+      }
+      if (from < 9) {
+        // v9 added saved routes.
+        await m.createTable(routes);
       }
     },
     beforeOpen: (details) async {

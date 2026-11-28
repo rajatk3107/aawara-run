@@ -330,3 +330,26 @@ class SegmentEfforts extends Table {
   RealColumn get startMeters => real()();
   RealColumn get endMeters => real()();
 }
+
+/// A saved route to follow: drawn on the map or taken from an activity
+/// (v9). Not tied to the activity, so deleting it keeps the route.
+@DataClassName('RouteRow')
+class Routes extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  RealColumn get distanceMeters => real()();
+
+  /// Total climb in metres; null when unknown (drawn offline).
+  RealColumn get elevationGain => real().nullable()();
+
+  /// `[[lat, lon], …]`, a point about every 10 m.
+  TextColumn get pointsJson => text()();
+
+  /// Height per point, when known (routes from activities).
+  TextColumn get elevationsJson => text().nullable()();
+  TextColumn get sourceActivityId => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}

@@ -26,6 +26,7 @@ import '../data/repositories/photo_repository.dart';
 import '../data/repositories/plan_repository.dart';
 import '../data/repositories/pr_repository.dart';
 import '../data/repositories/profile_repository.dart';
+import '../data/repositories/route_repository.dart';
 import '../data/repositories/segment_repository.dart';
 import '../data/repositories/settings_repository.dart';
 import '../data/repositories/workout_repository.dart';
@@ -41,6 +42,7 @@ import '../domain/engines/grade_adjust.dart';
 import '../domain/engines/heart_rate.dart';
 import '../domain/engines/pace_zones.dart';
 import '../domain/engines/trophy_engine.dart';
+import '../domain/models/saved_route.dart';
 import '../domain/models/activity.dart';
 import '../domain/models/activity_photo.dart';
 import '../domain/models/activity_track.dart';
@@ -898,4 +900,13 @@ final roadRouterProvider = Provider<RoadRouter>(
 /// Ground height along routes. Overridden in tests.
 final elevationServiceProvider = Provider<ElevationService>(
   (ref) => OpenMeteoElevation(ref.watch(httpClientProvider)),
+);
+
+final routeRepositoryProvider = Provider<RouteRepository>(
+  (ref) => RouteRepository(ref.watch(databaseProvider)),
+);
+
+/// Saved routes, newest first. Invalidate after changing them.
+final routesProvider = FutureProvider<List<SavedRoute>>(
+  (ref) => ref.watch(routeRepositoryProvider).all(),
 );
