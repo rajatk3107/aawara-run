@@ -63,8 +63,9 @@ class WorkoutSession {
   double get stepProgress {
     final s = current?.step;
     if (s == null) return 1;
-    if (s.meters != null)
+    if (s.meters != null) {
       return ((_meters - _startMeters) / s.meters!).clamp(0, 1);
+    }
     final t = s.time?.inMilliseconds ?? 0;
     return t == 0
         ? 1
