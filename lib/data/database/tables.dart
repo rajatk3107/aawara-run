@@ -169,6 +169,12 @@ class Laps extends Table {
   RealColumn get endLon => real()();
   IntColumn get durationMs => integer()();
   RealColumn get elevationGain => real().withDefault(const Constant(0))();
+
+  /// Workout step this lap was (v6), e.g. "Rep 3 of 6 · 400 m".
+  TextColumn get label => text().nullable()();
+  TextColumn get kind => text().nullable()();
+  RealColumn get targetFast => real().nullable()();
+  RealColumn get targetSlow => real().nullable()();
 }
 
 /// Automatically detected and manually recorded loops.

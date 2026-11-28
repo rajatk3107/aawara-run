@@ -6,10 +6,10 @@ enum GpsQuality { good, fair, poor }
 
 extension GpsQualityX on GpsQuality {
   String get label => switch (this) {
-        GpsQuality.good => 'GOOD',
-        GpsQuality.fair => 'FAIR',
-        GpsQuality.poor => 'POOR',
-      };
+    GpsQuality.good => 'GOOD',
+    GpsQuality.fair => 'FAIR',
+    GpsQuality.poor => 'POOR',
+  };
 }
 
 /// A fixed-distance split (every 1 km or every 1 mile).
@@ -104,6 +104,10 @@ class Lap {
     required this.endLon,
     required this.duration,
     required this.elevationGain,
+    this.label,
+    this.kind,
+    this.targetFast,
+    this.targetSlow,
   });
 
   final int index;
@@ -117,6 +121,17 @@ class Lap {
   final double endLon;
   final Duration duration;
   final double elevationGain;
+
+  /// Workout step this lap was, e.g. "Rep 3 of 6 · 400 m"; null for a
+  /// lap pressed by hand.
+  final String? label;
+
+  /// `warmup`, `work`, `recover` or `cooldown` for workout laps.
+  final String? kind;
+
+  /// The step's pace target (seconds per km), when it had one.
+  final double? targetFast;
+  final double? targetSlow;
 
   double get distanceMeters => endMeters - startMeters;
 
@@ -194,8 +209,7 @@ class PersonalRecord {
   /// Where inside the source activity the effort began.
   final double startMetersInActivity;
 
-  double get paceSecondsPerKm =>
-      bestSeconds / (distanceMeters / 1000.0);
+  double get paceSecondsPerKm => bestSeconds / (distanceMeters / 1000.0);
 
   int? get improvementSeconds {
     final prev = previousBestSeconds;
@@ -331,20 +345,20 @@ class ActivitySummary {
   }
 
   static ActivitySummary empty() => const ActivitySummary(
-        distanceMeters: 0,
-        elapsed: Duration.zero,
-        moving: Duration.zero,
-        elevationGain: 0,
-        avgPaceSecondsPerKm: 0,
-        bestPaceSecondsPerKm: 0,
-        avgSpeedKmh: 0,
-        calories: 0,
-        loopCount: 0,
-        milestoneCount: 0,
-        newPrCount: 0,
-        pointCount: 0,
-        avgAccuracy: 0,
-      );
+    distanceMeters: 0,
+    elapsed: Duration.zero,
+    moving: Duration.zero,
+    elevationGain: 0,
+    avgPaceSecondsPerKm: 0,
+    bestPaceSecondsPerKm: 0,
+    avgSpeedKmh: 0,
+    calories: 0,
+    loopCount: 0,
+    milestoneCount: 0,
+    newPrCount: 0,
+    pointCount: 0,
+    avgAccuracy: 0,
+  );
 }
 
 /// Snapshot of the live tracking state consumed by the UI.
@@ -370,6 +384,7 @@ class LiveStats {
     required this.track,
     this.isAutoPaused = false,
     this.sport = SportType.run,
+    this.workout,
   });
 
   final double distanceMeters;
@@ -394,27 +409,67 @@ class LiveStats {
   /// Paused by auto-pause (implies [isPaused]).
   final bool isAutoPaused;
 
+  /// Where the running workout is; null without one.
+  final WorkoutStatus? workout;
+
   /// The sport being recorded; ride-type sports show speed.
   final SportType sport;
 
   static LiveStats idle() => const LiveStats(
-        distanceMeters: 0,
-        elapsed: Duration.zero,
-        moving: Duration.zero,
-        currentPaceSecondsPerKm: 0,
-        avgPaceSecondsPerKm: 0,
-        currentSpeedKmh: 0,
-        elevationGain: 0,
-        accuracy: 0,
-        quality: GpsQuality.poor,
-        pointCount: 0,
-        isPaused: false,
-        isRecording: false,
-        currentSplitMeters: 0,
-        nextMilestoneMeters: 1000,
-        nextMilestoneLabel: '1K',
-        loopCount: 0,
-        lapCount: 0,
-        track: [],
-      );
+    distanceMeters: 0,
+    elapsed: Duration.zero,
+    moving: Duration.zero,
+    currentPaceSecondsPerKm: 0,
+    avgPaceSecondsPerKm: 0,
+    currentSpeedKmh: 0,
+    elevationGain: 0,
+    accuracy: 0,
+    quality: GpsQuality.poor,
+    pointCount: 0,
+    isPaused: false,
+    isRecording: false,
+    currentSplitMeters: 0,
+    nextMilestoneMeters: 1000,
+    nextMilestoneLabel: '1K',
+    loopCount: 0,
+    lapCount: 0,
+    track: [],
+  );
+}
+
+/// The live state of a structured workout, for the Record screen.
+class WorkoutStatus {
+  const WorkoutStatus({
+    required this.name,
+    required this.label,
+    required this.kind,
+    required this.amount,
+    required this.remainingMeters,
+    required this.remainingTime,
+    required this.isDistance,
+    required this.progress,
+    required this.step,
+    required this.steps,
+    this.target,
+    this.done = false,
+  });
+
+  final String name;
+
+  /// "Warm-up", "Rep 3 of 6", "Recover", "Cool-down".
+  final String label;
+  final String kind;
+
+  /// "400 m", "10 min".
+  final String amount;
+  final double remainingMeters;
+  final Duration remainingTime;
+  final bool isDistance;
+  final double progress;
+
+  /// 1-based step number and the total.
+  final int step;
+  final int steps;
+  final (double, double)? target;
+  final bool done;
 }

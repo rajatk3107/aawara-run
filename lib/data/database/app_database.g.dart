@@ -3463,6 +3463,46 @@ class $LapsTable extends Laps with TableInfo<$LapsTable, LapRow> {
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _labelMeta = const VerificationMeta('label');
+  @override
+  late final GeneratedColumn<String> label = GeneratedColumn<String>(
+    'label',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _targetFastMeta = const VerificationMeta(
+    'targetFast',
+  );
+  @override
+  late final GeneratedColumn<double> targetFast = GeneratedColumn<double>(
+    'target_fast',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _targetSlowMeta = const VerificationMeta(
+    'targetSlow',
+  );
+  @override
+  late final GeneratedColumn<double> targetSlow = GeneratedColumn<double>(
+    'target_slow',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -3478,6 +3518,10 @@ class $LapsTable extends Laps with TableInfo<$LapsTable, LapRow> {
     endLon,
     durationMs,
     elevationGain,
+    label,
+    kind,
+    targetFast,
+    targetSlow,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3594,6 +3638,30 @@ class $LapsTable extends Laps with TableInfo<$LapsTable, LapRow> {
         ),
       );
     }
+    if (data.containsKey('label')) {
+      context.handle(
+        _labelMeta,
+        label.isAcceptableOrUnknown(data['label']!, _labelMeta),
+      );
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    }
+    if (data.containsKey('target_fast')) {
+      context.handle(
+        _targetFastMeta,
+        targetFast.isAcceptableOrUnknown(data['target_fast']!, _targetFastMeta),
+      );
+    }
+    if (data.containsKey('target_slow')) {
+      context.handle(
+        _targetSlowMeta,
+        targetSlow.isAcceptableOrUnknown(data['target_slow']!, _targetSlowMeta),
+      );
+    }
     return context;
   }
 
@@ -3655,6 +3723,22 @@ class $LapsTable extends Laps with TableInfo<$LapsTable, LapRow> {
         DriftSqlType.double,
         data['${effectivePrefix}elevation_gain'],
       )!,
+      label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}label'],
+      ),
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      ),
+      targetFast: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}target_fast'],
+      ),
+      targetSlow: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}target_slow'],
+      ),
     );
   }
 
@@ -3678,6 +3762,12 @@ class LapRow extends DataClass implements Insertable<LapRow> {
   final double endLon;
   final int durationMs;
   final double elevationGain;
+
+  /// Workout step this lap was (v6), e.g. "Rep 3 of 6 · 400 m".
+  final String? label;
+  final String? kind;
+  final double? targetFast;
+  final double? targetSlow;
   const LapRow({
     required this.id,
     required this.activityId,
@@ -3692,6 +3782,10 @@ class LapRow extends DataClass implements Insertable<LapRow> {
     required this.endLon,
     required this.durationMs,
     required this.elevationGain,
+    this.label,
+    this.kind,
+    this.targetFast,
+    this.targetSlow,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3709,6 +3803,18 @@ class LapRow extends DataClass implements Insertable<LapRow> {
     map['end_lon'] = Variable<double>(endLon);
     map['duration_ms'] = Variable<int>(durationMs);
     map['elevation_gain'] = Variable<double>(elevationGain);
+    if (!nullToAbsent || label != null) {
+      map['label'] = Variable<String>(label);
+    }
+    if (!nullToAbsent || kind != null) {
+      map['kind'] = Variable<String>(kind);
+    }
+    if (!nullToAbsent || targetFast != null) {
+      map['target_fast'] = Variable<double>(targetFast);
+    }
+    if (!nullToAbsent || targetSlow != null) {
+      map['target_slow'] = Variable<double>(targetSlow);
+    }
     return map;
   }
 
@@ -3727,6 +3833,16 @@ class LapRow extends DataClass implements Insertable<LapRow> {
       endLon: Value(endLon),
       durationMs: Value(durationMs),
       elevationGain: Value(elevationGain),
+      label: label == null && nullToAbsent
+          ? const Value.absent()
+          : Value(label),
+      kind: kind == null && nullToAbsent ? const Value.absent() : Value(kind),
+      targetFast: targetFast == null && nullToAbsent
+          ? const Value.absent()
+          : Value(targetFast),
+      targetSlow: targetSlow == null && nullToAbsent
+          ? const Value.absent()
+          : Value(targetSlow),
     );
   }
 
@@ -3749,6 +3865,10 @@ class LapRow extends DataClass implements Insertable<LapRow> {
       endLon: serializer.fromJson<double>(json['endLon']),
       durationMs: serializer.fromJson<int>(json['durationMs']),
       elevationGain: serializer.fromJson<double>(json['elevationGain']),
+      label: serializer.fromJson<String?>(json['label']),
+      kind: serializer.fromJson<String?>(json['kind']),
+      targetFast: serializer.fromJson<double?>(json['targetFast']),
+      targetSlow: serializer.fromJson<double?>(json['targetSlow']),
     );
   }
   @override
@@ -3768,6 +3888,10 @@ class LapRow extends DataClass implements Insertable<LapRow> {
       'endLon': serializer.toJson<double>(endLon),
       'durationMs': serializer.toJson<int>(durationMs),
       'elevationGain': serializer.toJson<double>(elevationGain),
+      'label': serializer.toJson<String?>(label),
+      'kind': serializer.toJson<String?>(kind),
+      'targetFast': serializer.toJson<double?>(targetFast),
+      'targetSlow': serializer.toJson<double?>(targetSlow),
     };
   }
 
@@ -3785,6 +3909,10 @@ class LapRow extends DataClass implements Insertable<LapRow> {
     double? endLon,
     int? durationMs,
     double? elevationGain,
+    Value<String?> label = const Value.absent(),
+    Value<String?> kind = const Value.absent(),
+    Value<double?> targetFast = const Value.absent(),
+    Value<double?> targetSlow = const Value.absent(),
   }) => LapRow(
     id: id ?? this.id,
     activityId: activityId ?? this.activityId,
@@ -3799,6 +3927,10 @@ class LapRow extends DataClass implements Insertable<LapRow> {
     endLon: endLon ?? this.endLon,
     durationMs: durationMs ?? this.durationMs,
     elevationGain: elevationGain ?? this.elevationGain,
+    label: label.present ? label.value : this.label,
+    kind: kind.present ? kind.value : this.kind,
+    targetFast: targetFast.present ? targetFast.value : this.targetFast,
+    targetSlow: targetSlow.present ? targetSlow.value : this.targetSlow,
   );
   LapRow copyWithCompanion(LapsCompanion data) {
     return LapRow(
@@ -3823,6 +3955,14 @@ class LapRow extends DataClass implements Insertable<LapRow> {
       elevationGain: data.elevationGain.present
           ? data.elevationGain.value
           : this.elevationGain,
+      label: data.label.present ? data.label.value : this.label,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      targetFast: data.targetFast.present
+          ? data.targetFast.value
+          : this.targetFast,
+      targetSlow: data.targetSlow.present
+          ? data.targetSlow.value
+          : this.targetSlow,
     );
   }
 
@@ -3841,7 +3981,11 @@ class LapRow extends DataClass implements Insertable<LapRow> {
           ..write('endLat: $endLat, ')
           ..write('endLon: $endLon, ')
           ..write('durationMs: $durationMs, ')
-          ..write('elevationGain: $elevationGain')
+          ..write('elevationGain: $elevationGain, ')
+          ..write('label: $label, ')
+          ..write('kind: $kind, ')
+          ..write('targetFast: $targetFast, ')
+          ..write('targetSlow: $targetSlow')
           ..write(')'))
         .toString();
   }
@@ -3861,6 +4005,10 @@ class LapRow extends DataClass implements Insertable<LapRow> {
     endLon,
     durationMs,
     elevationGain,
+    label,
+    kind,
+    targetFast,
+    targetSlow,
   );
   @override
   bool operator ==(Object other) =>
@@ -3878,7 +4026,11 @@ class LapRow extends DataClass implements Insertable<LapRow> {
           other.endLat == this.endLat &&
           other.endLon == this.endLon &&
           other.durationMs == this.durationMs &&
-          other.elevationGain == this.elevationGain);
+          other.elevationGain == this.elevationGain &&
+          other.label == this.label &&
+          other.kind == this.kind &&
+          other.targetFast == this.targetFast &&
+          other.targetSlow == this.targetSlow);
 }
 
 class LapsCompanion extends UpdateCompanion<LapRow> {
@@ -3895,6 +4047,10 @@ class LapsCompanion extends UpdateCompanion<LapRow> {
   final Value<double> endLon;
   final Value<int> durationMs;
   final Value<double> elevationGain;
+  final Value<String?> label;
+  final Value<String?> kind;
+  final Value<double?> targetFast;
+  final Value<double?> targetSlow;
   const LapsCompanion({
     this.id = const Value.absent(),
     this.activityId = const Value.absent(),
@@ -3909,6 +4065,10 @@ class LapsCompanion extends UpdateCompanion<LapRow> {
     this.endLon = const Value.absent(),
     this.durationMs = const Value.absent(),
     this.elevationGain = const Value.absent(),
+    this.label = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.targetFast = const Value.absent(),
+    this.targetSlow = const Value.absent(),
   });
   LapsCompanion.insert({
     this.id = const Value.absent(),
@@ -3924,6 +4084,10 @@ class LapsCompanion extends UpdateCompanion<LapRow> {
     required double endLon,
     required int durationMs,
     this.elevationGain = const Value.absent(),
+    this.label = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.targetFast = const Value.absent(),
+    this.targetSlow = const Value.absent(),
   }) : activityId = Value(activityId),
        index = Value(index),
        startTime = Value(startTime),
@@ -3949,6 +4113,10 @@ class LapsCompanion extends UpdateCompanion<LapRow> {
     Expression<double>? endLon,
     Expression<int>? durationMs,
     Expression<double>? elevationGain,
+    Expression<String>? label,
+    Expression<String>? kind,
+    Expression<double>? targetFast,
+    Expression<double>? targetSlow,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -3964,6 +4132,10 @@ class LapsCompanion extends UpdateCompanion<LapRow> {
       if (endLon != null) 'end_lon': endLon,
       if (durationMs != null) 'duration_ms': durationMs,
       if (elevationGain != null) 'elevation_gain': elevationGain,
+      if (label != null) 'label': label,
+      if (kind != null) 'kind': kind,
+      if (targetFast != null) 'target_fast': targetFast,
+      if (targetSlow != null) 'target_slow': targetSlow,
     });
   }
 
@@ -3981,6 +4153,10 @@ class LapsCompanion extends UpdateCompanion<LapRow> {
     Value<double>? endLon,
     Value<int>? durationMs,
     Value<double>? elevationGain,
+    Value<String?>? label,
+    Value<String?>? kind,
+    Value<double?>? targetFast,
+    Value<double?>? targetSlow,
   }) {
     return LapsCompanion(
       id: id ?? this.id,
@@ -3996,6 +4172,10 @@ class LapsCompanion extends UpdateCompanion<LapRow> {
       endLon: endLon ?? this.endLon,
       durationMs: durationMs ?? this.durationMs,
       elevationGain: elevationGain ?? this.elevationGain,
+      label: label ?? this.label,
+      kind: kind ?? this.kind,
+      targetFast: targetFast ?? this.targetFast,
+      targetSlow: targetSlow ?? this.targetSlow,
     );
   }
 
@@ -4041,6 +4221,18 @@ class LapsCompanion extends UpdateCompanion<LapRow> {
     if (elevationGain.present) {
       map['elevation_gain'] = Variable<double>(elevationGain.value);
     }
+    if (label.present) {
+      map['label'] = Variable<String>(label.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (targetFast.present) {
+      map['target_fast'] = Variable<double>(targetFast.value);
+    }
+    if (targetSlow.present) {
+      map['target_slow'] = Variable<double>(targetSlow.value);
+    }
     return map;
   }
 
@@ -4059,7 +4251,11 @@ class LapsCompanion extends UpdateCompanion<LapRow> {
           ..write('endLat: $endLat, ')
           ..write('endLon: $endLon, ')
           ..write('durationMs: $durationMs, ')
-          ..write('elevationGain: $elevationGain')
+          ..write('elevationGain: $elevationGain, ')
+          ..write('label: $label, ')
+          ..write('kind: $kind, ')
+          ..write('targetFast: $targetFast, ')
+          ..write('targetSlow: $targetSlow')
           ..write(')'))
         .toString();
   }
@@ -10672,6 +10868,10 @@ typedef $$LapsTableCreateCompanionBuilder =
       required double endLon,
       required int durationMs,
       Value<double> elevationGain,
+      Value<String?> label,
+      Value<String?> kind,
+      Value<double?> targetFast,
+      Value<double?> targetSlow,
     });
 typedef $$LapsTableUpdateCompanionBuilder =
     LapsCompanion Function({
@@ -10688,6 +10888,10 @@ typedef $$LapsTableUpdateCompanionBuilder =
       Value<double> endLon,
       Value<int> durationMs,
       Value<double> elevationGain,
+      Value<String?> label,
+      Value<String?> kind,
+      Value<double?> targetFast,
+      Value<double?> targetSlow,
     });
 
 final class $$LapsTableReferences
@@ -10777,6 +10981,26 @@ class $$LapsTableFilterComposer extends Composer<_$AppDatabase, $LapsTable> {
 
   ColumnFilters<double> get elevationGain => $composableBuilder(
     column: $table.elevationGain,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get targetFast => $composableBuilder(
+    column: $table.targetFast,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get targetSlow => $composableBuilder(
+    column: $table.targetSlow,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -10872,6 +11096,26 @@ class $$LapsTableOrderingComposer extends Composer<_$AppDatabase, $LapsTable> {
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get targetFast => $composableBuilder(
+    column: $table.targetFast,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get targetSlow => $composableBuilder(
+    column: $table.targetSlow,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$ActivitiesTableOrderingComposer get activityId {
     final $$ActivitiesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -10947,6 +11191,22 @@ class $$LapsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get label =>
+      $composableBuilder(column: $table.label, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<double> get targetFast => $composableBuilder(
+    column: $table.targetFast,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get targetSlow => $composableBuilder(
+    column: $table.targetSlow,
+    builder: (column) => column,
+  );
+
   $$ActivitiesTableAnnotationComposer get activityId {
     final $$ActivitiesTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -11012,6 +11272,10 @@ class $$LapsTableTableManager
                 Value<double> endLon = const Value.absent(),
                 Value<int> durationMs = const Value.absent(),
                 Value<double> elevationGain = const Value.absent(),
+                Value<String?> label = const Value.absent(),
+                Value<String?> kind = const Value.absent(),
+                Value<double?> targetFast = const Value.absent(),
+                Value<double?> targetSlow = const Value.absent(),
               }) => LapsCompanion(
                 id: id,
                 activityId: activityId,
@@ -11026,6 +11290,10 @@ class $$LapsTableTableManager
                 endLon: endLon,
                 durationMs: durationMs,
                 elevationGain: elevationGain,
+                label: label,
+                kind: kind,
+                targetFast: targetFast,
+                targetSlow: targetSlow,
               ),
           createCompanionCallback:
               ({
@@ -11042,6 +11310,10 @@ class $$LapsTableTableManager
                 required double endLon,
                 required int durationMs,
                 Value<double> elevationGain = const Value.absent(),
+                Value<String?> label = const Value.absent(),
+                Value<String?> kind = const Value.absent(),
+                Value<double?> targetFast = const Value.absent(),
+                Value<double?> targetSlow = const Value.absent(),
               }) => LapsCompanion.insert(
                 id: id,
                 activityId: activityId,
@@ -11056,6 +11328,10 @@ class $$LapsTableTableManager
                 endLon: endLon,
                 durationMs: durationMs,
                 elevationGain: elevationGain,
+                label: label,
+                kind: kind,
+                targetFast: targetFast,
+                targetSlow: targetSlow,
               ),
           withReferenceMapper: (p0) => p0
               .map(

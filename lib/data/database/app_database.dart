@@ -32,7 +32,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.file(File file) : super(NativeDatabase(file));
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -103,6 +103,13 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(activities, activities.externalId);
         await customStatement(_externalIndex);
       }
+      if (from < 6) {
+        // v6 labels laps with their workout step and pace target.
+        await m.addColumn(laps, laps.label);
+        await m.addColumn(laps, laps.kind);
+        await m.addColumn(laps, laps.targetFast);
+        await m.addColumn(laps, laps.targetSlow);
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
@@ -114,7 +121,8 @@ const _photosIndex =
     'CREATE INDEX IF NOT EXISTS idx_photos_activity '
     'ON activity_photos(activity_id, sort_order)';
 
-const _externalIndex = 'CREATE INDEX IF NOT EXISTS idx_activities_external '
+const _externalIndex =
+    'CREATE INDEX IF NOT EXISTS idx_activities_external '
     'ON activities(external_id)';
 
 QueryExecutor _openConnection() {

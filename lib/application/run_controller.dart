@@ -24,6 +24,10 @@ import '../../domain/models/activity_details.dart';
 import '../../domain/models/activity_naming.dart';
 import '../../domain/models/gps_point.dart';
 import '../../domain/models/sport.dart';
+import '../domain/engines/daniels.dart';
+import '../domain/engines/workout_cues.dart';
+import '../domain/engines/workout_session.dart';
+import '../domain/models/workout.dart';
 
 /// Where the run controller gets its GPS samples from.
 ///
@@ -275,6 +279,9 @@ class RunController extends ChangeNotifier {
   final List<PersonalRecord> _newPrs = [];
   Map<int, int> _bestTimes = {};
 
+  WorkoutSession? _workout;
+  String? _workoutName;
+
   double _lastLapMeters = 0;
   Duration _lastLapMoving = Duration.zero;
   double _lastLapElevation = 0;
@@ -475,6 +482,16 @@ class RunController extends ChangeNotifier {
 
   void _emitStats() {
     final total = _track.distanceMeters;
+    final session = _workout;
+    if (session != null && !_isPaused && !session.done) {
+      _handleWorkout(
+        session.update(
+          meters: total,
+          moving: _track.moving,
+          recentPace: _recentPace(),
+        ),
+      );
+    }
     final next = _milestoneEngine.nextMilestone(total);
     final currentSplit = total % 1000.0;
 
@@ -514,6 +531,7 @@ class RunController extends ChangeNotifier {
       track: _track.points,
       isAutoPaused: _autoPaused,
       sport: _sport,
+      workout: _workoutStatus(),
     );
 
     final cues = _cues;
@@ -624,7 +642,14 @@ class RunController extends ChangeNotifier {
   /// Records a manual lap at the current position.
   void lap() {
     if (!_isRecording || _track.points.isEmpty) return;
+    _recordLap();
+    _emitStats();
+  }
+
+  void _recordLap({ResolvedStep? step}) {
+    if (_track.points.isEmpty) return;
     final last = _track.points.last;
+    final target = step?.target;
     final lap = Lap(
       index: _laps.length + 1,
       startTime: _lastLapTime ?? last.timestamp,
@@ -637,6 +662,10 @@ class RunController extends ChangeNotifier {
       endLon: last.lon,
       duration: last.moving - _lastLapMoving,
       elevationGain: last.elevationGain - _lastLapElevation,
+      label: step == null ? null : lapLabel(step),
+      kind: step?.step.kind.name,
+      targetFast: target?.$1,
+      targetSlow: target?.$2,
     );
     _laps.add(lap);
     _lastLapMeters = last.cumulativeMeters;
@@ -644,7 +673,97 @@ class RunController extends ChangeNotifier {
     _lastLapElevation = last.elevationGain;
     _lastLapTime = last.timestamp;
     _events.add(LapCompleted(lap));
+  }
+
+  /// Runs [workout] from here on: laps at each step, spoken cues and pace
+  /// advice against [paces] (none when null).
+  void startWorkout(Workout workout, TrainingPaces? paces) {
+    if (!_isRecording) return;
+    final session = WorkoutSession(workout.resolve(paces));
+    _workout = session;
+    _workoutName = workout.name;
+    // The first step starts here, not at the last lap.
+    if (_track.points.isNotEmpty) {
+      final last = _track.points.last;
+      _lastLapMeters = last.cumulativeMeters;
+      _lastLapMoving = last.moving;
+      _lastLapElevation = last.elevationGain;
+      _lastLapTime = last.timestamp;
+    }
+    _handleWorkout(
+      session.start(meters: _track.distanceMeters, moving: _track.moving),
+    );
     _emitStats();
+  }
+
+  /// Ends the current workout step now.
+  void skipStep() {
+    final session = _workout;
+    if (session == null || session.done) return;
+    _handleWorkout(
+      session.skip(meters: _track.distanceMeters, moving: _track.moving),
+    );
+    _emitStats();
+  }
+
+  void _handleWorkout(List<WorkoutEvent> events) {
+    final session = _workout;
+    if (session == null) return;
+    for (final e in events) {
+      switch (e) {
+        case StepStarted(:final step, :final index):
+          if (index > 0) _recordLap(step: session.steps[index - 1]);
+          _say(stepPhrase(step));
+        case WorkoutDone():
+          if (session.steps.isNotEmpty) _recordLap(step: session.steps.last);
+          _say(workoutDonePhrase);
+        case PaceFeedback(:final tooFast):
+          _say(tooFast ? tooFastPhrase : tooSlowPhrase);
+      }
+    }
+  }
+
+  void _say(String text) {
+    if (_voice.enabled) unawaited(_voice.speak(text));
+  }
+
+  /// Pace over the last 30 s of moving time, or null when too little
+  /// ground was covered to tell.
+  double? _recentPace() {
+    final pts = _track.points;
+    if (pts.length < 2) return null;
+    final last = pts.last;
+    final from = last.moving - const Duration(seconds: 30);
+    var i = pts.length - 1;
+    while (i > 0 && pts[i - 1].moving >= from) {
+      i--;
+    }
+    final meters = last.cumulativeMeters - pts[i].cumulativeMeters;
+    final seconds = (last.moving - pts[i].moving).inMilliseconds / 1000;
+    if (meters < 10 || seconds <= 0) return null;
+    return seconds / (meters / 1000);
+  }
+
+  WorkoutStatus? _workoutStatus() {
+    final session = _workout;
+    if (session == null) return null;
+    final step = session.current;
+    final last = session.steps.isEmpty ? null : session.steps.last;
+    final shown = step ?? last;
+    return WorkoutStatus(
+      name: _workoutName ?? 'Workout',
+      label: step == null ? 'Done' : stepLabel(step),
+      kind: shown?.step.kind.name ?? 'work',
+      amount: shown?.step.amount ?? '',
+      remainingMeters: session.remainingMeters,
+      remainingTime: session.remainingTime,
+      isDistance: shown?.step.meters != null,
+      progress: session.stepProgress,
+      step: (session.index + 1).clamp(1, session.steps.length),
+      steps: session.steps.length,
+      target: step?.target,
+      done: session.done,
+    );
   }
 
   /// Manually records a loop when automatic detection misses.
@@ -836,6 +955,8 @@ class RunController extends ChangeNotifier {
   }
 
   void _reset() {
+    _workout = null;
+    _workoutName = null;
     _isRecording = false;
     _isPaused = false;
     _autoPaused = false;

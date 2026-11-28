@@ -190,6 +190,10 @@ class ActivityRepository {
             endLon: l.endLon,
             durationMs: l.duration.inMilliseconds,
             elevationGain: Value(l.elevationGain),
+            label: Value(l.label),
+            kind: Value(l.kind),
+            targetFast: Value(l.targetFast),
+            targetSlow: Value(l.targetSlow),
           ),
         );
       }
@@ -831,6 +835,10 @@ class ActivityRepository {
             endLon: r.endLon,
             duration: Duration(milliseconds: r.durationMs),
             elevationGain: r.elevationGain,
+            label: r.label,
+            kind: r.kind,
+            targetFast: r.targetFast,
+            targetSlow: r.targetSlow,
           ),
         )
         .toList();

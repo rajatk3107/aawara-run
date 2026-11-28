@@ -85,10 +85,28 @@ void main() {
       "VALUES ('a1', 'Morning Run', 1767254400, 5030.0)",
     );
     final db = AppDatabase.forTesting(schema.newConnection());
-    await verifier.migrateAndValidate(db, 5);
+    await verifier.migrateAndValidate(db, db.schemaVersion);
     final row = (await db.select(db.activities).get()).single;
     expect(row.source, 'recorded');
     expect(row.externalId, isNull);
+    await db.close();
+  });
+
+  test('v5 to v6 keeps laps and adds their workout fields', () async {
+    final schema = await verifier.schemaAt(5);
+    schema.rawDatabase.execute(
+      "INSERT INTO activities (id, name, started_at) VALUES ('a1', 'Run', 1767254400)",
+    );
+    schema.rawDatabase.execute(
+      'INSERT INTO laps (activity_id, "index", start_time, end_time, '
+      'start_meters, end_meters, start_lat, start_lon, end_lat, end_lon, '
+      "duration_ms) VALUES ('a1', 1, 1767254400, 1767254500, 0, 400, 1, 2, 1, 2, 100000)",
+    );
+    final db = AppDatabase.forTesting(schema.newConnection());
+    await verifier.migrateAndValidate(db, 6);
+    final lap = (await db.select(db.laps).get()).single;
+    expect(lap.endMeters, 400);
+    expect(lap.label, isNull);
     await db.close();
   });
 }
