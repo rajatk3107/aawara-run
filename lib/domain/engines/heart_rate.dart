@@ -83,3 +83,33 @@ abstract final class HeartStats {
     return n == 0 ? null : ((sum / n).round(), top);
   }
 }
+
+/// For each point time, the bpm of the nearest sample within [within]
+/// (ties go to the later sample), or null.
+List<int?> alignHeartRate(
+  List<DateTime> points,
+  List<(DateTime, int)> samples, {
+  Duration within = const Duration(seconds: 10),
+}) {
+  if (samples.isEmpty) return List.filled(points.length, null);
+  final sorted = [...samples]..sort((a, b) => a.$1.compareTo(b.$1));
+  final out = <int?>[];
+  var j = 0;
+  for (final t in points) {
+    while (j + 1 < sorted.length && !sorted[j + 1].$1.isAfter(t)) {
+      j++;
+    }
+    (DateTime, int)? best;
+    var bestGap = within + const Duration(microseconds: 1);
+    for (final k in [j, j + 1]) {
+      if (k < 0 || k >= sorted.length) continue;
+      final gap = sorted[k].$1.difference(t).abs();
+      if (gap <= within && gap <= bestGap) {
+        best = sorted[k];
+        bestGap = gap;
+      }
+    }
+    out.add(best?.$2);
+  }
+  return out;
+}
