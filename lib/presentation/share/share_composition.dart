@@ -24,6 +24,7 @@ class ShareComposition extends StatelessWidget {
     this.offset = Offset.zero,
     this.scale = 0.8,
     this.showAthlete = true,
+    this.showWeather = true,
     this.prLabel,
     this.mapBuilder,
     this.replayBuilder,
@@ -41,6 +42,7 @@ class ShareComposition extends StatelessWidget {
   final Offset offset;
   final double scale;
   final bool showAthlete;
+  final bool showWeather;
   final String? prLabel;
   final Widget Function(MapLayout layout)? mapBuilder;
   final Widget Function(double progress)? replayBuilder;
@@ -63,6 +65,7 @@ class ShareComposition extends StatelessWidget {
       template: template,
       data: data,
       showAthlete: showAthlete,
+      showWeather: showWeather,
       prLabel: prLabel,
       mapBuilder: mapBuilder,
       replayBuilder: replayBuilder,

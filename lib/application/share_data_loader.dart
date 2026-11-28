@@ -4,6 +4,7 @@ import '../domain/engines/route_privacy.dart';
 import '../domain/models/gps_point.dart';
 import '../domain/models/share_data.dart';
 import '../domain/models/sport.dart';
+import '../data/repositories/weather_repository.dart';
 
 /// Gathers what the share cards need for one activity, or null if it
 /// doesn't exist. The route respects the activity's hide distances.
@@ -12,6 +13,7 @@ Future<ShareData?> loadShareData(
   ProfileRepository profiles,
   String id, {
   bool useMiles = false,
+  WeatherRepository? weather,
 }) async {
   final row = await activities.activityById(id);
   if (row == null) return null;
@@ -28,6 +30,7 @@ Future<ShareData?> loadShareData(
     hideEndMeters: row.hideEndMeters,
   );
   final profile = await profiles.load();
+  final conditions = await weather?.get(id);
 
   return ShareData(
     activityId: id,
@@ -43,6 +46,7 @@ Future<ShareData?> loadShareData(
     route: [for (final p in visible) (p.lat, p.lon)],
     track: visible,
     elevations: sampleElevations(visible),
+    weather: conditions,
     splits: [
       for (final s in splits)
         if (!s.isPartial) s.duration,

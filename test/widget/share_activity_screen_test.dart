@@ -8,6 +8,7 @@ import 'package:aawara_run/data/database/app_database.dart';
 import 'package:aawara_run/data/share/share_service.dart';
 import 'package:aawara_run/domain/models/gps_point.dart';
 import 'package:aawara_run/domain/models/share_data.dart';
+import 'package:aawara_run/domain/models/weather.dart';
 import 'package:aawara_run/presentation/screens/share_activity_screen.dart';
 import 'package:aawara_run/presentation/screens/share_preview_screen.dart';
 import 'package:aawara_run/presentation/share/share_composition.dart';
@@ -389,6 +390,44 @@ void main() {
     await until(tester, () => share.calls.isNotEmpty);
     final text = utf8.decode(File(share.calls.single.$2).readAsBytesSync());
     expect(text, contains('<name>झील की दौड़ ☀</name>'));
+  });
+
+  testWidgets('weather shows on cards and can be hidden', (tester) async {
+    final full = cards.full();
+    await pump(
+      tester,
+      data: ShareData(
+        activityId: full.activityId,
+        name: full.name,
+        sport: full.sport,
+        startedAt: full.startedAt,
+        distanceMeters: full.distanceMeters,
+        moving: full.moving,
+        elevationGain: full.elevationGain,
+        avgPaceSecondsPerKm: full.avgPaceSecondsPerKm,
+        avgSpeedKmh: full.avgSpeedKmh,
+        calories: full.calories,
+        route: full.route,
+        hasTrack: true,
+        weather: const Weather(
+          temperature: 24.4,
+          feelsLike: 26,
+          humidity: 60,
+          windKmh: 12,
+          code: 0,
+        ),
+      ),
+    );
+    expect(find.byKey(const Key('weather-toggle')), findsOneWidget);
+    expect(find.textContaining('24° · Clear'), findsWidgets);
+    await tester.tap(find.byKey(const Key('weather-toggle')));
+    await settle(tester);
+    expect(find.textContaining('24° · Clear'), findsNothing);
+  });
+
+  testWidgets('without weather there is no weather toggle', (tester) async {
+    await pump(tester);
+    expect(find.byKey(const Key('weather-toggle')), findsNothing);
   });
 
   testWidgets('the name toggle hides the athlete', (tester) async {

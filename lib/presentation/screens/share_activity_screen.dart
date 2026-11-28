@@ -19,6 +19,7 @@ import '../share/share_targets.dart';
 import '../share/share_template.dart';
 import '../widgets/photo_strip.dart';
 import 'share_preview_screen.dart';
+import '../widgets/weather_icon.dart';
 
 /// Every design that fits the activity, as a grid of live previews. Tap
 /// one to pick it, tap it again to see it big; the row at the bottom sends
@@ -49,6 +50,7 @@ class _ShareActivityScreenState extends ConsumerState<ShareActivityScreen>
   ShareBackground _background = ShareBackground.clear;
   String? _photoPath;
   bool _showAthlete = true;
+  bool _showWeather = true;
   bool _busy = false;
   Offset _offset = Offset.zero;
   double _scale = 0.8;
@@ -112,6 +114,7 @@ class _ShareActivityScreenState extends ConsumerState<ShareActivityScreen>
     offset: offset ?? _offset,
     scale: scale ?? _scale,
     showAthlete: _showAthlete,
+    showWeather: _showWeather,
     prLabel: widget.pr?.label,
     checkerboard: preview,
     photoCacheWidth: preview ? 480 : null,
@@ -407,6 +410,20 @@ class _ShareActivityScreenState extends ConsumerState<ShareActivityScreen>
                   ),
                   onPressed: () => setState(() => _showAthlete = !_showAthlete),
                 ),
+                if (data.weather != null)
+                  IconButton(
+                    key: const Key('weather-toggle'),
+                    tooltip: _showWeather
+                        ? 'Hide the weather'
+                        : 'Show the weather',
+                    icon: Icon(
+                      _showWeather
+                          ? weatherIcon(data.weather!.code)
+                          : Icons.cloud_off_outlined,
+                    ),
+                    onPressed: () =>
+                        setState(() => _showWeather = !_showWeather),
+                  ),
                 PopupMenuButton<ShareBackground>(
                   key: const Key('share-background'),
                   tooltip: 'Background',

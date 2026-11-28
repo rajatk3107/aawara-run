@@ -195,6 +195,7 @@ final shareDataProvider = FutureProvider.family<ShareData?, String>((
     ref.watch(profileRepositoryProvider),
     id,
     useMiles: useMiles,
+    weather: ref.watch(weatherRepositoryProvider),
   );
 });
 

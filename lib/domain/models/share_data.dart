@@ -1,6 +1,7 @@
 import '../engines/route_privacy.dart';
 import 'gps_point.dart';
 import 'sport.dart';
+import 'weather.dart';
 
 /// A personal record achieved in the shared activity.
 class SharePr {
@@ -34,6 +35,7 @@ class ShareData {
     this.hasTrack = false,
     this.track = const [],
     this.elevations = const [],
+    this.weather,
   });
 
   final String activityId;
@@ -67,37 +69,45 @@ class ShareData {
   /// Altitude samples along the visible track (≤ 80), for the profile.
   final List<double> elevations;
 
+  /// Conditions at the start, when known.
+  final Weather? weather;
+
   /// The same data with [pr] guaranteed in [prs] (replacing one with the
   /// same label), so a PR chosen elsewhere can always be shown.
-  ShareData withPr(SharePr pr) =>
-      copyWith(prs: [for (final p in prs) if (p.label != pr.label) p, pr]);
+  ShareData withPr(SharePr pr) => copyWith(
+    prs: [
+      for (final p in prs)
+        if (p.label != pr.label) p,
+      pr,
+    ],
+  );
 
   ShareData copyWith({
     List<SharePr>? prs,
     List<double>? elevations,
     List<RoutePoint>? route,
     List<TrackPoint>? track,
-  }) =>
-      ShareData(
-        activityId: activityId,
-        name: name,
-        sport: sport,
-        startedAt: startedAt,
-        distanceMeters: distanceMeters,
-        moving: moving,
-        elevationGain: elevationGain,
-        avgPaceSecondsPerKm: avgPaceSecondsPerKm,
-        avgSpeedKmh: avgSpeedKmh,
-        calories: calories,
-        route: route ?? this.route,
-        splits: splits,
-        prs: prs ?? this.prs,
-        athleteName: athleteName,
-        athletePhotoPath: athletePhotoPath,
-        useMiles: useMiles,
-        isManual: isManual,
-        hasTrack: hasTrack,
-        track: track ?? this.track,
-        elevations: elevations ?? this.elevations,
-      );
+  }) => ShareData(
+    activityId: activityId,
+    name: name,
+    sport: sport,
+    startedAt: startedAt,
+    distanceMeters: distanceMeters,
+    moving: moving,
+    elevationGain: elevationGain,
+    avgPaceSecondsPerKm: avgPaceSecondsPerKm,
+    avgSpeedKmh: avgSpeedKmh,
+    calories: calories,
+    route: route ?? this.route,
+    splits: splits,
+    prs: prs ?? this.prs,
+    athleteName: athleteName,
+    athletePhotoPath: athletePhotoPath,
+    useMiles: useMiles,
+    isManual: isManual,
+    hasTrack: hasTrack,
+    track: track ?? this.track,
+    elevations: elevations ?? this.elevations,
+    weather: weather,
+  );
 }

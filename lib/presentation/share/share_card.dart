@@ -89,6 +89,7 @@ class ShareCard extends StatelessWidget {
     required this.template,
     required this.data,
     this.showAthlete = true,
+    this.showWeather = true,
     this.prLabel,
     this.mapBuilder,
     this.replayBuilder,
@@ -98,6 +99,9 @@ class ShareCard extends StatelessWidget {
   final ShareTemplate template;
   final ShareData data;
   final bool showAthlete;
+
+  /// Adds the start conditions beside the date, when known.
+  final bool showWeather;
 
   /// Which PR the medal shows; defaults to the longest distance.
   final String? prLabel;
@@ -226,6 +230,17 @@ class ShareCard extends StatelessWidget {
 
   String get _date => DateFormat('d MMM y').format(data.startedAt);
 
+  /// " · 24° · Clear" when weather is shown and known, else "".
+  String get _weather {
+    final w = data.weather;
+    return showWeather && w != null
+        ? ' · ${w.short(useMiles: data.useMiles)}'
+        : '';
+  }
+
+  /// The date, with the weather when shown.
+  String get _dateWeather => '$_date$_weather';
+
   Widget _metric(_Stat s, {double size = 40, bool center = true}) => Column(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: center
@@ -329,7 +344,7 @@ class ShareCard extends StatelessWidget {
             style: AppText.title.copyWith(color: _white, shadows: _shadow),
           ),
           const SizedBox(height: 4),
-          Text(_date, style: _small()),
+          Text(_dateWeather, style: _small()),
           const SizedBox(height: 28),
           for (var i = 0; i < g.length; i += 2) ...[
             Row(
@@ -425,7 +440,7 @@ class ShareCard extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 32),
           child: Text(
-            '${data.name} · $_date',
+            '${data.name} · $_date$_weather',
             textAlign: TextAlign.center,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
@@ -534,7 +549,7 @@ class ShareCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              '$_date · ${DateFormat('HH:mm').format(data.startedAt)}',
+              '$_date · ${DateFormat('HH:mm').format(data.startedAt)}$_weather',
               style: _small(),
             ),
             const SizedBox(height: 22),
@@ -633,7 +648,7 @@ class ShareCard extends StatelessWidget {
       children: [
         Positioned.fill(child: _map(ShareTemplate.mapCard)),
         Positioned(top: 0, left: 0, right: 0, child: _scrim(top: true)),
-        Positioned(left: 24, right: 24, top: 28, child: _header(_date)),
+        Positioned(left: 24, right: 24, top: 28, child: _header(_dateWeather)),
         Positioned(
           left: 16,
           right: 16,
@@ -677,7 +692,7 @@ class ShareCard extends StatelessWidget {
           right: 0,
           child: _scrim(top: false, height: 240, alpha: 0.88),
         ),
-        Positioned(left: 22, right: 22, top: 26, child: _header(_date)),
+        Positioned(left: 22, right: 22, top: 26, child: _header(_dateWeather)),
         Positioned(
           left: 22,
           right: 22,
@@ -769,7 +784,7 @@ class ShareCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(_date, style: _small()),
+                Text(_dateWeather, style: _small()),
                 const SizedBox(height: 12),
                 _athlete(),
               ],
@@ -918,7 +933,7 @@ class ShareCard extends StatelessWidget {
           style: AppText.title.copyWith(color: _white, shadows: _shadow),
         ),
         const SizedBox(height: 4),
-        Text(_date, style: _small()),
+        Text(_dateWeather, style: _small()),
         const SizedBox(height: 12),
         _brand(),
       ],
@@ -962,7 +977,7 @@ class ShareCard extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _header(_date),
+        _header(_dateWeather),
         const SizedBox(height: 14),
         _athlete(),
         const Spacer(),
