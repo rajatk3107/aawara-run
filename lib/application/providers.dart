@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../application/import_service.dart';
 import '../application/records_service.dart';
 import '../application/replay_video_exporter.dart';
 import '../application/run_controller.dart';
@@ -664,6 +665,15 @@ final videoEncoderProvider = Provider<VideoEncoder>(
 final replayExporterProvider = Provider<ReplayVideoExporter>(
   (ref) => ReplayVideoExporter(
     encoder: ref.watch(videoEncoderProvider),
+    tempDir: getTemporaryDirectory,
+  ),
+);
+
+/// Imports Strava exports and single GPX/FIT/TCX files.
+final importServiceProvider = Provider<ImportService>(
+  (ref) => ImportService(
+    activities: ref.watch(activityRepositoryProvider),
+    photos: ref.watch(photoRepositoryProvider),
     tempDir: getTemporaryDirectory,
   ),
 );

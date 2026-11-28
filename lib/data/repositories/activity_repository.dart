@@ -45,6 +45,8 @@ class ActivityRepository {
     List<BestEffort> bestEfforts = const [],
     String status = 'completed',
     ActivityDetails? details,
+    String source = 'recorded',
+    String? externalId,
   }) async {
     details?.validate();
     await _db.transaction(() async {
@@ -83,6 +85,8 @@ class ActivityRepository {
               gearId: Value(details?.gearId),
               hideStartMeters: Value(details?.hideStartMeters ?? 0),
               hideEndMeters: Value(details?.hideEndMeters ?? 0),
+              source: Value(source),
+              externalId: Value(externalId),
             ),
             mode: InsertMode.insertOrReplace,
           );
@@ -562,6 +566,9 @@ class ActivityRepository {
     required Duration duration,
     double distanceMeters = 0,
     double? weightKg,
+    String source = 'recorded',
+    String? externalId,
+    int? calories,
   }) async {
     if (duration < const Duration(seconds: 1)) {
       throw ArgumentError.value(duration, 'duration', 'must be at least 1 s');
@@ -600,9 +607,16 @@ class ActivityRepository {
             avgPaceSecondsPerKm: Value(km > 0 ? seconds / km : 0),
             avgSpeedKmh: Value(km > 0 ? km / (seconds / 3600.0) : 0),
             calories: Value(
-              Fmt.calories(distanceMeters, duration, weightKg: weightKg ?? 70),
+              calories ??
+                  Fmt.calories(
+                    distanceMeters,
+                    duration,
+                    weightKg: weightKg ?? 70,
+                  ),
             ),
             isManual: const Value(true),
+            source: Value(source),
+            externalId: Value(externalId),
             sportType: Value(details.sport.id),
             description: Value(details.description),
             privateNotes: Value(details.privateNotes),
@@ -913,4 +927,42 @@ class ActivityRepository {
       _db.userSettings,
     )..where((t) => t.key.equals('active_session'))).go();
   }
+
+  /// Every external id already imported (`strava:…`, `file:…`).
+  Future<Set<String>> externalIds() async {
+    final rows =
+        await (_db.selectOnly(_db.activities)
+              ..addColumns([_db.activities.externalId])
+              ..where(_db.activities.externalId.isNotNull()))
+            .get();
+    return {for (final r in rows) r.read(_db.activities.externalId)!};
+  }
+
+  /// When each activity started, how long it lasted and its sport, for
+  /// spotting an import that duplicates something already here.
+  Future<List<ActivitySpan>> spans() async {
+    final rows =
+        await (_db.selectOnly(_db.activities)..addColumns([
+              _db.activities.startedAt,
+              _db.activities.elapsedMs,
+              _db.activities.sportType,
+            ]))
+            .get();
+    return [
+      for (final r in rows)
+        ActivitySpan(
+          r.read(_db.activities.startedAt)!,
+          Duration(milliseconds: r.read(_db.activities.elapsedMs) ?? 0),
+          SportType.fromId(r.read(_db.activities.sportType)),
+        ),
+    ];
+  }
+}
+
+/// An activity's time span and sport.
+class ActivitySpan {
+  const ActivitySpan(this.start, this.elapsed, this.sport);
+  final DateTime start;
+  final Duration elapsed;
+  final SportType sport;
 }
