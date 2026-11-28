@@ -154,6 +154,22 @@ class _IdleRunViewState extends ConsumerState<_IdleRunView> {
   /// The workout to run; null for a free run.
   Workout? _workout;
 
+  /// Once the runner has chosen, today's planned workout no longer applies.
+  bool _picked = false;
+
+  /// Today's planned workout, unless the runner picked something else.
+  Workout? _effectiveWorkout(WidgetRef ref) {
+    if (_picked) return _workout;
+    final now = ref.read(clockProvider)();
+    final id = ref.watch(planProvider).valueOrNull?.on(now)?.session.workoutId;
+    if (id == null) return _workout;
+    final saved = ref.watch(savedWorkoutsProvider).valueOrNull ?? const [];
+    for (final w in [...Workout.templates, ...saved]) {
+      if (w.id == id) return w;
+    }
+    return _workout;
+  }
+
   /// Cues are only heard when voice announcements are on, so the label
   /// reflects both settings.
   static String _cueLabel(RunSettings? s) {
@@ -183,6 +199,7 @@ class _IdleRunViewState extends ConsumerState<_IdleRunView> {
     final settings = ref.watch(settingsProvider).valueOrNull;
     // Loaded now so the workout's pace targets are ready at Start.
     ref.watch(fitnessSnapshotProvider);
+    final workout = _effectiveWorkout(ref);
     final autoLoop = _autoLoop(settings?.autoLoopDetection ?? true);
     final radius = settings?.loopRadiusMeters ?? 20;
 
@@ -221,18 +238,21 @@ class _IdleRunViewState extends ConsumerState<_IdleRunView> {
                 ),
                 AppChip(
                   key: const Key('workout-chip'),
-                  label: _workout?.name ?? 'Free run',
+                  label: workout?.name ?? 'Free run',
                   icon: Icons.fitness_center_rounded,
-                  selected: _workout != null,
+                  selected: workout != null,
                   trailing: '▾',
                   onTap: () async {
                     final pick = await showWorkoutPicker(
                       context,
                       ref,
-                      selected: _workout,
+                      selected: workout,
                     );
                     if (pick != null && mounted) {
-                      setState(() => _workout = pick.workout);
+                      setState(() {
+                        _picked = true;
+                        _workout = pick.workout;
+                      });
                     }
                   },
                 ),
@@ -301,7 +321,7 @@ class _IdleRunViewState extends ConsumerState<_IdleRunView> {
       autoLoopDetection: autoLoop,
       sport: _sport,
     );
-    final workout = _workout;
+    final workout = _effectiveWorkout(ref);
     if (outcome == StartOutcome.started && workout != null) {
       ref
           .read(runControllerProvider)

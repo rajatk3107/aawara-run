@@ -7,6 +7,7 @@ import '../../core/utils/formatters.dart';
 import '../../domain/engines/progress_engine.dart';
 import '../../domain/models/activity.dart';
 import '../../domain/models/sport.dart';
+import '../widgets/plan_cards.dart';
 import '../widgets/predictor_card.dart';
 import '../widgets/common.dart';
 import '../widgets/goal_sheet.dart';
@@ -189,6 +190,8 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
                 ),
             const SizedBox(height: AppSpace.xl),
             const PredictorCard(),
+            const SizedBox(height: AppSpace.md),
+            const PlanCard(),
             const SizedBox(height: AppSpace.xl),
             const SectionHeader(title: 'Personal records'),
             if (records.isEmpty)

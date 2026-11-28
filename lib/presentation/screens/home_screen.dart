@@ -14,6 +14,7 @@ import '../../domain/models/distances.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/database/app_database.dart';
+import '../widgets/plan_cards.dart';
 import '../widgets/photo_strip.dart';
 import '../widgets/common.dart';
 import '../widgets/goal_sheet.dart';
@@ -51,6 +52,8 @@ class HomeScreen extends ConsumerWidget {
                 const SizedBox(height: AppSpace.xl),
                 _WeeklyVolume(useMiles: useMiles, volume: volume),
                 const SizedBox(height: AppSpace.lg),
+                const PlanTodayCard(),
+                const SizedBox(height: AppSpace.md),
                 const _QuickStartCard(),
                 const SizedBox(height: AppSpace.md),
                 const _PresetRow(),
