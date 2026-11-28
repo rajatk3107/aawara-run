@@ -22,6 +22,7 @@ class SettingsRepository {
   static const _kAudioCueInterval = 'audio_cue_interval';
   static const _kAnnounceStatus = 'announce_status';
   static const _kKeepScreenOn = 'keep_screen_on';
+  static const _kThresholdPace = 'threshold_pace';
 
   Future<Map<String, String>> _all() async {
     final rows = await _db.select(_db.userSettings).get();
@@ -62,6 +63,7 @@ class SettingsRepository {
           double.tryParse(map[_kAudioCueInterval] ?? '') ?? 1000,
       announceStatus: map[_kAnnounceStatus] != 'false',
       keepScreenOn: map[_kKeepScreenOn] != 'false',
+      thresholdPaceOverride: double.tryParse(map[_kThresholdPace] ?? ''),
     );
   }
 
@@ -82,6 +84,10 @@ class SettingsRepository {
     await _set(_kAudioCueInterval, settings.audioCueIntervalMeters.toString());
     await _set(_kAnnounceStatus, settings.announceStatus.toString());
     await _set(_kKeepScreenOn, settings.keepScreenOn.toString());
+    await _set(
+      _kThresholdPace,
+      settings.thresholdPaceOverride?.toString() ?? '',
+    );
   }
 
   Future<bool> isOnboarded() async {

@@ -7,6 +7,7 @@ import '../../core/utils/formatters.dart';
 import '../../domain/engines/progress_engine.dart';
 import '../../domain/models/activity.dart';
 import '../../domain/models/sport.dart';
+import '../widgets/predictor_card.dart';
 import '../widgets/common.dart';
 import '../widgets/goal_sheet.dart';
 import '../widgets/progress_chart.dart';
@@ -53,8 +54,12 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
     final sports = {for (final f in all) f.sport}.toList()
       ..sort((a, b) => a.index.compareTo(b.index));
     final sport = sports.contains(_sport) ? _sport : null;
-    final facts =
-        sport == null ? all : [for (final f in all) if (f.sport == sport) f];
+    final facts = sport == null
+        ? all
+        : [
+            for (final f in all)
+              if (f.sport == sport) f,
+          ];
     final now = ref.watch(clockProvider)();
     final useMiles = ref.watch(settingsProvider).valueOrNull?.useMiles ?? false;
     final goals = ref.watch(goalsProvider).valueOrNull ?? const [];
@@ -64,14 +69,20 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
       bottom: false,
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
-            AppSpace.lg, AppSpace.lg, AppSpace.lg, AppSpace.xxl),
+          AppSpace.lg,
+          AppSpace.lg,
+          AppSpace.lg,
+          AppSpace.xxl,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('PROGRESS', style: AppText.sectionTitle),
             const SizedBox(height: 6),
-            Text('Your training',
-                style: AppText.title.copyWith(fontSize: 26, letterSpacing: -0.8)),
+            Text(
+              'Your training',
+              style: AppText.title.copyWith(fontSize: 26, letterSpacing: -0.8),
+            ),
             const SizedBox(height: AppSpace.lg),
             if (sports.length > 1) ...[
               SingleChildScrollView(
@@ -108,25 +119,35 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
             const SizedBox(height: AppSpace.md),
             AppCard(
               key: const Key('recap-card'),
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => MonthlyRecapScreen(sport: sport))),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => MonthlyRecapScreen(sport: sport),
+                ),
+              ),
               child: Row(
                 children: [
-                  const Icon(Icons.auto_awesome_rounded,
-                      color: AppColors.lime, size: 20),
+                  const Icon(
+                    Icons.auto_awesome_rounded,
+                    color: AppColors.lime,
+                    size: 20,
+                  ),
                   const SizedBox(width: AppSpace.md),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('Monthly recap', style: AppText.bodyStrong),
-                        Text('Your month as a story to share',
-                            style: AppText.caption),
+                        Text(
+                          'Your month as a story to share',
+                          style: AppText.caption,
+                        ),
                       ],
                     ),
                   ),
-                  const Icon(Icons.chevron_right_rounded,
-                      color: AppColors.textTertiary),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppColors.textTertiary,
+                  ),
                 ],
               ),
             ),
@@ -142,8 +163,10 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
               },
             ),
             if (goals.isEmpty)
-              Text('Set a weekly, monthly or yearly target to work towards.',
-                  style: AppText.caption)
+              Text(
+                'Set a weekly, monthly or yearly target to work towards.',
+                style: AppText.caption,
+              )
             else
               for (var i = 0; i < goals.length; i++)
                 KeyedSubtree(
@@ -153,8 +176,11 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
                     child: GoalCard(
                       key: const Key('goal-card'),
                       goal: goals[i],
-                      progress: ProgressEngine.goalProgress(goals[i], all,
-                          now: now),
+                      progress: ProgressEngine.goalProgress(
+                        goals[i],
+                        all,
+                        now: now,
+                      ),
                       useMiles: useMiles,
                       onDelete: () =>
                           ref.read(goalsProvider.notifier).removeAt(i),
@@ -162,10 +188,14 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
                   ),
                 ),
             const SizedBox(height: AppSpace.xl),
+            const PredictorCard(),
+            const SizedBox(height: AppSpace.xl),
             const SectionHeader(title: 'Personal records'),
             if (records.isEmpty)
-              Text('Finish a run and your fastest efforts will appear here.',
-                  style: AppText.caption)
+              Text(
+                'Finish a run and your fastest efforts will appear here.',
+                style: AppText.caption,
+              )
             else
               for (final r in records)
                 KeyedSubtree(
@@ -187,9 +217,11 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
 
   Widget _thisWeek(List<ActivityFacts> facts, DateTime now, bool useMiles) {
     double total(ProgressMetric m) => ProgressEngine.weekly(
-            facts, m, ProgressRange.oneMonth, now: now)
-        .last
-        .value;
+      facts,
+      m,
+      ProgressRange.oneMonth,
+      now: now,
+    ).last.value;
     return AppCard(
       key: const Key('this-week'),
       child: Column(
@@ -202,8 +234,10 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
               Expanded(
                 child: MetricBlock(
                   label: 'Distance',
-                  value: Fmt.distance(total(ProgressMetric.distance),
-                      useMiles: useMiles),
+                  value: Fmt.distance(
+                    total(ProgressMetric.distance),
+                    useMiles: useMiles,
+                  ),
                   unit: Fmt.unitLabel(useMiles: useMiles),
                   valueSize: 30,
                 ),
@@ -233,10 +267,18 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
     final current = ProgressEngine.weekly(facts, _metric, _range, now: now);
     final previous = _compare
         ? ProgressEngine.weekly(
-            shiftWeeks(facts, current.length), _metric, _range, now: now)
+            shiftWeeks(facts, current.length),
+            _metric,
+            _range,
+            now: now,
+          )
         : null;
-    final (cur, prev) =
-        ProgressEngine.compare(facts, _metric, _range, now: now);
+    final (cur, prev) = ProgressEngine.compare(
+      facts,
+      _metric,
+      _range,
+      now: now,
+    );
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -308,13 +350,18 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.local_fire_department_rounded,
-              color: AppColors.lime, size: 20),
+          const Icon(
+            Icons.local_fire_department_rounded,
+            color: AppColors.lime,
+            size: 20,
+          ),
           const SizedBox(height: AppSpace.sm),
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(weeks == 1 ? '1 week' : '$weeks weeks',
-                style: AppText.metric(size: 24)),
+            child: Text(
+              weeks == 1 ? '1 week' : '$weeks weeks',
+              style: AppText.metric(size: 24),
+            ),
           ),
           Text('Current streak', style: AppText.caption),
         ],
@@ -325,13 +372,17 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
   Widget _logCard() {
     return AppCard(
       key: const Key('training-log-card'),
-      onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const TrainingLogScreen())),
+      onTap: () => Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => const TrainingLogScreen())),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.calendar_view_week_rounded,
-              color: AppColors.lime, size: 20),
+          const Icon(
+            Icons.calendar_view_week_rounded,
+            color: AppColors.lime,
+            size: 20,
+          ),
           const SizedBox(height: AppSpace.sm),
           FittedBox(
             fit: BoxFit.scaleDown,
@@ -354,9 +405,12 @@ class _RecordCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final improvement = record.improvementSeconds;
     return AppCard(
-      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute(
           builder: (_) =>
-              BestEffortsScreen(initialMeters: record.distanceMeters))),
+              BestEffortsScreen(initialMeters: record.distanceMeters),
+        ),
+      ),
       child: Row(
         children: [
           Container(
@@ -372,8 +426,10 @@ class _RecordCard extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Text(record.label,
-                      style: AppText.metric(size: 17, color: AppColors.lime)),
+                  child: Text(
+                    record.label,
+                    style: AppText.metric(size: 17, color: AppColors.lime),
+                  ),
                 ),
               ),
             ),
@@ -387,20 +443,26 @@ class _RecordCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.baseline,
                   textBaseline: TextBaseline.alphabetic,
                   children: [
-                    Text(Fmt.duration(Duration(seconds: record.bestSeconds)),
-                        style: AppText.metric(size: 28)),
+                    Text(
+                      Fmt.duration(Duration(seconds: record.bestSeconds)),
+                      style: AppText.metric(size: 28),
+                    ),
                     const SizedBox(width: 6),
                     Text(
                       '${Fmt.pace(record.paceSecondsPerKm, useMiles: useMiles)}'
                       '/${Fmt.unitLabelLower(useMiles: useMiles)}',
                       style: AppText.caption.copyWith(
-                          fontSize: 11, color: AppColors.textSecondary),
+                        fontSize: 11,
+                        color: AppColors.textSecondary,
+                      ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 2),
-                Text(Fmt.shortDate(record.achievedAt),
-                    style: AppText.caption.copyWith(fontSize: 10.5)),
+                Text(
+                  Fmt.shortDate(record.achievedAt),
+                  style: AppText.caption.copyWith(fontSize: 10.5),
+                ),
               ],
             ),
           ),
@@ -411,11 +473,18 @@ class _RecordCard extends StatelessWidget {
                 color: AppColors.lime.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(AppRadius.pill),
               ),
-              child: Text('-${improvement}s',
-                  style: AppText.label
-                      .copyWith(fontSize: 9, color: AppColors.lime)),
+              child: Text(
+                '-${improvement}s',
+                style: AppText.label.copyWith(
+                  fontSize: 9,
+                  color: AppColors.lime,
+                ),
+              ),
             ),
-          const Icon(Icons.chevron_right_rounded, color: AppColors.textTertiary),
+          const Icon(
+            Icons.chevron_right_rounded,
+            color: AppColors.textTertiary,
+          ),
         ],
       ),
     );

@@ -9,6 +9,7 @@ import '../../domain/engines/replay_timeline.dart';
 import '../../domain/models/sport.dart';
 import '../../domain/models/activity.dart';
 import '../../domain/models/gps_point.dart';
+import '../widgets/pace_zones_section.dart';
 import '../widgets/map_style_sheet.dart';
 import '../widgets/photo_grid.dart';
 import '../widgets/activity_charts.dart';
@@ -82,6 +83,10 @@ class _DetailBody extends ConsumerWidget {
     final paceSeries = ref.watch(activityPaceSeriesProvider(id));
     final elevSeries = ref.watch(activityElevationSeriesProvider(id));
     final derived = ref.watch(activityDerivedStatsProvider(id)).valueOrNull;
+    final sport = SportType.fromId(activity.sportType as String);
+    final gap = sport.countsTowardRunRecords
+        ? ref.watch(activityGapProvider(id)).valueOrNull
+        : null;
 
     final distance = activity.distanceMeters as double;
     final moving = Duration(milliseconds: activity.movingMs as int);
@@ -250,6 +255,12 @@ class _DetailBody extends ConsumerWidget {
                     Fmt.pace(avgPace, useMiles: useMiles),
                     '/${Fmt.unitLabelLower(useMiles: useMiles)}',
                   ),
+                  if (gap != null && (gap - avgPace).abs() >= 3)
+                    (
+                      'Grade Adj. Pace',
+                      Fmt.pace(gap, useMiles: useMiles),
+                      '/${Fmt.unitLabelLower(useMiles: useMiles)}',
+                    ),
                   ('Moving Time', Fmt.duration(moving), null),
                   (
                     'Avg Elapsed Pace',
@@ -265,6 +276,9 @@ class _DetailBody extends ConsumerWidget {
                   ('Max Speed', maxSpeed.toStringAsFixed(1), 'km/h'),
                 ],
               ),
+
+              if (sport.countsTowardRunRecords)
+                PaceZonesSection(activityId: id),
 
               const SizedBox(height: AppSpace.xl),
 

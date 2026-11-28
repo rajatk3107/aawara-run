@@ -92,6 +92,7 @@ class RunSettings {
     this.audioCueIntervalMeters = 1000,
     this.announceStatus = true,
     this.keepScreenOn = true,
+    this.thresholdPaceOverride,
   });
 
   final bool useMiles;
@@ -122,6 +123,10 @@ class RunSettings {
   /// Keep the screen awake while a recording is live or paused.
   final bool keepScreenOn;
 
+  /// Threshold pace (seconds per km) set by hand; null means use the one
+  /// worked out from your fitness.
+  final double? thresholdPaceOverride;
+
   RunSettings copyWith({
     bool? useMiles,
     bool? autoLoopDetection,
@@ -136,6 +141,8 @@ class RunSettings {
     double? audioCueIntervalMeters,
     bool? announceStatus,
     bool? keepScreenOn,
+    double? thresholdPaceOverride,
+    bool clearThresholdOverride = false,
   }) {
     return RunSettings(
       useMiles: useMiles ?? this.useMiles,
@@ -153,6 +160,9 @@ class RunSettings {
           audioCueIntervalMeters ?? this.audioCueIntervalMeters,
       announceStatus: announceStatus ?? this.announceStatus,
       keepScreenOn: keepScreenOn ?? this.keepScreenOn,
+      thresholdPaceOverride: clearThresholdOverride
+          ? null
+          : thresholdPaceOverride ?? this.thresholdPaceOverride,
     );
   }
 }

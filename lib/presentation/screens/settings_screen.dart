@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/providers.dart';
+import '../../application/run_controller.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/formatters.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../../data/maps/tile_prefetcher.dart';
@@ -182,6 +184,27 @@ class SettingsScreen extends ConsumerWidget {
                   const _Divider(),
                   const _OfflineAreaRow(),
                 ],
+              ),
+            ),
+            const SizedBox(height: AppSpace.xl),
+
+            const SectionHeader(title: 'Training'),
+            AppCard(
+              padding: EdgeInsets.zero,
+              child: _ActionRow(
+                key: const Key('setting-threshold'),
+                label: 'Threshold pace',
+                subtitle: _thresholdLabel(
+                  settings.thresholdPaceOverride,
+                  ref
+                      .watch(fitnessSnapshotProvider)
+                      .valueOrNull
+                      ?.paces
+                      .threshold,
+                  settings.useMiles,
+                ),
+                icon: Icons.speed_rounded,
+                onTap: () => _editThreshold(context, ref, settings),
               ),
             ),
             const SizedBox(height: AppSpace.xl),
@@ -935,6 +958,120 @@ class _ActionRow extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+String _thresholdLabel(double? set, double? auto, bool useMiles) {
+  final unit = Fmt.unitLabelLower(useMiles: useMiles);
+  if (set != null) {
+    return 'Set by you: ${Fmt.pace(set, useMiles: useMiles)} /$unit · sets your pace zones';
+  }
+  if (auto != null) {
+    return 'From your fitness: ${Fmt.pace(auto, useMiles: useMiles)} /$unit · tap to set your own';
+  }
+  return 'Run 3 km or more, or tap to set it yourself';
+}
+
+/// "5:30" → 330 seconds per km (or per mile when [useMiles]).
+double? _parsePace(String text, bool useMiles) {
+  final m = RegExp(r'^\s*(\d{1,2}):(\d{2})\s*$').firstMatch(text);
+  if (m == null) return null;
+  final sec = int.parse(m[1]!) * 60 + int.parse(m[2]!);
+  if (int.parse(m[2]!) > 59 || sec < 120 || sec > 1200) return null;
+  return useMiles ? sec / 1.609344 : sec.toDouble();
+}
+
+Future<void> _editThreshold(
+  BuildContext context,
+  WidgetRef ref,
+  RunSettings settings,
+) {
+  final notifier = ref.read(settingsProvider.notifier);
+  return showDialog<void>(
+    context: context,
+    builder: (_) => _ThresholdDialog(
+      settings: settings,
+      onSave: (pace) =>
+          notifier.mutate((s) => s.copyWith(thresholdPaceOverride: pace)),
+      onAuto: () =>
+          notifier.mutate((s) => s.copyWith(clearThresholdOverride: true)),
+    ),
+  );
+}
+
+class _ThresholdDialog extends StatefulWidget {
+  const _ThresholdDialog({
+    required this.settings,
+    required this.onSave,
+    required this.onAuto,
+  });
+
+  final RunSettings settings;
+  final void Function(double pace) onSave;
+  final VoidCallback onAuto;
+
+  @override
+  State<_ThresholdDialog> createState() => _ThresholdDialogState();
+}
+
+class _ThresholdDialogState extends State<_ThresholdDialog> {
+  late final _controller = TextEditingController(
+    text: widget.settings.thresholdPaceOverride == null
+        ? ''
+        : Fmt.pace(
+            widget.settings.thresholdPaceOverride!,
+            useMiles: widget.settings.useMiles,
+          ),
+  );
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final useMiles = widget.settings.useMiles;
+    return AlertDialog(
+      backgroundColor: AppColors.surface,
+      title: const Text('Threshold pace'),
+      content: TextField(
+        key: const Key('threshold-field'),
+        controller: _controller,
+        keyboardType: TextInputType.datetime,
+        decoration: InputDecoration(
+          labelText: 'Pace per ${Fmt.unitLabelLower(useMiles: useMiles)}',
+          hintText: '5:30',
+          helperText: 'The pace you could hold for about an hour',
+          errorText: _error,
+        ),
+      ),
+      actions: [
+        TextButton(
+          key: const Key('threshold-auto'),
+          onPressed: () {
+            widget.onAuto();
+            Navigator.of(context).pop();
+          },
+          child: const Text('Use automatic'),
+        ),
+        FilledButton(
+          key: const Key('threshold-save'),
+          onPressed: () {
+            final pace = _parsePace(_controller.text, useMiles);
+            if (pace == null) {
+              setState(() => _error = 'Enter a pace like 5:30');
+              return;
+            }
+            widget.onSave(pace);
+            Navigator.of(context).pop();
+          },
+          child: const Text('Save'),
+        ),
+      ],
     );
   }
 }

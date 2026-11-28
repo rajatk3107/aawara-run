@@ -30,6 +30,8 @@ import '../domain/engines/progress_engine.dart';
 import '../domain/engines/splits_engine.dart';
 import '../domain/engines/track_builder.dart';
 import '../domain/engines/fitness.dart';
+import '../domain/engines/grade_adjust.dart';
+import '../domain/engines/pace_zones.dart';
 import '../domain/engines/trophy_engine.dart';
 import '../domain/models/activity.dart';
 import '../domain/models/activity_photo.dart';
@@ -683,16 +685,25 @@ final importServiceProvider = Provider<ImportService>(
 /// Files opened with or shared to the app. Overridden in tests.
 final incomingFilesProvider = Provider<IncomingFiles>((ref) => IncomingFiles());
 
-/// Fitness from your best efforts of the last 12 weeks; null without one
-/// of 3 km or more. Refreshes when records change.
-final fitnessProvider = FutureProvider<FitnessEstimate?>((ref) async {
-  ref.watch(personalRecordsProvider);
+Future<FitnessEstimate?> _fitnessNow(Ref ref) async {
   final now = ref.watch(clockProvider)();
   final efforts = await ref
       .watch(activityRepositoryProvider)
       .effortsSince(now.subtract(Fitness.window));
   return Fitness.estimate(efforts, now: now);
+}
+
+/// Fitness from your best efforts of the last 12 weeks; null without one
+/// of 3 km or more. Refreshes when records change.
+final fitnessProvider = FutureProvider<FitnessEstimate?>((ref) {
+  ref.watch(personalRecordsProvider);
+  return _fitnessNow(ref);
 });
+
+/// The same, read once (no live database stream), for Settings.
+final fitnessSnapshotProvider = FutureProvider.autoDispose<FitnessEstimate?>(
+  _fitnessNow,
+);
 
 /// Monthly fitness over the last year, for the trend line.
 final fitnessHistoryProvider = FutureProvider<List<(DateTime, double)>>((
@@ -704,4 +715,35 @@ final fitnessHistoryProvider = FutureProvider<List<(DateTime, double)>>((
       .watch(activityRepositoryProvider)
       .effortsSince(DateTime(now.year - 1, now.month - 3));
   return Fitness.history(efforts, now: now);
+});
+
+/// Threshold pace in seconds per km: yours if set in Settings, otherwise
+/// from your fitness; null when neither is known.
+final thresholdPaceProvider = FutureProvider<double?>((ref) async {
+  final override = (await ref.watch(
+    settingsProvider.future,
+  )).thresholdPaceOverride;
+  if (override != null) return override;
+  return (await ref.watch(fitnessProvider.future))?.paces.threshold;
+});
+
+/// Grade-adjusted pace for one activity; null without altitude data.
+final activityGapProvider = FutureProvider.family<double?, String>((
+  ref,
+  id,
+) async {
+  final track = await ref.watch(activityTrackProvider(id).future);
+  return GradeAdjust.gapSecondsPerKm(track);
+});
+
+/// Time in each pace zone for one activity; null without a threshold.
+final activityZonesProvider = FutureProvider.family<List<Duration>?, String>((
+  ref,
+  id,
+) async {
+  final threshold = await ref.watch(thresholdPaceProvider.future);
+  if (threshold == null) return null;
+  final track = await ref.watch(activityTrackProvider(id).future);
+  if (track.length < 2) return null;
+  return PaceZones.timeIn(track, threshold);
 });
