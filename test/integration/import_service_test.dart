@@ -211,6 +211,28 @@ void main() {
     );
   });
 
+  test(
+    'the same run twice in one archive counts once, in preview and import',
+    () async {
+      final twice = Archive()
+        ..addFile(
+          ArchiveFile.string(
+            'activities.csv',
+            '$_header\n'
+                '1,"Nov 12, 2026, 1:45:03 AM",Morning Run,Run,,700,,690,2000,,\n'
+                '9,"Nov 12, 2026, 1:45:30 AM",Morning Run,Run,,700,,690,2000,,\n',
+          ),
+        );
+      final path = p.join(root.path, 'twice.zip');
+      File(path).writeAsBytesSync(ZipEncoder().encode(twice));
+      final preview = await service.previewArchive(StravaArchive.open(path));
+      expect(preview.duplicates, 1);
+      final result = await service.importArchive(StravaArchive.open(path));
+      expect(result.imported, 1);
+      expect(result.skipped, preview.duplicates);
+    },
+  );
+
   test('cancelling keeps what was already imported', () async {
     var n = 0;
     final result = await service.importArchive(

@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
@@ -716,10 +717,21 @@ Future<FitnessEstimate?> _fitnessNow(Ref ref) async {
   return Fitness.estimate(efforts, now: now);
 }
 
+/// Ticks whenever best efforts are written or cleared (imports and the
+/// records rebuild change them without always changing a PR).
+final bestEffortsChangesProvider = StreamProvider<int>((ref) {
+  final db = ref.watch(databaseProvider);
+  var n = 0;
+  return db
+      .tableUpdates(TableUpdateQuery.onTable(db.bestEfforts))
+      .map((_) => ++n);
+});
+
 /// Fitness from your best efforts of the last 12 weeks; null without one
-/// of 3 km or more. Refreshes when records change.
+/// of 3 km or more. Refreshes when records or best efforts change.
 final fitnessProvider = FutureProvider<FitnessEstimate?>((ref) {
   ref.watch(personalRecordsProvider);
+  ref.watch(bestEffortsChangesProvider);
   return _fitnessNow(ref);
 });
 
@@ -733,6 +745,7 @@ final fitnessHistoryProvider = FutureProvider<List<(DateTime, double)>>((
   ref,
 ) async {
   ref.watch(personalRecordsProvider);
+  ref.watch(bestEffortsChangesProvider);
   final now = ref.watch(clockProvider)();
   final efforts = await ref
       .watch(activityRepositoryProvider)

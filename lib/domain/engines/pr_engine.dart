@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import '../models/activity.dart';
 import '../models/distances.dart';
-import '../models/gps_point.dart';
 import 'track_builder.dart';
 
 /// A single rolling-distance effort found inside a track.
@@ -97,6 +96,17 @@ class PrEngine {
     var bestSeconds = double.infinity;
     Effort? best;
 
+    // Running totals of reported accuracy, so a window's mean is O(1)
+    // instead of re-summing the whole window for every start point.
+    final accSum = List<double>.filled(n + 1, 0);
+    final accCount = List<int>.filled(n + 1, 0);
+    for (var k = 0; k < n; k++) {
+      final a = points[k].accuracy;
+      final has = a != null && a > 0;
+      accSum[k + 1] = accSum[k] + (has ? a : 0);
+      accCount[k + 1] = accCount[k] + (has ? 1 : 0);
+    }
+
     var j = 1;
     for (var i = 0; i < n - 1; i++) {
       final startMeters = points[i].cumulativeMeters;
@@ -116,7 +126,8 @@ class PrEngine {
           ? 0.0
           : ((targetEnd - before.cumulativeMeters) / span).clamp(0.0, 1.0);
 
-      final endMovingMs = before.moving.inMilliseconds +
+      final endMovingMs =
+          before.moving.inMilliseconds +
           ((after.moving.inMilliseconds - before.moving.inMilliseconds) * t)
               .round();
 
@@ -130,7 +141,10 @@ class PrEngine {
       final sampleCount = j - i + 1;
       if (sampleCount < minSamplesPerEffort) continue;
 
-      final meanAccuracy = _meanAccuracy(points, i, j);
+      final count = accCount[j + 1] - accCount[i];
+      final meanAccuracy = count == 0
+          ? 0.0
+          : (accSum[j + 1] - accSum[i]) / count;
       if (meanAccuracy > maxMeanAccuracyMeters) continue;
 
       if (seconds < bestSeconds) {
@@ -232,19 +246,6 @@ class PrEngine {
     return out;
   }
 
-  double _meanAccuracy(List<TrackPoint> points, int from, int to) {
-    var sum = 0.0;
-    var count = 0;
-    for (var i = from; i <= to && i < points.length; i++) {
-      final a = points[i].accuracy;
-      if (a != null && a > 0) {
-        sum += a;
-        count++;
-      }
-    }
-    return count == 0 ? 0 : sum / count;
-  }
-
   GpsQuality _quality(double meanAccuracy) {
     if (meanAccuracy <= 8) return GpsQuality.good;
     if (meanAccuracy <= 18) return GpsQuality.fair;
@@ -288,7 +289,7 @@ class PrEngine {
     if (mean <= 0) return 0;
     final variance =
         paces.map((p) => math.pow(p - mean, 2)).reduce((a, b) => a + b) /
-            paces.length;
+        paces.length;
     final cv = math.sqrt(variance) / mean;
     return (1 - cv).clamp(0.0, 1.0);
   }

@@ -128,6 +128,13 @@ class ImportService {
       bySport[e.sport] = (bySport[e.sport] ?? 0) + 1;
       if (_isDuplicate(e.externalId, e.date, e.elapsed, e.sport, ids, spans)) {
         duplicates++;
+      } else {
+        // As the import will: a second copy in the archive is a duplicate.
+        ids.add(e.externalId);
+        final d = e.date;
+        if (d != null) {
+          spans.add(ActivitySpan(d, e.elapsed ?? Duration.zero, e.sport));
+        }
       }
       final file = e.filePath;
       if (file == null || !_isRouteFile(file)) withoutGps++;
