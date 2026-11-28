@@ -103,10 +103,22 @@ void main() {
       "duration_ms) VALUES ('a1', 1, 1767254400, 1767254500, 0, 400, 1, 2, 1, 2, 100000)",
     );
     final db = AppDatabase.forTesting(schema.newConnection());
-    await verifier.migrateAndValidate(db, 6);
+    await verifier.migrateAndValidate(db, db.schemaVersion);
     final lap = (await db.select(db.laps).get()).single;
     expect(lap.endMeters, 400);
     expect(lap.label, isNull);
+    await db.close();
+  });
+
+  test('v6 to v7 adds segments and keeps activities', () async {
+    final schema = await verifier.schemaAt(6);
+    schema.rawDatabase.execute(
+      "INSERT INTO activities (id, name, started_at) VALUES ('a1', 'Run', 1767254400)",
+    );
+    final db = AppDatabase.forTesting(schema.newConnection());
+    await verifier.migrateAndValidate(db, 7);
+    expect((await db.select(db.activities).get()).single.id, 'a1');
+    expect(await db.select(db.segments).get(), isEmpty);
     await db.close();
   });
 }

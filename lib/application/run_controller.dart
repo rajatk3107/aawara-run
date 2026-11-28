@@ -28,6 +28,7 @@ import '../domain/engines/daniels.dart';
 import '../domain/engines/workout_cues.dart';
 import '../domain/engines/workout_session.dart';
 import '../domain/models/workout.dart';
+import '../../data/repositories/segment_repository.dart';
 
 /// Where the run controller gets its GPS samples from.
 ///
@@ -206,13 +207,16 @@ class RunController extends ChangeNotifier {
     required PrRepository prs,
     RunSettings settings = const RunSettings(),
     VoiceAnnouncer? voice,
+    SegmentRepository? segments,
   }) : _activities = activities,
+       _segments = segments,
        _prs = prs,
        _settings = settings,
        _voice = voice ?? VoiceAnnouncer();
 
   // ignore_for_file: prefer_initializing_formals
   final ActivityRepository _activities;
+  final SegmentRepository? _segments;
   final PrRepository _prs;
   final VoiceAnnouncer _voice;
 
@@ -913,6 +917,11 @@ class RunController extends ChangeNotifier {
       bestEfforts: bestEfforts,
     );
 
+    try {
+      await _segments?.matchActivity(id);
+    } catch (_) {
+      // Segment times never block saving a run.
+    }
     await _activities.clearActiveSession();
     _reset();
     return id;

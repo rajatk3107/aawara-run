@@ -8376,6 +8376,840 @@ class ActivityPhotosCompanion extends UpdateCompanion<ActivityPhotoRow> {
   }
 }
 
+class $SegmentsTable extends Segments
+    with TableInfo<$SegmentsTable, SegmentRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SegmentsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _distanceMetersMeta = const VerificationMeta(
+    'distanceMeters',
+  );
+  @override
+  late final GeneratedColumn<double> distanceMeters = GeneratedColumn<double>(
+    'distance_meters',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _pointsJsonMeta = const VerificationMeta(
+    'pointsJson',
+  );
+  @override
+  late final GeneratedColumn<String> pointsJson = GeneratedColumn<String>(
+    'points_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    distanceMeters,
+    pointsJson,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'segments';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SegmentRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('distance_meters')) {
+      context.handle(
+        _distanceMetersMeta,
+        distanceMeters.isAcceptableOrUnknown(
+          data['distance_meters']!,
+          _distanceMetersMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_distanceMetersMeta);
+    }
+    if (data.containsKey('points_json')) {
+      context.handle(
+        _pointsJsonMeta,
+        pointsJson.isAcceptableOrUnknown(data['points_json']!, _pointsJsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_pointsJsonMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SegmentRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SegmentRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      distanceMeters: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}distance_meters'],
+      )!,
+      pointsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}points_json'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $SegmentsTable createAlias(String alias) {
+    return $SegmentsTable(attachedDatabase, alias);
+  }
+}
+
+class SegmentRow extends DataClass implements Insertable<SegmentRow> {
+  final String id;
+  final String name;
+  final double distanceMeters;
+
+  /// `[[lat, lon], …]`, a point about every 10 m.
+  final String pointsJson;
+  final DateTime createdAt;
+  const SegmentRow({
+    required this.id,
+    required this.name,
+    required this.distanceMeters,
+    required this.pointsJson,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['distance_meters'] = Variable<double>(distanceMeters);
+    map['points_json'] = Variable<String>(pointsJson);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  SegmentsCompanion toCompanion(bool nullToAbsent) {
+    return SegmentsCompanion(
+      id: Value(id),
+      name: Value(name),
+      distanceMeters: Value(distanceMeters),
+      pointsJson: Value(pointsJson),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory SegmentRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SegmentRow(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      distanceMeters: serializer.fromJson<double>(json['distanceMeters']),
+      pointsJson: serializer.fromJson<String>(json['pointsJson']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'distanceMeters': serializer.toJson<double>(distanceMeters),
+      'pointsJson': serializer.toJson<String>(pointsJson),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  SegmentRow copyWith({
+    String? id,
+    String? name,
+    double? distanceMeters,
+    String? pointsJson,
+    DateTime? createdAt,
+  }) => SegmentRow(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    distanceMeters: distanceMeters ?? this.distanceMeters,
+    pointsJson: pointsJson ?? this.pointsJson,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  SegmentRow copyWithCompanion(SegmentsCompanion data) {
+    return SegmentRow(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      distanceMeters: data.distanceMeters.present
+          ? data.distanceMeters.value
+          : this.distanceMeters,
+      pointsJson: data.pointsJson.present
+          ? data.pointsJson.value
+          : this.pointsJson,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SegmentRow(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('distanceMeters: $distanceMeters, ')
+          ..write('pointsJson: $pointsJson, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, name, distanceMeters, pointsJson, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SegmentRow &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.distanceMeters == this.distanceMeters &&
+          other.pointsJson == this.pointsJson &&
+          other.createdAt == this.createdAt);
+}
+
+class SegmentsCompanion extends UpdateCompanion<SegmentRow> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<double> distanceMeters;
+  final Value<String> pointsJson;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const SegmentsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.distanceMeters = const Value.absent(),
+    this.pointsJson = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SegmentsCompanion.insert({
+    required String id,
+    required String name,
+    required double distanceMeters,
+    required String pointsJson,
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       distanceMeters = Value(distanceMeters),
+       pointsJson = Value(pointsJson),
+       createdAt = Value(createdAt);
+  static Insertable<SegmentRow> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<double>? distanceMeters,
+    Expression<String>? pointsJson,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (distanceMeters != null) 'distance_meters': distanceMeters,
+      if (pointsJson != null) 'points_json': pointsJson,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SegmentsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<double>? distanceMeters,
+    Value<String>? pointsJson,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return SegmentsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      distanceMeters: distanceMeters ?? this.distanceMeters,
+      pointsJson: pointsJson ?? this.pointsJson,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (distanceMeters.present) {
+      map['distance_meters'] = Variable<double>(distanceMeters.value);
+    }
+    if (pointsJson.present) {
+      map['points_json'] = Variable<String>(pointsJson.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SegmentsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('distanceMeters: $distanceMeters, ')
+          ..write('pointsJson: $pointsJson, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SegmentEffortsTable extends SegmentEfforts
+    with TableInfo<$SegmentEffortsTable, SegmentEffortRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SegmentEffortsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _segmentIdMeta = const VerificationMeta(
+    'segmentId',
+  );
+  @override
+  late final GeneratedColumn<String> segmentId = GeneratedColumn<String>(
+    'segment_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL REFERENCES segments(id) ON DELETE CASCADE',
+  );
+  static const VerificationMeta _activityIdMeta = const VerificationMeta(
+    'activityId',
+  );
+  @override
+  late final GeneratedColumn<String> activityId = GeneratedColumn<String>(
+    'activity_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL REFERENCES activities(id) ON DELETE CASCADE',
+  );
+  static const VerificationMeta _startTimeMeta = const VerificationMeta(
+    'startTime',
+  );
+  @override
+  late final GeneratedColumn<DateTime> startTime = GeneratedColumn<DateTime>(
+    'start_time',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _elapsedMsMeta = const VerificationMeta(
+    'elapsedMs',
+  );
+  @override
+  late final GeneratedColumn<int> elapsedMs = GeneratedColumn<int>(
+    'elapsed_ms',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _startMetersMeta = const VerificationMeta(
+    'startMeters',
+  );
+  @override
+  late final GeneratedColumn<double> startMeters = GeneratedColumn<double>(
+    'start_meters',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _endMetersMeta = const VerificationMeta(
+    'endMeters',
+  );
+  @override
+  late final GeneratedColumn<double> endMeters = GeneratedColumn<double>(
+    'end_meters',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    segmentId,
+    activityId,
+    startTime,
+    elapsedMs,
+    startMeters,
+    endMeters,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'segment_efforts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SegmentEffortRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('segment_id')) {
+      context.handle(
+        _segmentIdMeta,
+        segmentId.isAcceptableOrUnknown(data['segment_id']!, _segmentIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_segmentIdMeta);
+    }
+    if (data.containsKey('activity_id')) {
+      context.handle(
+        _activityIdMeta,
+        activityId.isAcceptableOrUnknown(data['activity_id']!, _activityIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_activityIdMeta);
+    }
+    if (data.containsKey('start_time')) {
+      context.handle(
+        _startTimeMeta,
+        startTime.isAcceptableOrUnknown(data['start_time']!, _startTimeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_startTimeMeta);
+    }
+    if (data.containsKey('elapsed_ms')) {
+      context.handle(
+        _elapsedMsMeta,
+        elapsedMs.isAcceptableOrUnknown(data['elapsed_ms']!, _elapsedMsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_elapsedMsMeta);
+    }
+    if (data.containsKey('start_meters')) {
+      context.handle(
+        _startMetersMeta,
+        startMeters.isAcceptableOrUnknown(
+          data['start_meters']!,
+          _startMetersMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_startMetersMeta);
+    }
+    if (data.containsKey('end_meters')) {
+      context.handle(
+        _endMetersMeta,
+        endMeters.isAcceptableOrUnknown(data['end_meters']!, _endMetersMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_endMetersMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SegmentEffortRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SegmentEffortRecord(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      segmentId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}segment_id'],
+      )!,
+      activityId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}activity_id'],
+      )!,
+      startTime: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}start_time'],
+      )!,
+      elapsedMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}elapsed_ms'],
+      )!,
+      startMeters: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}start_meters'],
+      )!,
+      endMeters: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}end_meters'],
+      )!,
+    );
+  }
+
+  @override
+  $SegmentEffortsTable createAlias(String alias) {
+    return $SegmentEffortsTable(attachedDatabase, alias);
+  }
+}
+
+class SegmentEffortRecord extends DataClass
+    implements Insertable<SegmentEffortRecord> {
+  final int id;
+  final String segmentId;
+  final String activityId;
+  final DateTime startTime;
+  final int elapsedMs;
+  final double startMeters;
+  final double endMeters;
+  const SegmentEffortRecord({
+    required this.id,
+    required this.segmentId,
+    required this.activityId,
+    required this.startTime,
+    required this.elapsedMs,
+    required this.startMeters,
+    required this.endMeters,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['segment_id'] = Variable<String>(segmentId);
+    map['activity_id'] = Variable<String>(activityId);
+    map['start_time'] = Variable<DateTime>(startTime);
+    map['elapsed_ms'] = Variable<int>(elapsedMs);
+    map['start_meters'] = Variable<double>(startMeters);
+    map['end_meters'] = Variable<double>(endMeters);
+    return map;
+  }
+
+  SegmentEffortsCompanion toCompanion(bool nullToAbsent) {
+    return SegmentEffortsCompanion(
+      id: Value(id),
+      segmentId: Value(segmentId),
+      activityId: Value(activityId),
+      startTime: Value(startTime),
+      elapsedMs: Value(elapsedMs),
+      startMeters: Value(startMeters),
+      endMeters: Value(endMeters),
+    );
+  }
+
+  factory SegmentEffortRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SegmentEffortRecord(
+      id: serializer.fromJson<int>(json['id']),
+      segmentId: serializer.fromJson<String>(json['segmentId']),
+      activityId: serializer.fromJson<String>(json['activityId']),
+      startTime: serializer.fromJson<DateTime>(json['startTime']),
+      elapsedMs: serializer.fromJson<int>(json['elapsedMs']),
+      startMeters: serializer.fromJson<double>(json['startMeters']),
+      endMeters: serializer.fromJson<double>(json['endMeters']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'segmentId': serializer.toJson<String>(segmentId),
+      'activityId': serializer.toJson<String>(activityId),
+      'startTime': serializer.toJson<DateTime>(startTime),
+      'elapsedMs': serializer.toJson<int>(elapsedMs),
+      'startMeters': serializer.toJson<double>(startMeters),
+      'endMeters': serializer.toJson<double>(endMeters),
+    };
+  }
+
+  SegmentEffortRecord copyWith({
+    int? id,
+    String? segmentId,
+    String? activityId,
+    DateTime? startTime,
+    int? elapsedMs,
+    double? startMeters,
+    double? endMeters,
+  }) => SegmentEffortRecord(
+    id: id ?? this.id,
+    segmentId: segmentId ?? this.segmentId,
+    activityId: activityId ?? this.activityId,
+    startTime: startTime ?? this.startTime,
+    elapsedMs: elapsedMs ?? this.elapsedMs,
+    startMeters: startMeters ?? this.startMeters,
+    endMeters: endMeters ?? this.endMeters,
+  );
+  SegmentEffortRecord copyWithCompanion(SegmentEffortsCompanion data) {
+    return SegmentEffortRecord(
+      id: data.id.present ? data.id.value : this.id,
+      segmentId: data.segmentId.present ? data.segmentId.value : this.segmentId,
+      activityId: data.activityId.present
+          ? data.activityId.value
+          : this.activityId,
+      startTime: data.startTime.present ? data.startTime.value : this.startTime,
+      elapsedMs: data.elapsedMs.present ? data.elapsedMs.value : this.elapsedMs,
+      startMeters: data.startMeters.present
+          ? data.startMeters.value
+          : this.startMeters,
+      endMeters: data.endMeters.present ? data.endMeters.value : this.endMeters,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SegmentEffortRecord(')
+          ..write('id: $id, ')
+          ..write('segmentId: $segmentId, ')
+          ..write('activityId: $activityId, ')
+          ..write('startTime: $startTime, ')
+          ..write('elapsedMs: $elapsedMs, ')
+          ..write('startMeters: $startMeters, ')
+          ..write('endMeters: $endMeters')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    segmentId,
+    activityId,
+    startTime,
+    elapsedMs,
+    startMeters,
+    endMeters,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SegmentEffortRecord &&
+          other.id == this.id &&
+          other.segmentId == this.segmentId &&
+          other.activityId == this.activityId &&
+          other.startTime == this.startTime &&
+          other.elapsedMs == this.elapsedMs &&
+          other.startMeters == this.startMeters &&
+          other.endMeters == this.endMeters);
+}
+
+class SegmentEffortsCompanion extends UpdateCompanion<SegmentEffortRecord> {
+  final Value<int> id;
+  final Value<String> segmentId;
+  final Value<String> activityId;
+  final Value<DateTime> startTime;
+  final Value<int> elapsedMs;
+  final Value<double> startMeters;
+  final Value<double> endMeters;
+  const SegmentEffortsCompanion({
+    this.id = const Value.absent(),
+    this.segmentId = const Value.absent(),
+    this.activityId = const Value.absent(),
+    this.startTime = const Value.absent(),
+    this.elapsedMs = const Value.absent(),
+    this.startMeters = const Value.absent(),
+    this.endMeters = const Value.absent(),
+  });
+  SegmentEffortsCompanion.insert({
+    this.id = const Value.absent(),
+    required String segmentId,
+    required String activityId,
+    required DateTime startTime,
+    required int elapsedMs,
+    required double startMeters,
+    required double endMeters,
+  }) : segmentId = Value(segmentId),
+       activityId = Value(activityId),
+       startTime = Value(startTime),
+       elapsedMs = Value(elapsedMs),
+       startMeters = Value(startMeters),
+       endMeters = Value(endMeters);
+  static Insertable<SegmentEffortRecord> custom({
+    Expression<int>? id,
+    Expression<String>? segmentId,
+    Expression<String>? activityId,
+    Expression<DateTime>? startTime,
+    Expression<int>? elapsedMs,
+    Expression<double>? startMeters,
+    Expression<double>? endMeters,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (segmentId != null) 'segment_id': segmentId,
+      if (activityId != null) 'activity_id': activityId,
+      if (startTime != null) 'start_time': startTime,
+      if (elapsedMs != null) 'elapsed_ms': elapsedMs,
+      if (startMeters != null) 'start_meters': startMeters,
+      if (endMeters != null) 'end_meters': endMeters,
+    });
+  }
+
+  SegmentEffortsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? segmentId,
+    Value<String>? activityId,
+    Value<DateTime>? startTime,
+    Value<int>? elapsedMs,
+    Value<double>? startMeters,
+    Value<double>? endMeters,
+  }) {
+    return SegmentEffortsCompanion(
+      id: id ?? this.id,
+      segmentId: segmentId ?? this.segmentId,
+      activityId: activityId ?? this.activityId,
+      startTime: startTime ?? this.startTime,
+      elapsedMs: elapsedMs ?? this.elapsedMs,
+      startMeters: startMeters ?? this.startMeters,
+      endMeters: endMeters ?? this.endMeters,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (segmentId.present) {
+      map['segment_id'] = Variable<String>(segmentId.value);
+    }
+    if (activityId.present) {
+      map['activity_id'] = Variable<String>(activityId.value);
+    }
+    if (startTime.present) {
+      map['start_time'] = Variable<DateTime>(startTime.value);
+    }
+    if (elapsedMs.present) {
+      map['elapsed_ms'] = Variable<int>(elapsedMs.value);
+    }
+    if (startMeters.present) {
+      map['start_meters'] = Variable<double>(startMeters.value);
+    }
+    if (endMeters.present) {
+      map['end_meters'] = Variable<double>(endMeters.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SegmentEffortsCompanion(')
+          ..write('id: $id, ')
+          ..write('segmentId: $segmentId, ')
+          ..write('activityId: $activityId, ')
+          ..write('startTime: $startTime, ')
+          ..write('elapsedMs: $elapsedMs, ')
+          ..write('startMeters: $startMeters, ')
+          ..write('endMeters: $endMeters')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -8394,6 +9228,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $UserSettingsTable userSettings = $UserSettingsTable(this);
   late final $GearTable gear = $GearTable(this);
   late final $ActivityPhotosTable activityPhotos = $ActivityPhotosTable(this);
+  late final $SegmentsTable segments = $SegmentsTable(this);
+  late final $SegmentEffortsTable segmentEfforts = $SegmentEffortsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -8411,6 +9247,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     userSettings,
     gear,
     activityPhotos,
+    segments,
+    segmentEfforts,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -8462,6 +9300,20 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('activity_photos', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'segments',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('segment_efforts', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'activities',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('segment_efforts', kind: UpdateKind.delete)],
     ),
   ]);
 }
@@ -8677,6 +9529,27 @@ final class $$ActivitiesTableReferences
     ).filter((f) => f.activityId.id.sqlEquals($_itemColumn<String>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_activityPhotosRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$SegmentEffortsTable, List<SegmentEffortRecord>>
+  _segmentEffortsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.segmentEfforts,
+    aliasName: $_aliasNameGenerator(
+      db.activities.id,
+      db.segmentEfforts.activityId,
+    ),
+  );
+
+  $$SegmentEffortsTableProcessedTableManager get segmentEffortsRefs {
+    final manager = $$SegmentEffortsTableTableManager(
+      $_db,
+      $_db.segmentEfforts,
+    ).filter((f) => f.activityId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_segmentEffortsRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -9028,6 +9901,31 @@ class $$ActivitiesTableFilterComposer
           }) => $$ActivityPhotosTableFilterComposer(
             $db: $db,
             $table: $db.activityPhotos,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> segmentEffortsRefs(
+    Expression<bool> Function($$SegmentEffortsTableFilterComposer f) f,
+  ) {
+    final $$SegmentEffortsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.segmentEfforts,
+      getReferencedColumn: (t) => t.activityId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SegmentEffortsTableFilterComposer(
+            $db: $db,
+            $table: $db.segmentEfforts,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -9543,6 +10441,31 @@ class $$ActivitiesTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> segmentEffortsRefs<T extends Object>(
+    Expression<T> Function($$SegmentEffortsTableAnnotationComposer a) f,
+  ) {
+    final $$SegmentEffortsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.segmentEfforts,
+      getReferencedColumn: (t) => t.activityId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SegmentEffortsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.segmentEfforts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$ActivitiesTableTableManager
@@ -9566,6 +10489,7 @@ class $$ActivitiesTableTableManager
             bool milestonesRefs,
             bool bestEffortsRefs,
             bool activityPhotosRefs,
+            bool segmentEffortsRefs,
           })
         > {
   $$ActivitiesTableTableManager(_$AppDatabase db, $ActivitiesTable table)
@@ -9744,6 +10668,7 @@ class $$ActivitiesTableTableManager
                 milestonesRefs = false,
                 bestEffortsRefs = false,
                 activityPhotosRefs = false,
+                segmentEffortsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -9755,6 +10680,7 @@ class $$ActivitiesTableTableManager
                     if (milestonesRefs) db.milestones,
                     if (bestEffortsRefs) db.bestEfforts,
                     if (activityPhotosRefs) db.activityPhotos,
+                    if (segmentEffortsRefs) db.segmentEfforts,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -9906,6 +10832,27 @@ class $$ActivitiesTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (segmentEffortsRefs)
+                        await $_getPrefetchedData<
+                          ActivityRow,
+                          $ActivitiesTable,
+                          SegmentEffortRecord
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ActivitiesTableReferences
+                              ._segmentEffortsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ActivitiesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).segmentEffortsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.activityId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -9934,6 +10881,7 @@ typedef $$ActivitiesTableProcessedTableManager =
         bool milestonesRefs,
         bool bestEffortsRefs,
         bool activityPhotosRefs,
+        bool segmentEffortsRefs,
       })
     >;
 typedef $$GpsPointsTableCreateCompanionBuilder =
@@ -13945,6 +14893,769 @@ typedef $$ActivityPhotosTableProcessedTableManager =
       ActivityPhotoRow,
       PrefetchHooks Function({bool activityId})
     >;
+typedef $$SegmentsTableCreateCompanionBuilder =
+    SegmentsCompanion Function({
+      required String id,
+      required String name,
+      required double distanceMeters,
+      required String pointsJson,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$SegmentsTableUpdateCompanionBuilder =
+    SegmentsCompanion Function({
+      Value<String> id,
+      Value<String> name,
+      Value<double> distanceMeters,
+      Value<String> pointsJson,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+final class $$SegmentsTableReferences
+    extends BaseReferences<_$AppDatabase, $SegmentsTable, SegmentRow> {
+  $$SegmentsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static MultiTypedResultKey<$SegmentEffortsTable, List<SegmentEffortRecord>>
+  _segmentEffortsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.segmentEfforts,
+    aliasName: $_aliasNameGenerator(
+      db.segments.id,
+      db.segmentEfforts.segmentId,
+    ),
+  );
+
+  $$SegmentEffortsTableProcessedTableManager get segmentEffortsRefs {
+    final manager = $$SegmentEffortsTableTableManager(
+      $_db,
+      $_db.segmentEfforts,
+    ).filter((f) => f.segmentId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_segmentEffortsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$SegmentsTableFilterComposer
+    extends Composer<_$AppDatabase, $SegmentsTable> {
+  $$SegmentsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get distanceMeters => $composableBuilder(
+    column: $table.distanceMeters,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get pointsJson => $composableBuilder(
+    column: $table.pointsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  Expression<bool> segmentEffortsRefs(
+    Expression<bool> Function($$SegmentEffortsTableFilterComposer f) f,
+  ) {
+    final $$SegmentEffortsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.segmentEfforts,
+      getReferencedColumn: (t) => t.segmentId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SegmentEffortsTableFilterComposer(
+            $db: $db,
+            $table: $db.segmentEfforts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$SegmentsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SegmentsTable> {
+  $$SegmentsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get distanceMeters => $composableBuilder(
+    column: $table.distanceMeters,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get pointsJson => $composableBuilder(
+    column: $table.pointsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SegmentsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SegmentsTable> {
+  $$SegmentsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<double> get distanceMeters => $composableBuilder(
+    column: $table.distanceMeters,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get pointsJson => $composableBuilder(
+    column: $table.pointsJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  Expression<T> segmentEffortsRefs<T extends Object>(
+    Expression<T> Function($$SegmentEffortsTableAnnotationComposer a) f,
+  ) {
+    final $$SegmentEffortsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.segmentEfforts,
+      getReferencedColumn: (t) => t.segmentId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SegmentEffortsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.segmentEfforts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$SegmentsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SegmentsTable,
+          SegmentRow,
+          $$SegmentsTableFilterComposer,
+          $$SegmentsTableOrderingComposer,
+          $$SegmentsTableAnnotationComposer,
+          $$SegmentsTableCreateCompanionBuilder,
+          $$SegmentsTableUpdateCompanionBuilder,
+          (SegmentRow, $$SegmentsTableReferences),
+          SegmentRow,
+          PrefetchHooks Function({bool segmentEffortsRefs})
+        > {
+  $$SegmentsTableTableManager(_$AppDatabase db, $SegmentsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SegmentsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SegmentsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SegmentsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<double> distanceMeters = const Value.absent(),
+                Value<String> pointsJson = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SegmentsCompanion(
+                id: id,
+                name: name,
+                distanceMeters: distanceMeters,
+                pointsJson: pointsJson,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                required double distanceMeters,
+                required String pointsJson,
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => SegmentsCompanion.insert(
+                id: id,
+                name: name,
+                distanceMeters: distanceMeters,
+                pointsJson: pointsJson,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$SegmentsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({segmentEffortsRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [
+                if (segmentEffortsRefs) db.segmentEfforts,
+              ],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (segmentEffortsRefs)
+                    await $_getPrefetchedData<
+                      SegmentRow,
+                      $SegmentsTable,
+                      SegmentEffortRecord
+                    >(
+                      currentTable: table,
+                      referencedTable: $$SegmentsTableReferences
+                          ._segmentEffortsRefsTable(db),
+                      managerFromTypedResult: (p0) => $$SegmentsTableReferences(
+                        db,
+                        table,
+                        p0,
+                      ).segmentEffortsRefs,
+                      referencedItemsForCurrentItem: (item, referencedItems) =>
+                          referencedItems.where((e) => e.segmentId == item.id),
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$SegmentsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SegmentsTable,
+      SegmentRow,
+      $$SegmentsTableFilterComposer,
+      $$SegmentsTableOrderingComposer,
+      $$SegmentsTableAnnotationComposer,
+      $$SegmentsTableCreateCompanionBuilder,
+      $$SegmentsTableUpdateCompanionBuilder,
+      (SegmentRow, $$SegmentsTableReferences),
+      SegmentRow,
+      PrefetchHooks Function({bool segmentEffortsRefs})
+    >;
+typedef $$SegmentEffortsTableCreateCompanionBuilder =
+    SegmentEffortsCompanion Function({
+      Value<int> id,
+      required String segmentId,
+      required String activityId,
+      required DateTime startTime,
+      required int elapsedMs,
+      required double startMeters,
+      required double endMeters,
+    });
+typedef $$SegmentEffortsTableUpdateCompanionBuilder =
+    SegmentEffortsCompanion Function({
+      Value<int> id,
+      Value<String> segmentId,
+      Value<String> activityId,
+      Value<DateTime> startTime,
+      Value<int> elapsedMs,
+      Value<double> startMeters,
+      Value<double> endMeters,
+    });
+
+final class $$SegmentEffortsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $SegmentEffortsTable,
+          SegmentEffortRecord
+        > {
+  $$SegmentEffortsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $SegmentsTable _segmentIdTable(_$AppDatabase db) =>
+      db.segments.createAlias(
+        $_aliasNameGenerator(db.segmentEfforts.segmentId, db.segments.id),
+      );
+
+  $$SegmentsTableProcessedTableManager get segmentId {
+    final $_column = $_itemColumn<String>('segment_id')!;
+
+    final manager = $$SegmentsTableTableManager(
+      $_db,
+      $_db.segments,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_segmentIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $ActivitiesTable _activityIdTable(_$AppDatabase db) =>
+      db.activities.createAlias(
+        $_aliasNameGenerator(db.segmentEfforts.activityId, db.activities.id),
+      );
+
+  $$ActivitiesTableProcessedTableManager get activityId {
+    final $_column = $_itemColumn<String>('activity_id')!;
+
+    final manager = $$ActivitiesTableTableManager(
+      $_db,
+      $_db.activities,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_activityIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$SegmentEffortsTableFilterComposer
+    extends Composer<_$AppDatabase, $SegmentEffortsTable> {
+  $$SegmentEffortsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get startTime => $composableBuilder(
+    column: $table.startTime,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get elapsedMs => $composableBuilder(
+    column: $table.elapsedMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get startMeters => $composableBuilder(
+    column: $table.startMeters,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get endMeters => $composableBuilder(
+    column: $table.endMeters,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$SegmentsTableFilterComposer get segmentId {
+    final $$SegmentsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.segmentId,
+      referencedTable: $db.segments,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SegmentsTableFilterComposer(
+            $db: $db,
+            $table: $db.segments,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$ActivitiesTableFilterComposer get activityId {
+    final $$ActivitiesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.activityId,
+      referencedTable: $db.activities,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ActivitiesTableFilterComposer(
+            $db: $db,
+            $table: $db.activities,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SegmentEffortsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SegmentEffortsTable> {
+  $$SegmentEffortsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get startTime => $composableBuilder(
+    column: $table.startTime,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get elapsedMs => $composableBuilder(
+    column: $table.elapsedMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get startMeters => $composableBuilder(
+    column: $table.startMeters,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get endMeters => $composableBuilder(
+    column: $table.endMeters,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$SegmentsTableOrderingComposer get segmentId {
+    final $$SegmentsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.segmentId,
+      referencedTable: $db.segments,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SegmentsTableOrderingComposer(
+            $db: $db,
+            $table: $db.segments,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$ActivitiesTableOrderingComposer get activityId {
+    final $$ActivitiesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.activityId,
+      referencedTable: $db.activities,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ActivitiesTableOrderingComposer(
+            $db: $db,
+            $table: $db.activities,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SegmentEffortsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SegmentEffortsTable> {
+  $$SegmentEffortsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get startTime =>
+      $composableBuilder(column: $table.startTime, builder: (column) => column);
+
+  GeneratedColumn<int> get elapsedMs =>
+      $composableBuilder(column: $table.elapsedMs, builder: (column) => column);
+
+  GeneratedColumn<double> get startMeters => $composableBuilder(
+    column: $table.startMeters,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get endMeters =>
+      $composableBuilder(column: $table.endMeters, builder: (column) => column);
+
+  $$SegmentsTableAnnotationComposer get segmentId {
+    final $$SegmentsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.segmentId,
+      referencedTable: $db.segments,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SegmentsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.segments,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$ActivitiesTableAnnotationComposer get activityId {
+    final $$ActivitiesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.activityId,
+      referencedTable: $db.activities,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ActivitiesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.activities,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SegmentEffortsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SegmentEffortsTable,
+          SegmentEffortRecord,
+          $$SegmentEffortsTableFilterComposer,
+          $$SegmentEffortsTableOrderingComposer,
+          $$SegmentEffortsTableAnnotationComposer,
+          $$SegmentEffortsTableCreateCompanionBuilder,
+          $$SegmentEffortsTableUpdateCompanionBuilder,
+          (SegmentEffortRecord, $$SegmentEffortsTableReferences),
+          SegmentEffortRecord,
+          PrefetchHooks Function({bool segmentId, bool activityId})
+        > {
+  $$SegmentEffortsTableTableManager(
+    _$AppDatabase db,
+    $SegmentEffortsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SegmentEffortsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SegmentEffortsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SegmentEffortsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> segmentId = const Value.absent(),
+                Value<String> activityId = const Value.absent(),
+                Value<DateTime> startTime = const Value.absent(),
+                Value<int> elapsedMs = const Value.absent(),
+                Value<double> startMeters = const Value.absent(),
+                Value<double> endMeters = const Value.absent(),
+              }) => SegmentEffortsCompanion(
+                id: id,
+                segmentId: segmentId,
+                activityId: activityId,
+                startTime: startTime,
+                elapsedMs: elapsedMs,
+                startMeters: startMeters,
+                endMeters: endMeters,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String segmentId,
+                required String activityId,
+                required DateTime startTime,
+                required int elapsedMs,
+                required double startMeters,
+                required double endMeters,
+              }) => SegmentEffortsCompanion.insert(
+                id: id,
+                segmentId: segmentId,
+                activityId: activityId,
+                startTime: startTime,
+                elapsedMs: elapsedMs,
+                startMeters: startMeters,
+                endMeters: endMeters,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$SegmentEffortsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({segmentId = false, activityId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (segmentId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.segmentId,
+                                referencedTable: $$SegmentEffortsTableReferences
+                                    ._segmentIdTable(db),
+                                referencedColumn:
+                                    $$SegmentEffortsTableReferences
+                                        ._segmentIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+                    if (activityId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.activityId,
+                                referencedTable: $$SegmentEffortsTableReferences
+                                    ._activityIdTable(db),
+                                referencedColumn:
+                                    $$SegmentEffortsTableReferences
+                                        ._activityIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$SegmentEffortsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SegmentEffortsTable,
+      SegmentEffortRecord,
+      $$SegmentEffortsTableFilterComposer,
+      $$SegmentEffortsTableOrderingComposer,
+      $$SegmentEffortsTableAnnotationComposer,
+      $$SegmentEffortsTableCreateCompanionBuilder,
+      $$SegmentEffortsTableUpdateCompanionBuilder,
+      (SegmentEffortRecord, $$SegmentEffortsTableReferences),
+      SegmentEffortRecord,
+      PrefetchHooks Function({bool segmentId, bool activityId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -13971,4 +15682,8 @@ class $AppDatabaseManager {
   $$GearTableTableManager get gear => $$GearTableTableManager(_db, _db.gear);
   $$ActivityPhotosTableTableManager get activityPhotos =>
       $$ActivityPhotosTableTableManager(_db, _db.activityPhotos);
+  $$SegmentsTableTableManager get segments =>
+      $$SegmentsTableTableManager(_db, _db.segments);
+  $$SegmentEffortsTableTableManager get segmentEfforts =>
+      $$SegmentEffortsTableTableManager(_db, _db.segmentEfforts);
 }

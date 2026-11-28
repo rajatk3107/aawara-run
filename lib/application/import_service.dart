@@ -16,6 +16,7 @@ import '../data/import/strava_archive.dart';
 import '../data/import/tcx_reader.dart';
 import '../data/repositories/activity_repository.dart';
 import '../data/repositories/photo_repository.dart';
+import '../data/repositories/segment_repository.dart';
 import '../domain/engines/splits_engine.dart';
 import '../domain/engines/track_builder.dart';
 import '../domain/models/activity.dart';
@@ -105,9 +106,13 @@ class ImportService {
     required this.activities,
     required this.photos,
     required this.tempDir,
+    this.segments,
   });
 
   final ActivityRepository activities;
+
+  /// Times new activities on your segments, when given.
+  final SegmentRepository? segments;
   final PhotoRepository photos;
   final Future<Directory> Function() tempDir;
 
@@ -191,6 +196,7 @@ class ImportService {
           );
           ids.add(e.externalId);
           spans.add(span);
+          await _matchSegments(id);
           await _attachMedia(archive, id, e.media);
           imported++;
         }
@@ -251,7 +257,16 @@ class ImportService {
       date: start,
       description: file.description,
     );
+    await _matchSegments(id);
     return id;
+  }
+
+  Future<void> _matchSegments(String id) async {
+    try {
+      await segments?.matchActivity(id);
+    } catch (_) {
+      // Segment times never fail an import.
+    }
   }
 
   /// Same id, or the same kind of sport starting within 2 minutes or

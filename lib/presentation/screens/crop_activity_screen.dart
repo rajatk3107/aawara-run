@@ -33,17 +33,16 @@ class _CropActivityScreenState extends ConsumerState<CropActivityScreen> {
   @override
   void initState() {
     super.initState();
-    ref
-        .read(activityRepositoryProvider)
-        .trackPointsFor(widget.activityId)
-        .then((pts) {
-      if (!mounted) return;
-      setState(() {
-        _points = pts;
-        _start = 0;
-        _end = pts.isEmpty ? 0 : pts.length - 1;
-      });
-    });
+    ref.read(activityRepositoryProvider).trackPointsFor(widget.activityId).then(
+      (pts) {
+        if (!mounted) return;
+        setState(() {
+          _points = pts;
+          _start = 0;
+          _end = pts.isEmpty ? 0 : pts.length - 1;
+        });
+      },
+    );
   }
 
   bool get _changed =>
@@ -62,11 +61,16 @@ class _CropActivityScreenState extends ConsumerState<CropActivityScreen> {
     setState(() => _saving = true);
     final navigator = Navigator.of(context);
     try {
-      await ref.read(activityRepositoryProvider).cropActivity(
-          widget.activityId, startIndex: _start, endIndex: _end);
+      await ref
+          .read(activityRepositoryProvider)
+          .cropActivity(widget.activityId, startIndex: _start, endIndex: _end);
+      await ref
+          .read(segmentRepositoryProvider)
+          .matchActivity(widget.activityId);
+      ref.invalidate(activitySegmentsProvider(widget.activityId));
       final custom =
           ref.read(settingsProvider).valueOrNull?.customPrDistances ??
-              const <double>[];
+          const <double>[];
       if (!mounted) return;
       await withRebuildProgress(
         context,
@@ -97,14 +101,16 @@ class _CropActivityScreenState extends ConsumerState<CropActivityScreen> {
         title: const Text('Crop activity'),
       ),
       body: pts == null
-          ? const Center(child: CircularProgressIndicator(color: AppColors.lime))
+          ? const Center(
+              child: CircularProgressIndicator(color: AppColors.lime),
+            )
           : pts.length < 2
-              ? const EmptyState(
-                  icon: Icons.content_cut_rounded,
-                  title: 'Nothing to crop',
-                  message: 'This activity has no GPS track.',
-                )
-              : _body(pts, useMiles),
+          ? const EmptyState(
+              icon: Icons.content_cut_rounded,
+              title: 'Nothing to crop',
+              message: 'This activity has no GPS track.',
+            )
+          : _body(pts, useMiles),
     );
   }
 
@@ -167,8 +173,10 @@ class _CropActivityScreenState extends ConsumerState<CropActivityScreen> {
         if (_error != null)
           Padding(
             padding: const EdgeInsets.only(top: AppSpace.md),
-            child: Text(_error!,
-                style: AppText.caption.copyWith(color: AppColors.danger)),
+            child: Text(
+              _error!,
+              style: AppText.caption.copyWith(color: AppColors.danger),
+            ),
           ),
         const SizedBox(height: AppSpace.xl),
         Text(

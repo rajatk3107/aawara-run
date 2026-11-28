@@ -21,6 +21,8 @@ part 'app_database.g.dart';
     UserSettings,
     Gear,
     ActivityPhotos,
+    Segments,
+    SegmentEfforts,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -32,7 +34,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.file(File file) : super(NativeDatabase(file));
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -64,6 +66,8 @@ class AppDatabase extends _$AppDatabase {
       );
       await customStatement(_photosIndex);
       await customStatement(_externalIndex);
+      await customStatement(_segmentEffortsIndex);
+      await customStatement(_activityEffortsIndex);
     },
     onUpgrade: (m, from, to) async {
       if (from < 2) {
@@ -110,6 +114,13 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(laps, laps.targetFast);
         await m.addColumn(laps, laps.targetSlow);
       }
+      if (from < 7) {
+        // v7 added personal segments.
+        await m.createTable(segments);
+        await m.createTable(segmentEfforts);
+        await customStatement(_segmentEffortsIndex);
+        await customStatement(_activityEffortsIndex);
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
@@ -124,6 +135,14 @@ const _photosIndex =
 const _externalIndex =
     'CREATE INDEX IF NOT EXISTS idx_activities_external '
     'ON activities(external_id)';
+
+const _segmentEffortsIndex =
+    'CREATE INDEX IF NOT EXISTS idx_segment_efforts_segment '
+    'ON segment_efforts(segment_id, elapsed_ms)';
+
+const _activityEffortsIndex =
+    'CREATE INDEX IF NOT EXISTS idx_segment_efforts_activity '
+    'ON segment_efforts(activity_id)';
 
 QueryExecutor _openConnection() {
   return driftDatabase(

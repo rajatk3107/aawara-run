@@ -24,6 +24,7 @@ import '../data/repositories/photo_repository.dart';
 import '../data/repositories/plan_repository.dart';
 import '../data/repositories/pr_repository.dart';
 import '../data/repositories/profile_repository.dart';
+import '../data/repositories/segment_repository.dart';
 import '../data/repositories/settings_repository.dart';
 import '../data/repositories/workout_repository.dart';
 import '../data/share/share_service.dart';
@@ -44,6 +45,7 @@ import '../domain/models/cue_steps.dart';
 import '../domain/models/gps_point.dart';
 import '../domain/models/matched_activity.dart';
 import '../domain/models/share_data.dart';
+import '../domain/models/segment.dart';
 import '../domain/models/sport.dart';
 import '../domain/models/training_plan.dart';
 import '../domain/models/workout.dart';
@@ -336,6 +338,7 @@ final runControllerProvider = ChangeNotifierProvider<RunController>((ref) {
   final controller = RunController(
     activities: ref.watch(activityRepositoryProvider),
     prs: ref.watch(prRepositoryProvider),
+    segments: ref.watch(segmentRepositoryProvider),
     settings: ref.read(settingsProvider).valueOrNull ?? const RunSettings(),
   );
 
@@ -597,6 +600,7 @@ void reloadAllData(WidgetRef ref) {
     photoRepositoryProvider,
     workoutRepositoryProvider,
     planRepositoryProvider,
+    segmentRepositoryProvider,
     lastBackupProvider,
   ]) {
     ref.invalidate(p);
@@ -771,3 +775,28 @@ final planRepositoryProvider = Provider<PlanRepository>(
 final planProvider = FutureProvider<TrainingPlan?>(
   (ref) => ref.watch(planRepositoryProvider).load(),
 );
+
+final segmentRepositoryProvider = Provider<SegmentRepository>(
+  (ref) => SegmentRepository(
+    ref.watch(databaseProvider),
+    ref.watch(activityRepositoryProvider),
+  ),
+);
+
+/// Every segment with its best time and effort count. Invalidate after
+/// creating, deleting or re-matching.
+final segmentsProvider = FutureProvider<List<(Segment, Duration?, int)>>(
+  (ref) => ref.watch(segmentRepositoryProvider).summaries(),
+);
+
+/// One activity's segment times, ranked.
+final activitySegmentsProvider =
+    FutureProvider.family<List<SegmentEffort>, String>(
+      (ref, id) => ref.watch(segmentRepositoryProvider).effortsFor(id),
+    );
+
+/// Every time on one segment, fastest first.
+final segmentEffortsProvider =
+    FutureProvider.family<List<SegmentEffort>, String>(
+      (ref, id) => ref.watch(segmentRepositoryProvider).efforts(id),
+    );

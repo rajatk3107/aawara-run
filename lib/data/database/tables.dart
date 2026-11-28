@@ -292,3 +292,34 @@ class ActivityPhotos extends Table {
   @override
   Set<Column> get primaryKey => {id};
 }
+
+/// A stretch of road or trail you want to time on every run (v7).
+@DataClassName('SegmentRow')
+class Segments extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  RealColumn get distanceMeters => real()();
+
+  /// `[[lat, lon], …]`, a point about every 10 m.
+  TextColumn get pointsJson => text()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// One time an activity covered a segment (v7).
+@DataClassName('SegmentEffortRecord')
+class SegmentEfforts extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get segmentId => text().customConstraint(
+    'NOT NULL REFERENCES segments(id) ON DELETE CASCADE',
+  )();
+  TextColumn get activityId => text().customConstraint(
+    'NOT NULL REFERENCES activities(id) ON DELETE CASCADE',
+  )();
+  DateTimeColumn get startTime => dateTime()();
+  IntColumn get elapsedMs => integer()();
+  RealColumn get startMeters => real()();
+  RealColumn get endMeters => real()();
+}
