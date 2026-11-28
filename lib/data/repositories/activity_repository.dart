@@ -1069,6 +1069,20 @@ class ActivityRepository {
     return {for (final v in jsonDecode(row.value) as List) v as String};
   }
 
+  /// Remembers that [externalId] now lives inside another activity, so
+  /// importing it again is skipped.
+  Future<void> addAbsorbed(String externalId) async {
+    final all = {...await _absorbedIds(), externalId};
+    await _db
+        .into(_db.userSettings)
+        .insertOnConflictUpdate(
+          UserSettingsCompanion.insert(
+            key: _absorbedKey,
+            value: jsonEncode(all.toList()..sort()),
+          ),
+        );
+  }
+
   /// Activities that start within a day of [id], nearest in time first.
   Future<List<ActivityRow>> mergeCandidates(String id) async {
     final me = await activityById(id);
@@ -1274,6 +1288,7 @@ class ActivityRepository {
   Future<List<ActivitySpan>> spans() async {
     final rows =
         await (_db.selectOnly(_db.activities)..addColumns([
+              _db.activities.id,
               _db.activities.startedAt,
               _db.activities.elapsedMs,
               _db.activities.sportType,
@@ -1285,6 +1300,7 @@ class ActivityRepository {
           r.read(_db.activities.startedAt)!,
           Duration(milliseconds: r.read(_db.activities.elapsedMs) ?? 0),
           SportType.fromId(r.read(_db.activities.sportType)),
+          id: r.read(_db.activities.id),
         ),
     ];
   }
@@ -1319,8 +1335,11 @@ class ActivityRepository {
 
 /// An activity's time span and sport.
 class ActivitySpan {
-  const ActivitySpan(this.start, this.elapsed, this.sport);
+  const ActivitySpan(this.start, this.elapsed, this.sport, {this.id});
   final DateTime start;
   final Duration elapsed;
   final SportType sport;
+
+  /// The activity, when known.
+  final String? id;
 }

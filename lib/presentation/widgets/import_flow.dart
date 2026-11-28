@@ -22,6 +22,7 @@ Future<bool> _recording(WidgetRef ref) async {
 String importSummary(ImportResult r) {
   final parts = [
     'Imported ${r.imported}',
+    if (r.merged > 0) '${r.merged} added to activities here',
     if (r.skipped > 0) '${r.skipped} already here',
     if (r.failed > 0) "${r.failed} couldn't be read",
   ];
@@ -62,12 +63,12 @@ Future<void> runArchiveImport(BuildContext context, WidgetRef ref) async {
     final service = ref.read(importServiceProvider);
     final preview = await service.previewArchive(archive);
     if (!context.mounted) return;
-    if (preview.total - preview.duplicates <= 0) {
+    if (preview.total - preview.duplicates <= 0 && preview.mergeable == 0) {
       say('Everything in that export is already here');
       return;
     }
-    final ok = await _confirm(context, preview);
-    if (ok != true || !context.mounted) return;
+    final choice = await _confirm(context, preview);
+    if (choice == null || !context.mounted) return;
 
     var cancel = false;
     final progress = ValueNotifier<(int, int)>((0, preview.total));
@@ -84,12 +85,13 @@ Future<void> runArchiveImport(BuildContext context, WidgetRef ref) async {
         archive,
         onProgress: (done, total) => progress.value = (done, total),
         isCancelled: () => cancel,
+        mergeDuplicates: choice.mergeDuplicates,
       );
     } finally {
       navigator.pop();
       progress.dispose();
     }
-    if (result.imported > 0 && context.mounted) {
+    if ((result.imported > 0 || result.merged > 0) && context.mounted) {
       await _rebuildRecords(context, ref);
     }
     say(importSummary(result));
@@ -149,50 +151,85 @@ Future<void> runFileImport(
   }
 }
 
-Future<bool?> _confirm(BuildContext context, ImportPreview p) {
+/// What to do with the archive; null when cancelled.
+typedef _ImportChoice = ({bool mergeDuplicates});
+
+Future<_ImportChoice?> _confirm(BuildContext context, ImportPreview p) {
   final months = DateFormat('MMM y');
   final range = p.first == null || p.last == null
       ? ''
       : ' · ${months.format(p.first!.toLocal())} – '
             '${months.format(p.last!.toLocal())}';
   final fresh = p.total - p.duplicates;
-  return showDialog<bool>(
+  var merge = true;
+  return showDialog<_ImportChoice>(
     context: context,
-    builder: (context) => AlertDialog(
-      backgroundColor: AppColors.surface,
-      title: const Text('Import from Strava?'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('${p.total} activities$range', style: AppText.bodyStrong),
-          const SizedBox(height: AppSpace.sm),
-          Text('$fresh new', style: AppText.body),
-          if (p.duplicates > 0)
-            Text('${p.duplicates} already here (skipped)', style: AppText.body),
-          if (p.withoutGps > 0)
+    builder: (context) => StatefulBuilder(
+      builder: (context, setState) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        title: const Text('Import from Strava?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('${p.total} activities$range', style: AppText.bodyStrong),
+            const SizedBox(height: AppSpace.sm),
+            Text('$fresh new', style: AppText.body),
+            if (p.duplicates > 0)
+              Text(
+                '${p.duplicates} already here (skipped)',
+                style: AppText.body,
+              ),
+            if (p.withoutGps > 0)
+              Text(
+                '${p.withoutGps} without GPS (kept as manual)',
+                style: AppText.body,
+              ),
+            if (p.mergeable > 0)
+              Padding(
+                key: const Key('import-merge-dups'),
+                padding: const EdgeInsets.only(top: AppSpace.sm),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        p.mergeable == 1
+                            ? 'Add the duplicate\'s notes and photos to the '
+                                  'matching activity here'
+                            : 'Add the ${p.mergeable} duplicates\' notes and '
+                                  'photos to the matching activities here',
+                        style: AppText.caption,
+                      ),
+                    ),
+                    Switch.adaptive(
+                      value: merge,
+                      onChanged: (v) => setState(() => merge = v),
+                      activeThumbColor: AppColors.onLime,
+                      activeTrackColor: AppColors.lime,
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: AppSpace.sm),
             Text(
-              '${p.withoutGps} without GPS (kept as manual)',
-              style: AppText.body,
+              'Records, trophies and stats are rebuilt afterwards.',
+              style: AppText.caption,
             ),
-          const SizedBox(height: AppSpace.sm),
-          Text(
-            'Records, trophies and stats are rebuilt afterwards.',
-            style: AppText.caption,
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const Key('import-confirm'),
+            onPressed: () =>
+                Navigator.of(context).pop((mergeDuplicates: merge)),
+            child: const Text('Import'),
           ),
         ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          key: const Key('import-confirm'),
-          onPressed: () => Navigator.of(context).pop(true),
-          child: const Text('Import'),
-        ),
-      ],
     ),
   );
 }

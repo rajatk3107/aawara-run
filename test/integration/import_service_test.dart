@@ -233,6 +233,84 @@ void main() {
     },
   );
 
+  test(
+    'a duplicate can bring its notes and photos to the activity here',
+    () async {
+      // The WHOOP copy is already here; the Hevy copy has the exercise log
+      // and two photos.
+      await db
+          .into(db.activities)
+          .insert(
+            ActivitiesCompanion.insert(
+              id: 'whoop',
+              name: const Value('Morning Weight Training'),
+              startedAt: DateTime.utc(2026, 11, 28, 1, 51, 46),
+              elapsedMs: const Value(3315000),
+              sportType: const Value('weight_training'),
+              description: const Value('11.1 Strain'),
+            ),
+          );
+      final hevy = Archive()
+        ..addFile(
+          ArchiveFile.string(
+            'activities.csv',
+            '$_header\n'
+                '7,"Nov 28, 2026, 1:51:25 AM",Morning workout,Weight Training,'
+                '"Logged with hevyapp.com\n\nBench: 3 x 10",3803,,3803,0,,'
+                'media/h1.jpg|media/h2.jpg\n',
+          ),
+        )
+        ..addFile(ArchiveFile.bytes('media/h1.jpg', [1, 2, 3]))
+        ..addFile(ArchiveFile.bytes('media/h2.jpg', [4, 5, 6]));
+      final path = p.join(root.path, 'hevy.zip');
+      File(path).writeAsBytesSync(ZipEncoder().encode(hevy));
+
+      final preview = await service.previewArchive(StravaArchive.open(path));
+      expect(preview.mergeable, 1);
+      final result = await service.importArchive(
+        StravaArchive.open(path),
+        mergeDuplicates: true,
+      );
+      expect(result.imported, 0);
+      expect(result.merged, 1);
+      final rows = await db.select(db.activities).get();
+      expect(rows, hasLength(1));
+      expect(
+        rows.single.description,
+        '11.1 Strain\n\nLogged with hevyapp.com\n\nBench: 3 x 10',
+      );
+      expect(await photos.photosFor('whoop'), hasLength(2));
+
+      // Again: remembered, so nothing is added twice.
+      final again = await service.importArchive(
+        StravaArchive.open(path),
+        mergeDuplicates: true,
+      );
+      expect(again.merged, 0);
+      expect(await photos.photosFor('whoop'), hasLength(2));
+      expect(
+        (await service.previewArchive(StravaArchive.open(path))).mergeable,
+        0,
+      );
+    },
+  );
+
+  test('without the option a duplicate is just skipped', () async {
+    await db
+        .into(db.activities)
+        .insert(
+          ActivitiesCompanion.insert(
+            id: 'mine',
+            startedAt: _runStart.add(const Duration(minutes: 1)),
+            elapsedMs: const Value(700000),
+            sportType: const Value('run'),
+          ),
+        );
+    final result = await service.importArchive(StravaArchive.open(zipPath));
+    expect(result.merged, 0);
+    expect(await photos.photosFor('mine'), isEmpty);
+  });
+
   test('cancelling keeps what was already imported', () async {
     var n = 0;
     final result = await service.importArchive(

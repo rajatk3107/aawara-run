@@ -36,6 +36,8 @@ class _FakeImport extends ImportService {
     last: DateTime.utc(2026, 11, 28),
   );
   var archiveRuns = 0;
+  bool? mergedDuplicates;
+  ImportResult result = const ImportResult(imported: 84, skipped: 2);
   final files = <String>[];
   String? fileResult = 'new-id';
   Object? fileError;
@@ -48,10 +50,12 @@ class _FakeImport extends ImportService {
     StravaArchive archive, {
     void Function(int, int)? onProgress,
     bool Function()? isCancelled,
+    bool mergeDuplicates = false,
   }) async {
     archiveRuns++;
+    mergedDuplicates = mergeDuplicates;
     onProgress?.call(86, 86);
-    return const ImportResult(imported: 84, skipped: 2);
+    return result;
   }
 
   @override
@@ -179,6 +183,56 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Import from Strava?'), findsNothing);
+  });
+
+  testWidgets('a re-import can add duplicates\' notes and photos', (
+    tester,
+  ) async {
+    service.preview = const ImportPreview(
+      total: 86,
+      duplicates: 86,
+      mergeable: 1,
+      withoutGps: 3,
+      bySport: {},
+    );
+    service.result = const ImportResult(skipped: 85, merged: 1);
+    await pump(tester);
+    await tapRow(tester, 'import-archive');
+    expect(find.text('Import from Strava?'), findsOneWidget);
+    final toggle = find.descendant(
+      of: find.byKey(const Key('import-merge-dups')),
+      matching: find.byType(Switch),
+    );
+    expect(tester.widget<Switch>(toggle).value, isTrue);
+    await tester.tap(find.byKey(const Key('import-confirm')));
+    await settle(tester);
+    expect(service.mergedDuplicates, isTrue);
+    expect(
+      find.text('Imported 0 · 1 added to activities here · 85 already here'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('turning that off just skips them', (tester) async {
+    service.preview = const ImportPreview(
+      total: 86,
+      duplicates: 3,
+      mergeable: 1,
+      withoutGps: 3,
+      bySport: {},
+    );
+    await pump(tester);
+    await tapRow(tester, 'import-archive');
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('import-merge-dups')),
+        matching: find.byType(Switch),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('import-confirm')));
+    await settle(tester);
+    expect(service.mergedDuplicates, isFalse);
   });
 
   testWidgets('a zip that is not an export explains why', (tester) async {

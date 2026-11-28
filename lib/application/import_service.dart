@@ -23,12 +23,14 @@ import '../domain/models/activity.dart';
 import '../domain/models/activity_details.dart';
 import '../domain/models/distances.dart';
 import '../domain/models/sport.dart';
+import '../domain/engines/activity_merger.dart';
 
 /// What an archive holds, before importing it.
 class ImportPreview {
   const ImportPreview({
     required this.total,
     required this.duplicates,
+    this.mergeable = 0,
     required this.withoutGps,
     required this.bySport,
     this.first,
@@ -39,6 +41,10 @@ class ImportPreview {
 
   /// Already here (same id, or the same activity recorded in this app).
   final int duplicates;
+
+  /// Duplicates of a different activity already here (not the same one
+  /// imported before): their notes and photos can be added to it.
+  final int mergeable;
 
   /// Rows with no route file; they come in as manual activities.
   final int withoutGps;
@@ -52,10 +58,14 @@ class ImportResult {
     this.imported = 0,
     this.skipped = 0,
     this.failed = 0,
+    this.merged = 0,
     this.cancelled = false,
   });
 
   final int imported;
+
+  /// Duplicates whose notes and photos were added to the activity here.
+  final int merged;
 
   /// Already here, so left alone.
   final int skipped;
@@ -121,13 +131,14 @@ class ImportService {
   Future<ImportPreview> previewArchive(StravaArchive archive) async {
     final ids = await activities.externalIds();
     final spans = await activities.spans();
-    var duplicates = 0, withoutGps = 0;
+    var duplicates = 0, withoutGps = 0, mergeable = 0;
     DateTime? first, last;
     final bySport = <SportType, int>{};
     for (final e in archive.entries) {
       bySport[e.sport] = (bySport[e.sport] ?? 0) + 1;
       if (_isDuplicate(e.externalId, e.date, e.elapsed, e.sport, ids, spans)) {
         duplicates++;
+        if (!ids.contains(e.externalId)) mergeable++;
       } else {
         // As the import will: a second copy in the archive is a duplicate.
         ids.add(e.externalId);
@@ -147,6 +158,7 @@ class ImportService {
     return ImportPreview(
       total: archive.entries.length,
       duplicates: duplicates,
+      mergeable: mergeable,
       withoutGps: withoutGps,
       bySport: bySport,
       first: first,
@@ -154,15 +166,19 @@ class ImportService {
     );
   }
 
+  /// With [mergeDuplicates], an entry that duplicates a different
+  /// activity already here adds its description and photos to that one
+  /// (its numbers and track are left alone) instead of being skipped.
   Future<ImportResult> importArchive(
     StravaArchive archive, {
     void Function(int done, int total)? onProgress,
     bool Function()? isCancelled,
+    bool mergeDuplicates = false,
   }) async {
     final ids = await activities.externalIds();
     final spans = await activities.spans();
     final entries = archive.entries;
-    var imported = 0, skipped = 0, failed = 0;
+    var imported = 0, skipped = 0, failed = 0, merged = 0;
     var cancelled = false;
     for (var i = 0; i < entries.length; i++) {
       if (isCancelled?.call() ?? false) {
@@ -171,7 +187,14 @@ class ImportService {
       }
       final e = entries[i];
       try {
-        if (_isDuplicate(
+        final match = ids.contains(e.externalId)
+            ? null
+            : _duplicateOf(e.date, e.elapsed, e.sport, spans);
+        if (mergeDuplicates && match?.id != null) {
+          await _absorb(archive, match!.id!, e);
+          ids.add(e.externalId);
+          merged++;
+        } else if (_isDuplicate(
           e.externalId,
           e.date,
           e.elapsed,
@@ -216,6 +239,7 @@ class ImportService {
       imported: imported,
       skipped: skipped,
       failed: failed,
+      merged: merged,
       cancelled: cancelled,
     );
   }
@@ -285,24 +309,52 @@ class ImportService {
     SportType sport,
     Set<String> ids,
     List<ActivitySpan> spans,
+  ) =>
+      ids.contains(externalId) ||
+      _duplicateOf(start, elapsed, sport, spans) != null;
+
+  /// The activity here that an entry is the same effort as, if any.
+  ActivitySpan? _duplicateOf(
+    DateTime? start,
+    Duration? elapsed,
+    SportType sport,
+    List<ActivitySpan> spans,
   ) {
-    if (ids.contains(externalId)) return true;
-    if (start == null) return false;
+    if (start == null) return null;
     final length = elapsed ?? Duration.zero;
     final end = start.add(length);
     for (final s in spans) {
       if (s.sport.category != sport.category) continue;
       if (s.start.difference(start).abs() <= const Duration(minutes: 2)) {
-        return true;
+        return s;
       }
       final shorter = length < s.elapsed ? length : s.elapsed;
       if (shorter <= Duration.zero) continue;
       final sEnd = s.start.add(s.elapsed);
       final from = start.isAfter(s.start) ? start : s.start;
       final to = end.isBefore(sEnd) ? end : sEnd;
-      if (to.difference(from) * 2 >= shorter) return true;
+      if (to.difference(from) * 2 >= shorter) return s;
     }
-    return false;
+    return null;
+  }
+
+  /// Adds a duplicate entry's description and photos to [id].
+  Future<void> _absorb(StravaArchive archive, String id, ArchiveEntry e) async {
+    final here = await activities.detailsFor(id);
+    if (here != null) {
+      final combined = ActivityMerger.combineDetails(here, [
+        ActivityDetails(
+          name: e.name,
+          sport: e.sport,
+          description: e.description,
+        ),
+      ]);
+      if (combined.description != here.description) {
+        await activities.updateDetails(id, combined);
+      }
+    }
+    await _attachMedia(archive, id, e.media);
+    await activities.addAbsorbed(e.externalId);
   }
 
   Future<(String, ActivitySpan)> _save(
@@ -406,7 +458,7 @@ class ImportService {
       externalId: externalId,
       calories: calories ?? file?.calories,
     );
-    return (id, ActivitySpan(start, elapsed ?? duration, sport));
+    return (id, ActivitySpan(start, elapsed ?? duration, sport, id: id));
   }
 
   Future<void> _attachMedia(
