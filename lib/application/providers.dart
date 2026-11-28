@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../application/records_service.dart';
+import '../application/replay_video_exporter.dart';
 import '../application/run_controller.dart';
 import '../application/share_data_loader.dart';
 import '../data/backup/backup_service.dart';
@@ -22,6 +23,7 @@ import '../data/repositories/pr_repository.dart';
 import '../data/repositories/profile_repository.dart';
 import '../data/repositories/settings_repository.dart';
 import '../data/share/share_service.dart';
+import '../data/share/video_encoder.dart';
 import '../domain/engines/progress_engine.dart';
 import '../domain/engines/splits_engine.dart';
 import '../domain/engines/track_builder.dart';
@@ -650,3 +652,15 @@ final staticMapProvider = FutureProvider.family<StaticMap?, StaticMapKey>((
     return null;
   }
 });
+
+/// Encodes the replay video. Overridden in tests.
+final videoEncoderProvider = Provider<VideoEncoder>(
+  (ref) => const AndroidVideoEncoder(),
+);
+
+final replayExporterProvider = Provider<ReplayVideoExporter>(
+  (ref) => ReplayVideoExporter(
+    encoder: ref.watch(videoEncoderProvider),
+    tempDir: getTemporaryDirectory,
+  ),
+);

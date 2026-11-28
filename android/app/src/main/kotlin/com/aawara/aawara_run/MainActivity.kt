@@ -19,11 +19,15 @@ import java.io.File
  * target is missing, so Dart can fall back to the system share sheet.
  */
 class MainActivity : FlutterActivity() {
+    private var encoder: Mp4Encoder? = null
+    private val videoThread = java.util.concurrent.Executors.newSingleThreadExecutor()
     private var pendingFiles: MethodChannel.Result? = null
     private var pendingSavePath: String? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "aawara/video")
+            .setMethodCallHandler { call, result -> onVideoCall(call, result) }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "aawara/screen")
             .setMethodCallHandler { call, result ->
                 if (call.method != "keepOn") {
@@ -262,5 +266,43 @@ class MainActivity : FlutterActivity() {
     companion object {
         private const val REQUEST_SAVE = 7101
         private const val REQUEST_OPEN = 7102
+    }
+
+    /** Replay video encoding runs on its own thread, one call at a time. */
+    private fun onVideoCall(call: io.flutter.plugin.common.MethodCall, result: MethodChannel.Result) {
+        videoThread.execute {
+            try {
+                when (call.method) {
+                    "start" -> {
+                        encoder?.release()
+                        encoder = Mp4Encoder(
+                            call.argument<String>("path")!!,
+                            call.argument<Int>("width")!!,
+                            call.argument<Int>("height")!!,
+                            call.argument<Int>("fps")!!,
+                            call.argument<Int>("bitrate") ?: 6_000_000,
+                        )
+                    }
+                    "frame" -> encoder!!.addFrame(call.argument<ByteArray>("rgba")!!)
+                    "finish" -> {
+                        encoder?.finish()
+                        encoder = null
+                    }
+                    "cancel" -> {
+                        encoder?.release()
+                        encoder = null
+                    }
+                    else -> {
+                        runOnUiThread { result.notImplemented() }
+                        return@execute
+                    }
+                }
+                runOnUiThread { result.success(null) }
+            } catch (e: Exception) {
+                try { encoder?.release() } catch (_: Exception) {}
+                encoder = null
+                runOnUiThread { result.error("video_failed", e.message, null) }
+            }
+        }
     }
 }

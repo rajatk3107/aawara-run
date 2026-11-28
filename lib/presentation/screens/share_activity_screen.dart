@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -251,6 +252,10 @@ class _ShareActivityScreenState extends ConsumerState<ShareActivityScreen>
     ShareTemplate t,
     ShareData data,
   ) async {
+    if (t.isVideo) {
+      await _sendVideo(target, data);
+      return;
+    }
     setState(() => _busy = true);
     await _waitForMap(t, data);
     if (!mounted) return;
@@ -266,6 +271,66 @@ class _ShareActivityScreenState extends ConsumerState<ShareActivityScreen>
       sticker: !t.isOpaque && _background == ShareBackground.clear,
     );
     if (mounted) setState(() => _busy = false);
+  }
+
+  /// The last exported replay and the map style it used, so a second
+  /// target doesn't encode it again.
+  (String, String)? _video;
+  bool _cancelVideo = false;
+
+  Future<void> _sendVideo(ShareTarget target, ShareData data) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final cached = _video;
+    String? path =
+        cached != null &&
+            cached.$1 == _mapSource &&
+            File(cached.$2).existsSync()
+        ? cached.$2
+        : null;
+    if (path == null) {
+      setState(() => _busy = true);
+      _cancelVideo = false;
+      final progress = ValueNotifier<double>(0);
+      final navigator = Navigator.of(context, rootNavigator: true);
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => _VideoProgressDialog(
+          progress: progress,
+          onCancel: () => _cancelVideo = true,
+        ),
+      );
+      try {
+        final layout = ShareTemplate.replay.mapLayout!;
+        final map = await ref
+            .read(
+              staticMapProvider(
+                ShareMapView.keyFor(data.activityId, layout, _mapSource),
+              ).future,
+            )
+            .timeout(const Duration(seconds: 12), onTimeout: () => null);
+        path = await ref
+            .read(replayExporterProvider)
+            .export(
+              data,
+              map: map,
+              onProgress: (f) => progress.value = f,
+              isCancelled: () => _cancelVideo,
+            );
+      } catch (e) {
+        messenger.showSnackBar(
+          SnackBar(content: Text("Couldn't make the video: $e")),
+        );
+      } finally {
+        navigator.pop();
+        progress.dispose();
+        if (mounted) setState(() => _busy = false);
+      }
+      if (path == null || !mounted) return;
+      _video = (_mapSource, path);
+    }
+    if (!mounted) return;
+    await sendFile(context, ref, path, target, mime: 'video/mp4');
   }
 
   Future<void> _sendGpx(ShareData data) async {
@@ -535,6 +600,47 @@ class _ShareActivityScreenState extends ConsumerState<ShareActivityScreen>
                 ),
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+class _VideoProgressDialog extends StatelessWidget {
+  const _VideoProgressDialog({required this.progress, required this.onCancel});
+
+  final ValueNotifier<double> progress;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      child: AlertDialog(
+        backgroundColor: AppColors.surface,
+        title: const Text('Making your replay'),
+        content: ValueListenableBuilder<double>(
+          valueListenable: progress,
+          builder: (_, value, _) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              LinearProgressIndicator(
+                value: value,
+                color: AppColors.lime,
+                backgroundColor: AppColors.surfaceHigh,
+              ),
+              const SizedBox(height: AppSpace.sm),
+              Text('${(value * 100).round()}%', style: AppText.caption),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            key: const Key('video-cancel'),
+            onPressed: onCancel,
+            child: const Text('Cancel'),
+          ),
         ],
       ),
     );

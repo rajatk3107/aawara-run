@@ -13,6 +13,10 @@ import 'package:aawara_run/presentation/share/share_composition.dart';
 import 'package:aawara_run/presentation/share/share_map.dart';
 import 'package:aawara_run/data/maps/tile_sources.dart';
 import 'package:aawara_run/domain/models/activity_photo.dart';
+import 'package:aawara_run/application/replay_video_exporter.dart';
+import 'package:aawara_run/data/maps/static_map.dart';
+import 'package:aawara_run/data/share/video_encoder.dart';
+import 'package:flutter/services.dart';
 import 'package:aawara_run/presentation/share/share_template.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -76,6 +80,40 @@ class _FakeShare extends ShareService {
   }
 }
 
+class _NoEncoder implements VideoEncoder {
+  @override
+  Future<void> addFrame(Uint8List rgba) async {}
+  @override
+  Future<void> cancel() async {}
+  @override
+  Future<void> finish() async {}
+  @override
+  Future<void> start(String path,
+      {required int width,
+      required int height,
+      required int fps,
+      int bitrate = 6000000}) async {}
+}
+
+class _FakeExporter extends ReplayVideoExporter {
+  _FakeExporter(Directory dir)
+      : super(encoder: _NoEncoder(), tempDir: () async => dir);
+
+  int runs = 0;
+
+  @override
+  Future<String?> export(ShareData data,
+      {StaticMap? map,
+      void Function(double fraction)? onProgress,
+      bool Function()? isCancelled}) async {
+    runs++;
+    onProgress?.call(1);
+    final dir = Directory('${(await tempDir()).path}/share')
+      ..createSync(recursive: true);
+    return (File('${dir.path}/replay.mp4')..writeAsBytesSync([0])).path;
+  }
+}
+
 List<TrackPoint> _track() => [
   for (var i = 0; i < 30; i++)
     TrackPoint(
@@ -94,12 +132,14 @@ void main() {
   late AppDatabase db;
   late Directory tmp;
   late _FakeShare share;
+  late _FakeExporter exporter;
   String? picked;
 
   setUp(() {
     db = AppDatabase.forTesting(NativeDatabase.memory());
     tmp = Directory.systemTemp.createTempSync('share_screen');
     share = _FakeShare(tmp);
+    exporter = _FakeExporter(tmp);
     picked = null;
   });
 
@@ -138,6 +178,7 @@ void main() {
           shareServiceProvider.overrideWithValue(share),
           photoPickerProvider.overrideWithValue(() async => picked),
           tileFetcherProvider.overrideWithValue((url) async => null),
+        replayExporterProvider.overrideWithValue(exporter),
           activityPhotosProvider(
             d.activityId,
           ).overrideWith((ref) => Stream.value(photos)),
@@ -424,5 +465,23 @@ void main() {
       ),
     );
     expect(find.byKey(const Key('target-gpx')), findsOneWidget);
+  });
+
+  testWidgets('the replay is sent as an MP4, made once, with no Copy',
+      (tester) async {
+    await pump(tester);
+    await scrollTo(tester, tile(ShareTemplate.replay));
+    await tester.tap(tile(ShareTemplate.replay));
+    await settle(tester);
+    expect(isSelected(ShareTemplate.replay), isTrue);
+    expect(find.byKey(const Key('target-copy')), findsNothing);
+    await tapKey(tester, 'target-save');
+    await until(tester, () => share.calls.isNotEmpty);
+    expect(share.calls.single.$1, 'save');
+    expect(share.calls.single.$2, endsWith('.mp4'));
+    expect(find.text('Saved to Videos'), findsOneWidget);
+    await tapKey(tester, 'target-more');
+    await until(tester, () => share.calls.length == 2);
+    expect(exporter.runs, 1);
   });
 }
