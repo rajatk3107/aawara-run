@@ -24,8 +24,9 @@ class Fmt {
   /// `5:08` — pace in seconds/km rendered for the given unit.
   static String pace(double secondsPerKm, {bool useMiles = false}) {
     if (secondsPerKm <= 0 || !secondsPerKm.isFinite) return '--:--';
-    final perUnit =
-        useMiles ? secondsPerKm * (metersPerMile / 1000.0) : secondsPerKm;
+    final perUnit = useMiles
+        ? secondsPerKm * (metersPerMile / 1000.0)
+        : secondsPerKm;
     if (perUnit > 59 * 60) return '--:--';
     final total = perUnit.round();
     final m = total ~/ 60;
@@ -34,14 +35,19 @@ class Fmt {
   }
 
   /// `6.42` — distance in the active unit.
-  static String distance(double meters, {bool useMiles = false, int decimals = 2}) {
+  static String distance(
+    double meters, {
+    bool useMiles = false,
+    int decimals = 2,
+  }) {
     final value = useMiles ? meters / metersPerMile : meters / 1000.0;
     return value.toStringAsFixed(decimals);
   }
 
   static String unitLabel({bool useMiles = false}) => useMiles ? 'MI' : 'KM';
 
-  static String unitLabelLower({bool useMiles = false}) => useMiles ? 'mi' : 'km';
+  static String unitLabelLower({bool useMiles = false}) =>
+      useMiles ? 'mi' : 'km';
 
   /// `+7s` / `-12s` style deltas.
   static String signedSeconds(int seconds) {
@@ -65,20 +71,37 @@ class Fmt {
     final met = speedKmh < 8
         ? 8.3
         : speedKmh < 10
-            ? 9.8
-            : speedKmh < 12
-                ? 11.0
-                : speedKmh < 14
-                    ? 11.8
-                    : 12.8;
+        ? 9.8
+        : speedKmh < 12
+        ? 11.0
+        : speedKmh < 14
+        ? 11.8
+        : 12.8;
     return (met * weightKg * hours).round();
   }
 
   /// `Wed, Oct 24` style date.
+  /// [shortDate], with the year added when it isn't the current one
+  /// ("Sat, Jun 8, 2019").
+  static String dateWithYear(DateTime d, {DateTime? now}) {
+    final year = (now ?? DateTime.now()).year;
+    return d.year == year ? shortDate(d) : '${shortDate(d)}, ${d.year}';
+  }
+
   static String shortDate(DateTime d) {
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
     const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     return '${days[d.weekday - 1]}, ${months[d.month - 1]} ${d.day}';
@@ -86,12 +109,27 @@ class Fmt {
 
   static String weekdayLong(DateTime d) {
     const days = [
-      'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY',
-      'FRIDAY', 'SATURDAY', 'SUNDAY',
+      'MONDAY',
+      'TUESDAY',
+      'WEDNESDAY',
+      'THURSDAY',
+      'FRIDAY',
+      'SATURDAY',
+      'SUNDAY',
     ];
     const months = [
-      'JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN',
-      'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC',
+      'JAN',
+      'FEB',
+      'MAR',
+      'APR',
+      'MAY',
+      'JUN',
+      'JUL',
+      'AUG',
+      'SEP',
+      'OCT',
+      'NOV',
+      'DEC',
     ];
     return '${days[d.weekday - 1]}, ${months[d.month - 1]} ${d.day}';
   }
@@ -137,7 +175,7 @@ class Fmt {
     final m = mean(values);
     final variance =
         values.map((v) => math.pow(v - m, 2)).reduce((a, b) => a + b) /
-            values.length;
+        values.length;
     return math.sqrt(variance);
   }
 }

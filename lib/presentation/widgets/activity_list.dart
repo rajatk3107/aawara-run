@@ -55,8 +55,11 @@ class ActivityListSliver extends ConsumerWidget {
               padding: const EdgeInsets.all(AppSpace.xxl),
               child: Column(
                 children: [
-                  const Icon(Icons.search_off_rounded,
-                      size: 40, color: AppColors.textTertiary),
+                  const Icon(
+                    Icons.search_off_rounded,
+                    size: 40,
+                    color: AppColors.textTertiary,
+                  ),
                   const SizedBox(height: AppSpace.md),
                   Text('No activities match', style: AppText.title),
                   const SizedBox(height: AppSpace.lg),
@@ -84,12 +87,9 @@ class ActivityListSliver extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
           sliver: SliverList.separated(
             itemCount: rows.length,
-            separatorBuilder: (_, _) =>
-                const SizedBox(height: AppSpace.md),
-            itemBuilder: (context, i) => _HistoryTile(
-              activity: rows[i],
-              useMiles: useMiles,
-            ),
+            separatorBuilder: (_, _) => const SizedBox(height: AppSpace.md),
+            itemBuilder: (context, i) =>
+                _HistoryTile(activity: rows[i], useMiles: useMiles),
           ),
         );
       },
@@ -152,7 +152,7 @@ class _HistoryTile extends ConsumerWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '${Fmt.shortDate(activity.startedAt)} · '
+                        '${Fmt.dateWithYear(activity.startedAt)} · '
                         '${Fmt.timeOfDay(activity.startedAt)}',
                         style: AppText.caption.copyWith(fontSize: 10.5),
                       ),
@@ -239,15 +239,26 @@ class _HistoryTile extends ConsumerWidget {
                   ),
                 ),
                 Expanded(
-                  child: MetricBlock(
-                    label: 'Pace',
-                    value: Fmt.pace(
-                      activity.avgPaceSecondsPerKm,
-                      useMiles: useMiles,
-                    ),
-                    unit: '/${Fmt.unitLabelLower(useMiles: useMiles)}',
-                    valueSize: 24,
-                  ),
+                  child: SportType.fromId(activity.sportType).showsSpeed
+                      ? MetricBlock(
+                          label: 'Speed',
+                          value:
+                              (useMiles
+                                      ? activity.avgSpeedKmh / 1.609344
+                                      : activity.avgSpeedKmh)
+                                  .toStringAsFixed(1),
+                          unit: useMiles ? 'mph' : 'km/h',
+                          valueSize: 24,
+                        )
+                      : MetricBlock(
+                          label: 'Pace',
+                          value: Fmt.pace(
+                            activity.avgPaceSecondsPerKm,
+                            useMiles: useMiles,
+                          ),
+                          unit: '/${Fmt.unitLabelLower(useMiles: useMiles)}',
+                          valueSize: 24,
+                        ),
                 ),
               ],
             ),
@@ -289,9 +300,12 @@ class _MenuButton extends ConsumerWidget {
               if (!context.mounted) return;
               await withRebuildProgress(
                 context,
-                (onProgress) => ref.read(recordsServiceProvider).deleteActivity(
+                (onProgress) => ref
+                    .read(recordsServiceProvider)
+                    .deleteActivity(
                       activity.id,
-                      customDistances: ref
+                      customDistances:
+                          ref
                               .read(settingsProvider)
                               .valueOrNull
                               ?.customPrDistances ??
@@ -345,10 +359,7 @@ class _MenuButton extends ConsumerWidget {
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, controller.text),
-            child: const Text(
-              'Save',
-              style: TextStyle(color: AppColors.lime),
-            ),
+            child: const Text('Save', style: TextStyle(color: AppColors.lime)),
           ),
         ],
       ),

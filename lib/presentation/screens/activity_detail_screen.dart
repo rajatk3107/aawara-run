@@ -210,6 +210,9 @@ class _DetailBody extends ConsumerWidget {
                 ],
               ),
 
+              // Conditions at the start, right under the main numbers.
+              WeatherRow(activityId: id),
+
               const SizedBox(height: AppSpace.xl),
 
               SegmentsSection(activityId: id),
@@ -283,8 +286,6 @@ class _DetailBody extends ConsumerWidget {
                   ('Max Speed', maxSpeed.toStringAsFixed(1), 'km/h'),
                 ],
               ),
-
-              WeatherRow(activityId: id),
 
               if (sport.countsTowardRunRecords)
                 PaceZonesSection(activityId: id),

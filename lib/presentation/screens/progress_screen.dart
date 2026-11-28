@@ -509,7 +509,7 @@ class _RecordCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  Fmt.shortDate(record.achievedAt),
+                  Fmt.dateWithYear(record.achievedAt),
                   style: AppText.caption.copyWith(fontSize: 10.5),
                 ),
               ],
