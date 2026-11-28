@@ -21,6 +21,7 @@ import '../data/repositories/activity_repository.dart';
 import '../data/repositories/gear_repository.dart';
 import '../data/repositories/goal_repository.dart';
 import '../data/repositories/photo_repository.dart';
+import '../data/repositories/plan_repository.dart';
 import '../data/repositories/pr_repository.dart';
 import '../data/repositories/profile_repository.dart';
 import '../data/repositories/settings_repository.dart';
@@ -44,6 +45,7 @@ import '../domain/models/gps_point.dart';
 import '../domain/models/matched_activity.dart';
 import '../domain/models/share_data.dart';
 import '../domain/models/sport.dart';
+import '../domain/models/training_plan.dart';
 import '../domain/models/workout.dart';
 
 /// Single database instance for the app.
@@ -594,6 +596,7 @@ void reloadAllData(WidgetRef ref) {
     goalRepositoryProvider,
     photoRepositoryProvider,
     workoutRepositoryProvider,
+    planRepositoryProvider,
     lastBackupProvider,
   ]) {
     ref.invalidate(p);
@@ -758,4 +761,13 @@ final workoutRepositoryProvider = Provider<WorkoutRepository>(
 /// Workouts you've built (the templates are in [Workout.templates]).
 final savedWorkoutsProvider = FutureProvider<List<Workout>>(
   (ref) => ref.watch(workoutRepositoryProvider).load(),
+);
+
+final planRepositoryProvider = Provider<PlanRepository>(
+  (ref) => PlanRepository(ref.watch(databaseProvider)),
+);
+
+/// The training plan, if one is set up. Invalidate after changing it.
+final planProvider = FutureProvider<TrainingPlan?>(
+  (ref) => ref.watch(planRepositoryProvider).load(),
 );
