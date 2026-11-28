@@ -24,6 +24,7 @@ part 'app_database.g.dart';
     Segments,
     SegmentEfforts,
     Routes,
+    ActivityWeather,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -35,7 +36,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.file(File file) : super(NativeDatabase(file));
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -131,6 +132,10 @@ class AppDatabase extends _$AppDatabase {
       if (from < 9) {
         // v9 added saved routes.
         await m.createTable(routes);
+      }
+      if (from < 10) {
+        // v10 keeps the weather at the start of activities.
+        await m.createTable(activityWeather);
       }
     },
     beforeOpen: (details) async {

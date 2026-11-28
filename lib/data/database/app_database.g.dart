@@ -9917,6 +9917,481 @@ class RoutesCompanion extends UpdateCompanion<RouteRow> {
   }
 }
 
+class $ActivityWeatherTable extends ActivityWeather
+    with TableInfo<$ActivityWeatherTable, WeatherRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ActivityWeatherTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _activityIdMeta = const VerificationMeta(
+    'activityId',
+  );
+  @override
+  late final GeneratedColumn<String> activityId = GeneratedColumn<String>(
+    'activity_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL REFERENCES activities(id) ON DELETE CASCADE',
+  );
+  static const VerificationMeta _temperatureMeta = const VerificationMeta(
+    'temperature',
+  );
+  @override
+  late final GeneratedColumn<double> temperature = GeneratedColumn<double>(
+    'temperature',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _feelsLikeMeta = const VerificationMeta(
+    'feelsLike',
+  );
+  @override
+  late final GeneratedColumn<double> feelsLike = GeneratedColumn<double>(
+    'feels_like',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _humidityMeta = const VerificationMeta(
+    'humidity',
+  );
+  @override
+  late final GeneratedColumn<double> humidity = GeneratedColumn<double>(
+    'humidity',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _windKmhMeta = const VerificationMeta(
+    'windKmh',
+  );
+  @override
+  late final GeneratedColumn<double> windKmh = GeneratedColumn<double>(
+    'wind_kmh',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _codeMeta = const VerificationMeta('code');
+  @override
+  late final GeneratedColumn<int> code = GeneratedColumn<int>(
+    'code',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _fetchedAtMeta = const VerificationMeta(
+    'fetchedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> fetchedAt = GeneratedColumn<DateTime>(
+    'fetched_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    activityId,
+    temperature,
+    feelsLike,
+    humidity,
+    windKmh,
+    code,
+    fetchedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'activity_weather';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<WeatherRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('activity_id')) {
+      context.handle(
+        _activityIdMeta,
+        activityId.isAcceptableOrUnknown(data['activity_id']!, _activityIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_activityIdMeta);
+    }
+    if (data.containsKey('temperature')) {
+      context.handle(
+        _temperatureMeta,
+        temperature.isAcceptableOrUnknown(
+          data['temperature']!,
+          _temperatureMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_temperatureMeta);
+    }
+    if (data.containsKey('feels_like')) {
+      context.handle(
+        _feelsLikeMeta,
+        feelsLike.isAcceptableOrUnknown(data['feels_like']!, _feelsLikeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_feelsLikeMeta);
+    }
+    if (data.containsKey('humidity')) {
+      context.handle(
+        _humidityMeta,
+        humidity.isAcceptableOrUnknown(data['humidity']!, _humidityMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_humidityMeta);
+    }
+    if (data.containsKey('wind_kmh')) {
+      context.handle(
+        _windKmhMeta,
+        windKmh.isAcceptableOrUnknown(data['wind_kmh']!, _windKmhMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_windKmhMeta);
+    }
+    if (data.containsKey('code')) {
+      context.handle(
+        _codeMeta,
+        code.isAcceptableOrUnknown(data['code']!, _codeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_codeMeta);
+    }
+    if (data.containsKey('fetched_at')) {
+      context.handle(
+        _fetchedAtMeta,
+        fetchedAt.isAcceptableOrUnknown(data['fetched_at']!, _fetchedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fetchedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {activityId};
+  @override
+  WeatherRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return WeatherRow(
+      activityId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}activity_id'],
+      )!,
+      temperature: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}temperature'],
+      )!,
+      feelsLike: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}feels_like'],
+      )!,
+      humidity: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}humidity'],
+      )!,
+      windKmh: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}wind_kmh'],
+      )!,
+      code: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}code'],
+      )!,
+      fetchedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}fetched_at'],
+      )!,
+    );
+  }
+
+  @override
+  $ActivityWeatherTable createAlias(String alias) {
+    return $ActivityWeatherTable(attachedDatabase, alias);
+  }
+}
+
+class WeatherRow extends DataClass implements Insertable<WeatherRow> {
+  final String activityId;
+  final double temperature;
+  final double feelsLike;
+  final double humidity;
+  final double windKmh;
+  final int code;
+  final DateTime fetchedAt;
+  const WeatherRow({
+    required this.activityId,
+    required this.temperature,
+    required this.feelsLike,
+    required this.humidity,
+    required this.windKmh,
+    required this.code,
+    required this.fetchedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['activity_id'] = Variable<String>(activityId);
+    map['temperature'] = Variable<double>(temperature);
+    map['feels_like'] = Variable<double>(feelsLike);
+    map['humidity'] = Variable<double>(humidity);
+    map['wind_kmh'] = Variable<double>(windKmh);
+    map['code'] = Variable<int>(code);
+    map['fetched_at'] = Variable<DateTime>(fetchedAt);
+    return map;
+  }
+
+  ActivityWeatherCompanion toCompanion(bool nullToAbsent) {
+    return ActivityWeatherCompanion(
+      activityId: Value(activityId),
+      temperature: Value(temperature),
+      feelsLike: Value(feelsLike),
+      humidity: Value(humidity),
+      windKmh: Value(windKmh),
+      code: Value(code),
+      fetchedAt: Value(fetchedAt),
+    );
+  }
+
+  factory WeatherRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return WeatherRow(
+      activityId: serializer.fromJson<String>(json['activityId']),
+      temperature: serializer.fromJson<double>(json['temperature']),
+      feelsLike: serializer.fromJson<double>(json['feelsLike']),
+      humidity: serializer.fromJson<double>(json['humidity']),
+      windKmh: serializer.fromJson<double>(json['windKmh']),
+      code: serializer.fromJson<int>(json['code']),
+      fetchedAt: serializer.fromJson<DateTime>(json['fetchedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'activityId': serializer.toJson<String>(activityId),
+      'temperature': serializer.toJson<double>(temperature),
+      'feelsLike': serializer.toJson<double>(feelsLike),
+      'humidity': serializer.toJson<double>(humidity),
+      'windKmh': serializer.toJson<double>(windKmh),
+      'code': serializer.toJson<int>(code),
+      'fetchedAt': serializer.toJson<DateTime>(fetchedAt),
+    };
+  }
+
+  WeatherRow copyWith({
+    String? activityId,
+    double? temperature,
+    double? feelsLike,
+    double? humidity,
+    double? windKmh,
+    int? code,
+    DateTime? fetchedAt,
+  }) => WeatherRow(
+    activityId: activityId ?? this.activityId,
+    temperature: temperature ?? this.temperature,
+    feelsLike: feelsLike ?? this.feelsLike,
+    humidity: humidity ?? this.humidity,
+    windKmh: windKmh ?? this.windKmh,
+    code: code ?? this.code,
+    fetchedAt: fetchedAt ?? this.fetchedAt,
+  );
+  WeatherRow copyWithCompanion(ActivityWeatherCompanion data) {
+    return WeatherRow(
+      activityId: data.activityId.present
+          ? data.activityId.value
+          : this.activityId,
+      temperature: data.temperature.present
+          ? data.temperature.value
+          : this.temperature,
+      feelsLike: data.feelsLike.present ? data.feelsLike.value : this.feelsLike,
+      humidity: data.humidity.present ? data.humidity.value : this.humidity,
+      windKmh: data.windKmh.present ? data.windKmh.value : this.windKmh,
+      code: data.code.present ? data.code.value : this.code,
+      fetchedAt: data.fetchedAt.present ? data.fetchedAt.value : this.fetchedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WeatherRow(')
+          ..write('activityId: $activityId, ')
+          ..write('temperature: $temperature, ')
+          ..write('feelsLike: $feelsLike, ')
+          ..write('humidity: $humidity, ')
+          ..write('windKmh: $windKmh, ')
+          ..write('code: $code, ')
+          ..write('fetchedAt: $fetchedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    activityId,
+    temperature,
+    feelsLike,
+    humidity,
+    windKmh,
+    code,
+    fetchedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is WeatherRow &&
+          other.activityId == this.activityId &&
+          other.temperature == this.temperature &&
+          other.feelsLike == this.feelsLike &&
+          other.humidity == this.humidity &&
+          other.windKmh == this.windKmh &&
+          other.code == this.code &&
+          other.fetchedAt == this.fetchedAt);
+}
+
+class ActivityWeatherCompanion extends UpdateCompanion<WeatherRow> {
+  final Value<String> activityId;
+  final Value<double> temperature;
+  final Value<double> feelsLike;
+  final Value<double> humidity;
+  final Value<double> windKmh;
+  final Value<int> code;
+  final Value<DateTime> fetchedAt;
+  final Value<int> rowid;
+  const ActivityWeatherCompanion({
+    this.activityId = const Value.absent(),
+    this.temperature = const Value.absent(),
+    this.feelsLike = const Value.absent(),
+    this.humidity = const Value.absent(),
+    this.windKmh = const Value.absent(),
+    this.code = const Value.absent(),
+    this.fetchedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ActivityWeatherCompanion.insert({
+    required String activityId,
+    required double temperature,
+    required double feelsLike,
+    required double humidity,
+    required double windKmh,
+    required int code,
+    required DateTime fetchedAt,
+    this.rowid = const Value.absent(),
+  }) : activityId = Value(activityId),
+       temperature = Value(temperature),
+       feelsLike = Value(feelsLike),
+       humidity = Value(humidity),
+       windKmh = Value(windKmh),
+       code = Value(code),
+       fetchedAt = Value(fetchedAt);
+  static Insertable<WeatherRow> custom({
+    Expression<String>? activityId,
+    Expression<double>? temperature,
+    Expression<double>? feelsLike,
+    Expression<double>? humidity,
+    Expression<double>? windKmh,
+    Expression<int>? code,
+    Expression<DateTime>? fetchedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (activityId != null) 'activity_id': activityId,
+      if (temperature != null) 'temperature': temperature,
+      if (feelsLike != null) 'feels_like': feelsLike,
+      if (humidity != null) 'humidity': humidity,
+      if (windKmh != null) 'wind_kmh': windKmh,
+      if (code != null) 'code': code,
+      if (fetchedAt != null) 'fetched_at': fetchedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ActivityWeatherCompanion copyWith({
+    Value<String>? activityId,
+    Value<double>? temperature,
+    Value<double>? feelsLike,
+    Value<double>? humidity,
+    Value<double>? windKmh,
+    Value<int>? code,
+    Value<DateTime>? fetchedAt,
+    Value<int>? rowid,
+  }) {
+    return ActivityWeatherCompanion(
+      activityId: activityId ?? this.activityId,
+      temperature: temperature ?? this.temperature,
+      feelsLike: feelsLike ?? this.feelsLike,
+      humidity: humidity ?? this.humidity,
+      windKmh: windKmh ?? this.windKmh,
+      code: code ?? this.code,
+      fetchedAt: fetchedAt ?? this.fetchedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (activityId.present) {
+      map['activity_id'] = Variable<String>(activityId.value);
+    }
+    if (temperature.present) {
+      map['temperature'] = Variable<double>(temperature.value);
+    }
+    if (feelsLike.present) {
+      map['feels_like'] = Variable<double>(feelsLike.value);
+    }
+    if (humidity.present) {
+      map['humidity'] = Variable<double>(humidity.value);
+    }
+    if (windKmh.present) {
+      map['wind_kmh'] = Variable<double>(windKmh.value);
+    }
+    if (code.present) {
+      map['code'] = Variable<int>(code.value);
+    }
+    if (fetchedAt.present) {
+      map['fetched_at'] = Variable<DateTime>(fetchedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ActivityWeatherCompanion(')
+          ..write('activityId: $activityId, ')
+          ..write('temperature: $temperature, ')
+          ..write('feelsLike: $feelsLike, ')
+          ..write('humidity: $humidity, ')
+          ..write('windKmh: $windKmh, ')
+          ..write('code: $code, ')
+          ..write('fetchedAt: $fetchedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -9938,6 +10413,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $SegmentsTable segments = $SegmentsTable(this);
   late final $SegmentEffortsTable segmentEfforts = $SegmentEffortsTable(this);
   late final $RoutesTable routes = $RoutesTable(this);
+  late final $ActivityWeatherTable activityWeather = $ActivityWeatherTable(
+    this,
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -9958,6 +10436,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     segments,
     segmentEfforts,
     routes,
+    activityWeather,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -10023,6 +10502,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('segment_efforts', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'activities',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('activity_weather', kind: UpdateKind.delete)],
     ),
   ]);
 }
@@ -10263,6 +10749,29 @@ final class $$ActivitiesTableReferences
     ).filter((f) => f.activityId.id.sqlEquals($_itemColumn<String>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_segmentEffortsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$ActivityWeatherTable, List<WeatherRow>>
+  _activityWeatherRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.activityWeather,
+    aliasName: $_aliasNameGenerator(
+      db.activities.id,
+      db.activityWeather.activityId,
+    ),
+  );
+
+  $$ActivityWeatherTableProcessedTableManager get activityWeatherRefs {
+    final manager = $$ActivityWeatherTableTableManager(
+      $_db,
+      $_db.activityWeather,
+    ).filter((f) => f.activityId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _activityWeatherRefsTable($_db),
+    );
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -10649,6 +11158,31 @@ class $$ActivitiesTableFilterComposer
           }) => $$SegmentEffortsTableFilterComposer(
             $db: $db,
             $table: $db.segmentEfforts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> activityWeatherRefs(
+    Expression<bool> Function($$ActivityWeatherTableFilterComposer f) f,
+  ) {
+    final $$ActivityWeatherTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.activityWeather,
+      getReferencedColumn: (t) => t.activityId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ActivityWeatherTableFilterComposer(
+            $db: $db,
+            $table: $db.activityWeather,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -11209,6 +11743,31 @@ class $$ActivitiesTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> activityWeatherRefs<T extends Object>(
+    Expression<T> Function($$ActivityWeatherTableAnnotationComposer a) f,
+  ) {
+    final $$ActivityWeatherTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.activityWeather,
+      getReferencedColumn: (t) => t.activityId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ActivityWeatherTableAnnotationComposer(
+            $db: $db,
+            $table: $db.activityWeather,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$ActivitiesTableTableManager
@@ -11233,6 +11792,7 @@ class $$ActivitiesTableTableManager
             bool bestEffortsRefs,
             bool activityPhotosRefs,
             bool segmentEffortsRefs,
+            bool activityWeatherRefs,
           })
         > {
   $$ActivitiesTableTableManager(_$AppDatabase db, $ActivitiesTable table)
@@ -11420,6 +11980,7 @@ class $$ActivitiesTableTableManager
                 bestEffortsRefs = false,
                 activityPhotosRefs = false,
                 segmentEffortsRefs = false,
+                activityWeatherRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -11432,6 +11993,7 @@ class $$ActivitiesTableTableManager
                     if (bestEffortsRefs) db.bestEfforts,
                     if (activityPhotosRefs) db.activityPhotos,
                     if (segmentEffortsRefs) db.segmentEfforts,
+                    if (activityWeatherRefs) db.activityWeather,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -11604,6 +12166,27 @@ class $$ActivitiesTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (activityWeatherRefs)
+                        await $_getPrefetchedData<
+                          ActivityRow,
+                          $ActivitiesTable,
+                          WeatherRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ActivitiesTableReferences
+                              ._activityWeatherRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ActivitiesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).activityWeatherRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.activityId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -11633,6 +12216,7 @@ typedef $$ActivitiesTableProcessedTableManager =
         bool bestEffortsRefs,
         bool activityPhotosRefs,
         bool segmentEffortsRefs,
+        bool activityWeatherRefs,
       })
     >;
 typedef $$GpsPointsTableCreateCompanionBuilder =
@@ -16687,6 +17271,373 @@ typedef $$RoutesTableProcessedTableManager =
       RouteRow,
       PrefetchHooks Function()
     >;
+typedef $$ActivityWeatherTableCreateCompanionBuilder =
+    ActivityWeatherCompanion Function({
+      required String activityId,
+      required double temperature,
+      required double feelsLike,
+      required double humidity,
+      required double windKmh,
+      required int code,
+      required DateTime fetchedAt,
+      Value<int> rowid,
+    });
+typedef $$ActivityWeatherTableUpdateCompanionBuilder =
+    ActivityWeatherCompanion Function({
+      Value<String> activityId,
+      Value<double> temperature,
+      Value<double> feelsLike,
+      Value<double> humidity,
+      Value<double> windKmh,
+      Value<int> code,
+      Value<DateTime> fetchedAt,
+      Value<int> rowid,
+    });
+
+final class $$ActivityWeatherTableReferences
+    extends BaseReferences<_$AppDatabase, $ActivityWeatherTable, WeatherRow> {
+  $$ActivityWeatherTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $ActivitiesTable _activityIdTable(_$AppDatabase db) =>
+      db.activities.createAlias(
+        $_aliasNameGenerator(db.activityWeather.activityId, db.activities.id),
+      );
+
+  $$ActivitiesTableProcessedTableManager get activityId {
+    final $_column = $_itemColumn<String>('activity_id')!;
+
+    final manager = $$ActivitiesTableTableManager(
+      $_db,
+      $_db.activities,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_activityIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$ActivityWeatherTableFilterComposer
+    extends Composer<_$AppDatabase, $ActivityWeatherTable> {
+  $$ActivityWeatherTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<double> get temperature => $composableBuilder(
+    column: $table.temperature,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get feelsLike => $composableBuilder(
+    column: $table.feelsLike,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get humidity => $composableBuilder(
+    column: $table.humidity,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get windKmh => $composableBuilder(
+    column: $table.windKmh,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get code => $composableBuilder(
+    column: $table.code,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get fetchedAt => $composableBuilder(
+    column: $table.fetchedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$ActivitiesTableFilterComposer get activityId {
+    final $$ActivitiesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.activityId,
+      referencedTable: $db.activities,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ActivitiesTableFilterComposer(
+            $db: $db,
+            $table: $db.activities,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ActivityWeatherTableOrderingComposer
+    extends Composer<_$AppDatabase, $ActivityWeatherTable> {
+  $$ActivityWeatherTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<double> get temperature => $composableBuilder(
+    column: $table.temperature,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get feelsLike => $composableBuilder(
+    column: $table.feelsLike,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get humidity => $composableBuilder(
+    column: $table.humidity,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get windKmh => $composableBuilder(
+    column: $table.windKmh,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get code => $composableBuilder(
+    column: $table.code,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get fetchedAt => $composableBuilder(
+    column: $table.fetchedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$ActivitiesTableOrderingComposer get activityId {
+    final $$ActivitiesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.activityId,
+      referencedTable: $db.activities,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ActivitiesTableOrderingComposer(
+            $db: $db,
+            $table: $db.activities,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ActivityWeatherTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ActivityWeatherTable> {
+  $$ActivityWeatherTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<double> get temperature => $composableBuilder(
+    column: $table.temperature,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get feelsLike =>
+      $composableBuilder(column: $table.feelsLike, builder: (column) => column);
+
+  GeneratedColumn<double> get humidity =>
+      $composableBuilder(column: $table.humidity, builder: (column) => column);
+
+  GeneratedColumn<double> get windKmh =>
+      $composableBuilder(column: $table.windKmh, builder: (column) => column);
+
+  GeneratedColumn<int> get code =>
+      $composableBuilder(column: $table.code, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get fetchedAt =>
+      $composableBuilder(column: $table.fetchedAt, builder: (column) => column);
+
+  $$ActivitiesTableAnnotationComposer get activityId {
+    final $$ActivitiesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.activityId,
+      referencedTable: $db.activities,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ActivitiesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.activities,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ActivityWeatherTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ActivityWeatherTable,
+          WeatherRow,
+          $$ActivityWeatherTableFilterComposer,
+          $$ActivityWeatherTableOrderingComposer,
+          $$ActivityWeatherTableAnnotationComposer,
+          $$ActivityWeatherTableCreateCompanionBuilder,
+          $$ActivityWeatherTableUpdateCompanionBuilder,
+          (WeatherRow, $$ActivityWeatherTableReferences),
+          WeatherRow,
+          PrefetchHooks Function({bool activityId})
+        > {
+  $$ActivityWeatherTableTableManager(
+    _$AppDatabase db,
+    $ActivityWeatherTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ActivityWeatherTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ActivityWeatherTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ActivityWeatherTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> activityId = const Value.absent(),
+                Value<double> temperature = const Value.absent(),
+                Value<double> feelsLike = const Value.absent(),
+                Value<double> humidity = const Value.absent(),
+                Value<double> windKmh = const Value.absent(),
+                Value<int> code = const Value.absent(),
+                Value<DateTime> fetchedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ActivityWeatherCompanion(
+                activityId: activityId,
+                temperature: temperature,
+                feelsLike: feelsLike,
+                humidity: humidity,
+                windKmh: windKmh,
+                code: code,
+                fetchedAt: fetchedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String activityId,
+                required double temperature,
+                required double feelsLike,
+                required double humidity,
+                required double windKmh,
+                required int code,
+                required DateTime fetchedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => ActivityWeatherCompanion.insert(
+                activityId: activityId,
+                temperature: temperature,
+                feelsLike: feelsLike,
+                humidity: humidity,
+                windKmh: windKmh,
+                code: code,
+                fetchedAt: fetchedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$ActivityWeatherTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({activityId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (activityId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.activityId,
+                                referencedTable:
+                                    $$ActivityWeatherTableReferences
+                                        ._activityIdTable(db),
+                                referencedColumn:
+                                    $$ActivityWeatherTableReferences
+                                        ._activityIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$ActivityWeatherTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ActivityWeatherTable,
+      WeatherRow,
+      $$ActivityWeatherTableFilterComposer,
+      $$ActivityWeatherTableOrderingComposer,
+      $$ActivityWeatherTableAnnotationComposer,
+      $$ActivityWeatherTableCreateCompanionBuilder,
+      $$ActivityWeatherTableUpdateCompanionBuilder,
+      (WeatherRow, $$ActivityWeatherTableReferences),
+      WeatherRow,
+      PrefetchHooks Function({bool activityId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -16719,4 +17670,6 @@ class $AppDatabaseManager {
       $$SegmentEffortsTableTableManager(_db, _db.segmentEfforts);
   $$RoutesTableTableManager get routes =>
       $$RoutesTableTableManager(_db, _db.routes);
+  $$ActivityWeatherTableTableManager get activityWeather =>
+      $$ActivityWeatherTableTableManager(_db, _db.activityWeather);
 }

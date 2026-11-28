@@ -41,6 +41,9 @@ class _AppShellState extends ConsumerState<AppShell> {
     if (ref.read(startupRecordsCheckProvider)) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _checkRecords());
     }
+    if (ref.read(startupSweepsProvider)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _sweeps());
+    }
     // GPX/FIT/TCX files opened with or shared to the app.
     final files = ref.read(incomingFilesProvider);
     _incoming = files.files.listen(_importIncoming);
@@ -59,6 +62,13 @@ class _AppShellState extends ConsumerState<AppShell> {
   void _importIncoming(String path) {
     if (!mounted) return;
     runFileImport(context, ref, path: path);
+  }
+
+  /// Fills in weather missed while offline. Never blocks start-up.
+  Future<void> _sweeps() async {
+    try {
+      await ref.read(weatherRepositoryProvider).sweep();
+    } catch (_) {}
   }
 
   /// Repairs records left inconsistent by older builds; a no-op otherwise.

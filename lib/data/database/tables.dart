@@ -353,3 +353,20 @@ class Routes extends Table {
   @override
   Set<Column> get primaryKey => {id};
 }
+
+/// Weather at the start of an activity (v10). Rows exist only when known.
+@DataClassName('WeatherRow')
+class ActivityWeather extends Table {
+  TextColumn get activityId => text().customConstraint(
+    'NOT NULL REFERENCES activities(id) ON DELETE CASCADE',
+  )();
+  RealColumn get temperature => real()();
+  RealColumn get feelsLike => real()();
+  RealColumn get humidity => real()();
+  RealColumn get windKmh => real()();
+  IntColumn get code => integer()();
+  DateTimeColumn get fetchedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {activityId};
+}

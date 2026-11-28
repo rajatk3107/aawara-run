@@ -150,4 +150,16 @@ void main() {
     expect(await db.select(db.routes).get(), isEmpty);
     await db.close();
   });
+
+  test('v9 to v10 adds weather and keeps routes', () async {
+    final schema = await verifier.schemaAt(9);
+    schema.rawDatabase.execute(
+      "INSERT INTO activities (id, name, started_at) VALUES ('a1', 'Run', 1767254400)",
+    );
+    final db = AppDatabase.forTesting(schema.newConnection());
+    await verifier.migrateAndValidate(db, db.schemaVersion);
+    expect((await db.select(db.activities).get()).single.id, 'a1');
+    expect(await db.select(db.activityWeather).get(), isEmpty);
+    await db.close();
+  });
 }

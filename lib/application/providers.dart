@@ -29,9 +29,11 @@ import '../data/repositories/profile_repository.dart';
 import '../data/repositories/route_repository.dart';
 import '../data/repositories/segment_repository.dart';
 import '../data/repositories/settings_repository.dart';
+import '../data/repositories/weather_repository.dart';
 import '../data/repositories/workout_repository.dart';
 import '../data/routing/elevation_service.dart';
 import '../data/routing/road_router.dart';
+import '../data/weather/weather_client.dart';
 import '../data/share/share_service.dart';
 import '../data/share/video_encoder.dart';
 import '../domain/engines/progress_engine.dart';
@@ -43,6 +45,7 @@ import '../domain/engines/heart_rate.dart';
 import '../domain/engines/pace_zones.dart';
 import '../domain/engines/trophy_engine.dart';
 import '../domain/models/saved_route.dart';
+import '../domain/models/weather.dart';
 import '../domain/models/activity.dart';
 import '../domain/models/activity_photo.dart';
 import '../domain/models/activity_track.dart';
@@ -914,3 +917,26 @@ final routesProvider = FutureProvider<List<SavedRoute>>(
 /// A route picked on its page with "Run this route"; the Record screen
 /// takes it as the route to follow.
 final pendingRouteProvider = StateProvider<SavedRoute?>((ref) => null);
+
+/// Weather lookups. Overridden in tests.
+final weatherClientProvider = Provider<WeatherClient>(
+  (ref) => OpenMeteoWeather(ref.watch(httpClientProvider)),
+);
+
+final weatherRepositoryProvider = Provider<WeatherRepository>(
+  (ref) => WeatherRepository(
+    ref.watch(databaseProvider),
+    ref.watch(weatherClientProvider),
+  ),
+);
+
+/// The stored weather at an activity's start; null when unknown. Never
+/// fetches (saving and the start-up sweep do that).
+final activityWeatherProvider = FutureProvider.autoDispose
+    .family<Weather?, String>(
+      (ref, id) => ref.watch(weatherRepositoryProvider).get(id),
+    );
+
+/// Start-up background work (weather sweep, weekly summary). Off in tests
+/// that don't want it.
+final startupSweepsProvider = Provider<bool>((ref) => true);

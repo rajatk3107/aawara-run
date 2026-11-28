@@ -157,6 +157,7 @@ class _SaveActivityScreenState extends ConsumerState<SaveActivityScreen> {
         .finish(details: _details, weightKg: weight);
     if (savedId != null) {
       await _applyPhotos(savedId);
+      unawaited(fetchWeather(ref, savedId));
       if (ref.read(settingsProvider).valueOrNull?.healthConnectWrite ?? false) {
         unawaited(
           sendActivityToHealth(
@@ -514,5 +515,18 @@ class _HideSlider extends StatelessWidget {
         ),
       ],
     );
+  }
+}
+
+/// Looks up the weather for a just-saved activity in the background.
+/// Never throws; offline it's retried by the start-up sweep.
+Future<void> fetchWeather(WidgetRef ref, String activityId) async {
+  try {
+    final repo = ref.read(weatherRepositoryProvider);
+    if (await repo.fill(activityId) != null) {
+      ref.invalidate(activityWeatherProvider(activityId));
+    }
+  } catch (_) {
+    // The screen or database may be gone by now.
   }
 }

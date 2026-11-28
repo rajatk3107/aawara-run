@@ -18,6 +18,7 @@ import '../widgets/activity_charts.dart';
 import '../widgets/common.dart';
 import '../widgets/route_map_view.dart';
 import '../widgets/route_name_dialog.dart';
+import '../widgets/weather_row.dart';
 import '../widgets/results_section.dart';
 import '../widgets/same_route_section.dart';
 import '../widgets/splits_table.dart';
@@ -282,6 +283,8 @@ class _DetailBody extends ConsumerWidget {
                   ('Max Speed', maxSpeed.toStringAsFixed(1), 'km/h'),
                 ],
               ),
+
+              WeatherRow(activityId: id),
 
               if (sport.countsTowardRunRecords)
                 PaceZonesSection(activityId: id),
