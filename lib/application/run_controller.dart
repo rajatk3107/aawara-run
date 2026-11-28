@@ -26,7 +26,9 @@ import '../../domain/models/gps_point.dart';
 import '../../domain/models/sport.dart';
 import '../domain/engines/daniels.dart';
 import '../domain/engines/workout_cues.dart';
+import '../domain/engines/route_follower.dart';
 import '../domain/engines/workout_session.dart';
+import '../domain/models/saved_route.dart';
 import '../domain/models/workout.dart';
 import '../../data/repositories/segment_repository.dart';
 import '../../data/device/heart_rate_sensor.dart';
@@ -354,6 +356,8 @@ class RunController extends ChangeNotifier {
   Map<int, int> _bestTimes = {};
 
   WorkoutSession? _workout;
+  RouteFollower? _follower;
+  SavedRoute? _route;
   String? _workoutName;
 
   double _lastLapMeters = 0;
@@ -517,6 +521,11 @@ class RunController extends ChangeNotifier {
     if (tp == null) return;
     _hrByPoint.add(_freshBpm());
 
+    final follower = _follower;
+    if (follower != null) {
+      _handleRoute(follower.update(tp.lat, tp.lon, tp.timestamp));
+    }
+
     // Loop origin is the first accepted fix.
     if (!_loopDetector.hasStart) {
       _loopDetector.setStart(tp.lat, tp.lon, at: tp.timestamp);
@@ -609,6 +618,7 @@ class RunController extends ChangeNotifier {
       sport: _sport,
       workout: _workoutStatus(),
       heartRate: _freshBpm(),
+      route: _routeStatus(),
     );
 
     final cues = _cues;
@@ -750,6 +760,41 @@ class RunController extends ChangeNotifier {
     _lastLapElevation = last.elevationGain;
     _lastLapTime = last.timestamp;
     _events.add(LapCompleted(lap));
+  }
+
+  /// Follows [route] from here on: distance to go, and a spoken alert
+  /// when you leave it, come back, and reach the end. The run keeps its
+  /// own copy, so deleting the route doesn't affect it.
+  void followRoute(SavedRoute route) {
+    if (!_isRecording || route.points.length < 2) return;
+    _follower = RouteFollower(route.points);
+    _route = route;
+    _emitStats();
+  }
+
+  void _handleRoute(List<RouteEvent> events) {
+    for (final e in events) {
+      _say(switch (e) {
+        OffRoute() => 'Off route',
+        BackOnRoute() => 'Back on route',
+        RouteFinished() => 'Route complete',
+      });
+    }
+  }
+
+  RouteStatus? _routeStatus() {
+    final f = _follower;
+    final r = _route;
+    if (f == null || r == null) return null;
+    return RouteStatus(
+      name: r.name,
+      remaining: f.remaining,
+      offRoute: f.offRoute,
+      offBy: f.offBy,
+      started: f.started,
+      finished: f.finished,
+      points: r.points,
+    );
   }
 
   /// Runs [workout] from here on: laps at each step, spoken cues and pace
@@ -1042,6 +1087,8 @@ class RunController extends ChangeNotifier {
   void _reset() {
     _workout = null;
     _workoutName = null;
+    _follower = null;
+    _route = null;
     _isRecording = false;
     _isPaused = false;
     _autoPaused = false;

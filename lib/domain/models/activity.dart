@@ -386,6 +386,7 @@ class LiveStats {
     this.sport = SportType.run,
     this.workout,
     this.heartRate,
+    this.route,
   });
 
   final double distanceMeters;
@@ -415,6 +416,9 @@ class LiveStats {
 
   /// Live beats per minute from a paired sensor; null without a signal.
   final int? heartRate;
+
+  /// The route being followed; null without one.
+  final RouteStatus? route;
 
   /// The sport being recorded; ride-type sports show speed.
   final SportType sport;
@@ -476,4 +480,33 @@ class WorkoutStatus {
   final int steps;
   final (double, double)? target;
   final bool done;
+}
+
+/// Where you are on the route you're following, for the Record screen.
+class RouteStatus {
+  const RouteStatus({
+    required this.name,
+    required this.remaining,
+    required this.offRoute,
+    required this.offBy,
+    required this.started,
+    required this.finished,
+    required this.points,
+  });
+
+  final String name;
+
+  /// Metres left along the route.
+  final double remaining;
+  final bool offRoute;
+
+  /// Metres from the nearest part of the route.
+  final double offBy;
+
+  /// False until you first reach the route.
+  final bool started;
+  final bool finished;
+
+  /// The route as (lat, lon), to draw under the live track.
+  final List<(double, double)> points;
 }

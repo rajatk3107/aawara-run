@@ -23,9 +23,13 @@ class RouteMap extends StatelessWidget {
     this.padding = 18,
     this.background,
     this.borderRadius = AppRadius.lg,
+    this.guide,
   });
 
   final List<TrackPoint> points;
+
+  /// A route to follow, drawn faintly under the track.
+  final List<(double, double)>? guide;
   final double height;
   final bool showStartMarker;
   final bool showEndMarker;
@@ -50,6 +54,7 @@ class RouteMap extends StatelessWidget {
         child: CustomPaint(
           painter: _RoutePainter(
             points: points,
+            guide: guide ?? const [],
             color: color,
             strokeWidth: strokeWidth,
             padding: padding,
@@ -66,6 +71,7 @@ class RouteMap extends StatelessWidget {
 class _RoutePainter extends CustomPainter {
   _RoutePainter({
     required this.points,
+    required this.guide,
     required this.color,
     required this.strokeWidth,
     required this.padding,
@@ -75,6 +81,7 @@ class _RoutePainter extends CustomPainter {
   });
 
   final List<TrackPoint> points;
+  final List<(double, double)> guide;
   final Color color;
   final double strokeWidth;
   final double padding;
@@ -86,19 +93,25 @@ class _RoutePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     _paintGrid(canvas, size);
 
-    if (points.length < 2) {
+    final hasGuide = guide.length >= 2;
+    if (points.length < 2 && !hasGuide) {
       _paintPlaceholder(canvas, size);
       return;
     }
 
-    // Project lat/lon into the canvas, preserving aspect ratio.
-    var minLat = points.first.lat, maxLat = points.first.lat;
-    var minLon = points.first.lon, maxLon = points.first.lon;
-    for (final p in points) {
-      if (p.lat < minLat) minLat = p.lat;
-      if (p.lat > maxLat) maxLat = p.lat;
-      if (p.lon < minLon) minLon = p.lon;
-      if (p.lon > maxLon) maxLon = p.lon;
+    // Project lat/lon into the canvas, preserving aspect ratio; the guide
+    // counts toward the bounds so the whole route stays in view.
+    final all = [
+      for (final p in points) (p.lat, p.lon),
+      if (hasGuide) ...guide,
+    ];
+    var minLat = all.first.$1, maxLat = all.first.$1;
+    var minLon = all.first.$2, maxLon = all.first.$2;
+    for (final (lat, lon) in all) {
+      if (lat < minLat) minLat = lat;
+      if (lat > maxLat) maxLat = lat;
+      if (lon < minLon) minLon = lon;
+      if (lon > maxLon) maxLon = lon;
     }
 
     final latSpan = math.max(maxLat - minLat, 1e-7);
@@ -118,12 +131,32 @@ class _RoutePainter extends CustomPainter {
     final offsetX = (size.width - drawnW) / 2;
     final offsetY = (size.height - drawnH) / 2;
 
-    Offset project(TrackPoint p) {
-      final x = offsetX + (p.lon - minLon) * cosLat * scale;
+    Offset projectLatLon(double lat, double lon) => Offset(
+      offsetX + (lon - minLon) * cosLat * scale,
       // Latitude increases north, canvas y increases down.
-      final y = offsetY + (maxLat - p.lat) * scale;
-      return Offset(x, y);
+      offsetY + (maxLat - lat) * scale,
+    );
+    Offset project(TrackPoint p) => projectLatLon(p.lat, p.lon);
+
+    if (hasGuide) {
+      final g = Path();
+      final g0 = projectLatLon(guide.first.$1, guide.first.$2);
+      g.moveTo(g0.dx, g0.dy);
+      for (final (lat, lon) in guide.skip(1)) {
+        final o = projectLatLon(lat, lon);
+        g.lineTo(o.dx, o.dy);
+      }
+      canvas.drawPath(
+        g,
+        Paint()
+          ..color = Colors.white.withValues(alpha: 0.35)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = strokeWidth * 2.2
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
+      );
     }
+    if (points.length < 2) return;
 
     final path = Path();
     final first = project(points.first);
@@ -352,6 +385,5 @@ class _SparkPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _SparkPainter oldDelegate) =>
-      oldDelegate.values.length != values.length ||
-      oldDelegate.color != color;
+      oldDelegate.values.length != values.length || oldDelegate.color != color;
 }

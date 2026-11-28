@@ -33,9 +33,14 @@ class RouteMapView extends StatefulWidget {
     this.tileCache,
     this.offline = false,
     this.replayProgress,
+    this.guide,
   });
 
   final List<TrackPoint> points;
+
+  /// A route to follow, drawn faintly under the track and kept in the
+  /// first view.
+  final List<(double, double)>? guide;
   final double height;
   final TileSource source;
   final bool interactive;
@@ -109,18 +114,28 @@ class _RouteMapViewState extends State<RouteMapView> {
   List<LatLng> get _latLngs =>
       widget.points.map((p) => LatLng(p.lat, p.lon)).toList();
 
+  List<LatLng> get _guideLatLngs => [
+    for (final (lat, lon) in widget.guide ?? const <(double, double)>[])
+      LatLng(lat, lon),
+  ];
+
+  bool get _hasGuide => (widget.guide?.length ?? 0) >= 2;
+
+  /// What the camera fits: the track and the route being followed.
+  List<LatLng> get _fitCoords => [..._latLngs, if (_hasGuide) ..._guideLatLngs];
+
   /// Fits the camera to the current track.
   ///
   /// Deferred to after the frame: `fitCamera` needs the map's laid-out size,
   /// and calling it from `onMapReady` (before layout) yields a world-zoom fit.
   void _fitToTrack() {
-    if (widget.points.length < 2) return;
+    if (widget.points.length < 2 && !_hasGuide) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || widget.points.length < 2) return;
+      if (!mounted || (widget.points.length < 2 && !_hasGuide)) return;
       try {
         _controller.fitCamera(
           CameraFit.coordinates(
-            coordinates: _latLngs,
+            coordinates: _fitCoords,
             padding: widget.padding,
             maxZoom: 17,
           ),
@@ -133,9 +148,12 @@ class _RouteMapViewState extends State<RouteMapView> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.points.length < 2 || _tilesFailed || widget.offline) {
+    if ((widget.points.length < 2 && !_hasGuide) ||
+        _tilesFailed ||
+        widget.offline) {
       return _OfflineFallback(
         points: widget.points,
+        guide: widget.guide,
         height: widget.height,
         borderRadius: widget.borderRadius,
         showOfflineBadge:
@@ -162,7 +180,7 @@ class _RouteMapViewState extends State<RouteMapView> {
               mapController: _controller,
               options: MapOptions(
                 initialCameraFit: CameraFit.coordinates(
-                  coordinates: coords,
+                  coordinates: _fitCoords,
                   padding: widget.padding,
                   maxZoom: 17,
                 ),
@@ -209,6 +227,14 @@ class _RouteMapViewState extends State<RouteMapView> {
                   ),
                 PolylineLayer(
                   polylines: [
+                    if (_hasGuide)
+                      Polyline(
+                        points: _guideLatLngs,
+                        strokeWidth: 7,
+                        color: Colors.white.withValues(alpha: 0.35),
+                        strokeCap: StrokeCap.round,
+                        strokeJoin: StrokeJoin.round,
+                      ),
                     // In a replay the whole route stays faint underneath.
                     if (frame != null)
                       Polyline(
@@ -219,32 +245,35 @@ class _RouteMapViewState extends State<RouteMapView> {
                         strokeJoin: StrokeJoin.round,
                       ),
                     // Glow pass.
-                    Polyline(
-                      points: drawn,
-                      strokeWidth: 9,
-                      color: overlay.routeGlow,
-                      strokeCap: StrokeCap.round,
-                      strokeJoin: StrokeJoin.round,
-                    ),
+                    if (drawn.length >= 2)
+                      Polyline(
+                        points: drawn,
+                        strokeWidth: 9,
+                        color: overlay.routeGlow,
+                        strokeCap: StrokeCap.round,
+                        strokeJoin: StrokeJoin.round,
+                      ),
                     // Core line.
-                    Polyline(
-                      points: drawn,
-                      strokeWidth: 3.4,
-                      color: overlay.route,
-                      strokeCap: StrokeCap.round,
-                      strokeJoin: StrokeJoin.round,
-                    ),
+                    if (drawn.length >= 2)
+                      Polyline(
+                        points: drawn,
+                        strokeWidth: 3.4,
+                        color: overlay.route,
+                        strokeCap: StrokeCap.round,
+                        strokeJoin: StrokeJoin.round,
+                      ),
                   ],
                 ),
                 MarkerLayer(
                   markers: [
-                    Marker(
-                      point: coords.first,
-                      width: 18,
-                      height: 18,
-                      child: _Dot(color: overlay.start, filled: true),
-                    ),
-                    if (frame == null)
+                    if (coords.isNotEmpty)
+                      Marker(
+                        point: coords.first,
+                        width: 18,
+                        height: 18,
+                        child: _Dot(color: overlay.start, filled: true),
+                      ),
+                    if (frame == null && coords.isNotEmpty)
                       Marker(
                         point: coords.last,
                         width: 18,
@@ -349,12 +378,14 @@ class _Dot extends StatelessWidget {
 class _OfflineFallback extends StatelessWidget {
   const _OfflineFallback({
     required this.points,
+    this.guide,
     required this.height,
     required this.borderRadius,
     required this.showOfflineBadge,
   });
 
   final List<TrackPoint> points;
+  final List<(double, double)>? guide;
   final double height;
   final double borderRadius;
   final bool showOfflineBadge;
@@ -365,6 +396,7 @@ class _OfflineFallback extends StatelessWidget {
       children: [
         RouteMap(
           points: points,
+          guide: guide,
           height: height,
           borderRadius: borderRadius,
           strokeWidth: 2.6,

@@ -20,6 +20,8 @@ import '../widgets/route_map.dart';
 import '../widgets/route_map_view.dart';
 import '../widgets/sport_picker_sheet.dart';
 import 'save_activity_screen.dart';
+import '../widgets/route_picker.dart';
+import '../../domain/models/saved_route.dart';
 
 /// The live running dashboard.
 ///
@@ -157,6 +159,14 @@ class _IdleRunViewState extends ConsumerState<_IdleRunView> {
   /// Once the runner has chosen, today's planned workout no longer applies.
   bool _picked = false;
 
+  /// The route to follow; a route sent from its page applies until the
+  /// runner picks.
+  SavedRoute? _route;
+  bool _routePicked = false;
+
+  SavedRoute? _effectiveRoute(WidgetRef ref) =>
+      _routePicked ? _route : ref.watch(pendingRouteProvider) ?? _route;
+
   /// Today's planned workout, unless the runner picked something else.
   Workout? _effectiveWorkout(WidgetRef ref) {
     if (_picked) return _workout;
@@ -200,6 +210,7 @@ class _IdleRunViewState extends ConsumerState<_IdleRunView> {
     // Loaded now so the workout's pace targets are ready at Start.
     ref.watch(fitnessSnapshotProvider);
     final workout = _effectiveWorkout(ref);
+    final route = _effectiveRoute(ref);
     final autoLoop = _autoLoop(settings?.autoLoopDetection ?? true);
     final radius = settings?.loopRadiusMeters ?? 20;
 
@@ -252,6 +263,27 @@ class _IdleRunViewState extends ConsumerState<_IdleRunView> {
                       setState(() {
                         _picked = true;
                         _workout = pick.workout;
+                      });
+                    }
+                  },
+                ),
+                AppChip(
+                  key: const Key('route-chip'),
+                  label: route?.name ?? 'No route',
+                  icon: Icons.route_rounded,
+                  selected: route != null,
+                  trailing: '▾',
+                  onTap: () async {
+                    final pick = await showRoutePicker(
+                      context,
+                      ref,
+                      selected: route,
+                      useMiles: settings?.useMiles ?? false,
+                    );
+                    if (pick != null && mounted) {
+                      setState(() {
+                        _routePicked = true;
+                        _route = pick.route;
                       });
                     }
                   },
@@ -321,6 +353,13 @@ class _IdleRunViewState extends ConsumerState<_IdleRunView> {
       autoLoopDetection: autoLoop,
       sport: _sport,
     );
+    final route = _effectiveRoute(ref);
+    if (outcome == StartOutcome.started && route != null) {
+      ref.read(runControllerProvider).followRoute(route);
+    }
+    if (outcome == StartOutcome.started) {
+      ref.read(pendingRouteProvider.notifier).state = null;
+    }
     final workout = _effectiveWorkout(ref);
     if (outcome == StartOutcome.started && workout != null) {
       ref
@@ -586,6 +625,8 @@ class _ActiveRunView extends ConsumerWidget {
               ),
               if (controller.sourceWarning != null)
                 _SourceWarningBanner(message: controller.sourceWarning!),
+              if (stats.route != null)
+                _RouteBanner(status: stats.route!, useMiles: useMiles),
               if (stats.workout != null)
                 _WorkoutBanner(
                   status: stats.workout!,
@@ -1237,6 +1278,7 @@ class _RoutePreview extends ConsumerWidget {
     if (!online) {
       return RouteMap(
         points: stats.track,
+        guide: stats.route?.points,
         height: 150,
         strokeWidth: 2.4,
         padding: 16,
@@ -1245,6 +1287,7 @@ class _RoutePreview extends ConsumerWidget {
 
     return RouteMapView(
       points: stats.track,
+      guide: stats.route?.points,
       height: 150,
       source: source,
       followLatest: true,
@@ -1424,6 +1467,7 @@ class _LiveMapView extends ConsumerWidget {
             child: online
                 ? RouteMapView(
                     points: stats.track,
+                    guide: stats.route?.points,
                     height: constraints.maxHeight,
                     source: source,
                     followLatest: true,
@@ -1432,6 +1476,7 @@ class _LiveMapView extends ConsumerWidget {
                   )
                 : RouteMap(
                     points: stats.track,
+                    guide: stats.route?.points,
                     height: constraints.maxHeight,
                     strokeWidth: 3,
                     padding: 24,
@@ -1718,6 +1763,77 @@ class _WorkoutBanner extends StatelessWidget {
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The route being followed: distance to go, or a warning when off it.
+class _RouteBanner extends StatelessWidget {
+  const _RouteBanner({required this.status, required this.useMiles});
+
+  final RouteStatus status;
+  final bool useMiles;
+
+  @override
+  Widget build(BuildContext context) {
+    final unit = Fmt.unitLabelLower(useMiles: useMiles);
+    final (icon, color, line) = status.finished
+        ? (Icons.flag_rounded, AppColors.lime, 'Route complete')
+        : status.offRoute
+        ? (
+            Icons.wrong_location_outlined,
+            AppColors.danger,
+            'Off route · ${status.offBy.round()} m away',
+          )
+        : !status.started
+        ? (
+            Icons.near_me_outlined,
+            AppColors.textSecondary,
+            'Head to the route · '
+                '${Fmt.distance(status.remaining, useMiles: useMiles)} $unit',
+          )
+        : (
+            Icons.route_rounded,
+            AppColors.lime,
+            '${Fmt.distance(status.remaining, useMiles: useMiles)} $unit to go',
+          );
+    return Container(
+      key: const Key('route-banner'),
+      margin: const EdgeInsets.fromLTRB(
+        AppSpace.lg,
+        0,
+        AppSpace.lg,
+        AppSpace.sm,
+      ),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.lg,
+        vertical: AppSpace.md,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceRaised,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: color.withValues(alpha: 0.5)),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: color),
+          const SizedBox(width: AppSpace.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  status.name,
+                  style: AppText.caption,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Text(line, style: AppText.bodyStrong.copyWith(color: color)),
+              ],
+            ),
+          ),
         ],
       ),
     );
