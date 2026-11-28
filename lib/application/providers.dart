@@ -910,3 +910,7 @@ final routeRepositoryProvider = Provider<RouteRepository>(
 final routesProvider = FutureProvider<List<SavedRoute>>(
   (ref) => ref.watch(routeRepositoryProvider).all(),
 );
+
+/// A route picked on its page with "Run this route"; the Record screen
+/// takes it as the route to follow.
+final pendingRouteProvider = StateProvider<SavedRoute?>((ref) => null);

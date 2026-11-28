@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -88,24 +89,28 @@ class _NoEncoder implements VideoEncoder {
   @override
   Future<void> finish() async {}
   @override
-  Future<void> start(String path,
-      {required int width,
-      required int height,
-      required int fps,
-      int bitrate = 6000000}) async {}
+  Future<void> start(
+    String path, {
+    required int width,
+    required int height,
+    required int fps,
+    int bitrate = 6000000,
+  }) async {}
 }
 
 class _FakeExporter extends ReplayVideoExporter {
   _FakeExporter(Directory dir)
-      : super(encoder: _NoEncoder(), tempDir: () async => dir);
+    : super(encoder: _NoEncoder(), tempDir: () async => dir);
 
   int runs = 0;
 
   @override
-  Future<String?> export(ShareData data,
-      {StaticMap? map,
-      void Function(double fraction)? onProgress,
-      bool Function()? isCancelled}) async {
+  Future<String?> export(
+    ShareData data, {
+    StaticMap? map,
+    void Function(double fraction)? onProgress,
+    bool Function()? isCancelled,
+  }) async {
     runs++;
     onProgress?.call(1);
     final dir = Directory('${(await tempDir()).path}/share')
@@ -178,7 +183,7 @@ void main() {
           shareServiceProvider.overrideWithValue(share),
           photoPickerProvider.overrideWithValue(() async => picked),
           tileFetcherProvider.overrideWithValue((url) async => null),
-        replayExporterProvider.overrideWithValue(exporter),
+          replayExporterProvider.overrideWithValue(exporter),
           activityPhotosProvider(
             d.activityId,
           ).overrideWith((ref) => Stream.value(photos)),
@@ -362,6 +367,30 @@ void main() {
     expect(File(share.calls.single.$2).readAsStringSync(), contains('<gpx'));
   });
 
+  testWidgets('GPX keeps a name outside ASCII intact', (tester) async {
+    final full = cards.full();
+    await pump(
+      tester,
+      data: ShareData(
+        activityId: full.activityId,
+        name: 'झील की दौड़ ☀',
+        sport: full.sport,
+        startedAt: full.startedAt,
+        distanceMeters: full.distanceMeters,
+        moving: full.moving,
+        elevationGain: full.elevationGain,
+        avgPaceSecondsPerKm: full.avgPaceSecondsPerKm,
+        avgSpeedKmh: full.avgSpeedKmh,
+        calories: full.calories,
+        hasTrack: true,
+      ),
+    );
+    await tapKey(tester, 'target-gpx');
+    await until(tester, () => share.calls.isNotEmpty);
+    final text = utf8.decode(File(share.calls.single.$2).readAsBytesSync());
+    expect(text, contains('<name>झील की दौड़ ☀</name>'));
+  });
+
   testWidgets('the name toggle hides the athlete', (tester) async {
     await pump(tester);
     await tester.tap(tile(ShareTemplate.statsGrid));
@@ -467,8 +496,9 @@ void main() {
     expect(find.byKey(const Key('target-gpx')), findsOneWidget);
   });
 
-  testWidgets('the replay is sent as an MP4, made once, with no Copy',
-      (tester) async {
+  testWidgets('the replay is sent as an MP4, made once, with no Copy', (
+    tester,
+  ) async {
     await pump(tester);
     await scrollTo(tester, tile(ShareTemplate.replay));
     await tester.tap(tile(ShareTemplate.replay));

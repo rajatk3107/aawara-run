@@ -12,6 +12,7 @@ import '../../domain/models/sport.dart';
 import '../app_shell.dart';
 import '../app_tabs.dart';
 import 'activity_detail_screen.dart';
+import 'routes_screen.dart';
 
 /// Maps tab: every route you have recorded, drawn on one map. Routes you
 /// repeat overlap and glow brighter. Works offline: when tiles are
@@ -50,8 +51,9 @@ class _HeatmapScreenState extends ConsumerState<HeatmapScreen> {
 
     final sports = {for (final t in all) t.sport}.toList()
       ..sort((a, b) => a.index.compareTo(b.index));
-    final shown =
-        _sport == null ? all : all.where((t) => t.sport == _sport).toList();
+    final shown = _sport == null
+        ? all
+        : all.where((t) => t.sport == _sport).toList();
     final allPoints = [
       for (final t in all)
         for (final p in t.points) LatLng(p.lat, p.lon),
@@ -120,7 +122,11 @@ class _HeatmapScreenState extends ConsumerState<HeatmapScreen> {
         SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(
-                AppSpace.lg, AppSpace.md, AppSpace.lg, 0),
+              AppSpace.lg,
+              AppSpace.md,
+              AppSpace.lg,
+              0,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -129,17 +135,22 @@ class _HeatmapScreenState extends ConsumerState<HeatmapScreen> {
                     Text('YOUR HEATMAP', style: AppText.sectionTitle),
                     const Spacer(),
                     Text(
-                      '${shown.length} ${shown.length == 1 ? 'route' : 'routes'}',
+                      '${shown.length} ${shown.length == 1 ? 'run' : 'runs'}',
                       style: AppText.caption,
                     ),
+                    const SizedBox(width: AppSpace.sm),
+                    const _RoutesButton(),
                   ],
                 ),
                 if (!online)
                   Padding(
                     padding: const EdgeInsets.only(top: AppSpace.xs),
-                    child: Text('Offline map — routes only',
-                        style: AppText.caption
-                            .copyWith(color: AppColors.textTertiary)),
+                    child: Text(
+                      'Offline map — routes only',
+                      style: AppText.caption.copyWith(
+                        color: AppColors.textTertiary,
+                      ),
+                    ),
                   ),
                 if (sports.length > 1) ...[
                   const SizedBox(height: AppSpace.sm),
@@ -147,11 +158,17 @@ class _HeatmapScreenState extends ConsumerState<HeatmapScreen> {
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: [
-                        _chip('All', _sport == null,
-                            () => setState(() => _sport = null)),
+                        _chip(
+                          'All',
+                          _sport == null,
+                          () => setState(() => _sport = null),
+                        ),
                         for (final s in sports)
-                          _chip(s.label, _sport == s,
-                              () => setState(() => _sport = s)),
+                          _chip(
+                            s.label,
+                            _sport == s,
+                            () => setState(() => _sport = s),
+                          ),
                       ],
                     ),
                   ),
@@ -186,9 +203,9 @@ class _HeatmapScreenState extends ConsumerState<HeatmapScreen> {
   void _openNearest(List<ActivityTrack> tracks, LatLng at) {
     final id = nearestTrackId(tracks, at.latitude, at.longitude);
     if (id == null) return;
-    Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => ActivityDetailScreen(activityId: id),
-    ));
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => ActivityDetailScreen(activityId: id)),
+    );
   }
 }
 
@@ -224,15 +241,37 @@ class _EmptyHeatmap extends ConsumerWidget {
                   backgroundColor: AppColors.lime,
                   foregroundColor: AppColors.onLime,
                 ),
-                onPressed: () => ref
-                    .read(selectedTabProvider.notifier)
-                    .state = AppTab.record,
+                onPressed: () => ref.read(selectedTabProvider.notifier).state =
+                    AppTab.record,
                 child: const Text('Start a run'),
               ),
+              const SizedBox(height: AppSpace.md),
+              const _RoutesButton(),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Opens saved routes (and the route builder).
+class _RoutesButton extends StatelessWidget {
+  const _RoutesButton();
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton.icon(
+      key: const Key('maps-routes'),
+      style: TextButton.styleFrom(
+        foregroundColor: AppColors.lime,
+        backgroundColor: AppColors.bg.withValues(alpha: 0.7),
+      ),
+      onPressed: () => Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => const RoutesScreen())),
+      icon: const Icon(Icons.route_rounded, size: 18),
+      label: const Text('Routes'),
     );
   }
 }

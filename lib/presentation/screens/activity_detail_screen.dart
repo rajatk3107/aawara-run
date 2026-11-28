@@ -17,6 +17,7 @@ import '../widgets/photo_grid.dart';
 import '../widgets/activity_charts.dart';
 import '../widgets/common.dart';
 import '../widgets/route_map_view.dart';
+import '../widgets/route_name_dialog.dart';
 import '../widgets/results_section.dart';
 import '../widgets/same_route_section.dart';
 import '../widgets/splits_table.dart';
@@ -394,6 +395,75 @@ class _MapHeaderState extends ConsumerState<_MapHeader>
     return _timeline!;
   }
 
+  /// Crop, and save as a route.
+  Future<void> _more(BuildContext context, VoidCallback onCrop) async {
+    final box = context.findRenderObject() as RenderBox?;
+    final overlay =
+        Overlay.of(context).context.findRenderObject() as RenderBox?;
+    final at = box == null || overlay == null
+        ? RelativeRect.fill
+        : RelativeRect.fromRect(
+            Rect.fromPoints(
+              box.localToGlobal(
+                box.size.topRight(Offset.zero),
+                ancestor: overlay,
+              ),
+              box.localToGlobal(
+                box.size.topRight(Offset.zero),
+                ancestor: overlay,
+              ),
+            ),
+            Offset.zero & overlay.size,
+          );
+    final choice = await showMenu<String>(
+      context: context,
+      position: at,
+      color: AppColors.surfaceRaised,
+      items: const [
+        PopupMenuItem(
+          key: Key('route-save'),
+          value: 'route',
+          child: ListTile(
+            leading: Icon(Icons.route_rounded),
+            title: Text('Save as route'),
+          ),
+        ),
+        PopupMenuItem(
+          key: Key('activity-crop'),
+          value: 'crop',
+          child: ListTile(
+            leading: Icon(Icons.content_cut_rounded),
+            title: Text('Crop activity'),
+          ),
+        ),
+      ],
+    );
+    if (!mounted) return;
+    switch (choice) {
+      case 'crop':
+        onCrop();
+      case 'route':
+        await _saveAsRoute();
+    }
+  }
+
+  Future<void> _saveAsRoute() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final name = await askRouteName(context);
+    if (name == null) return;
+    try {
+      await ref
+          .read(routeRepositoryProvider)
+          .fromActivity(widget.activityId, name);
+      ref.invalidate(routesProvider);
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Saved to your routes')),
+      );
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text("Couldn't save: $e")));
+    }
+  }
+
   @override
   void dispose() {
     _replay.dispose();
@@ -505,9 +575,10 @@ class _MapHeaderState extends ConsumerState<_MapHeader>
                 ],
                 if (track.length >= 2) ...[
                   _CircleButton(
-                    icon: Icons.content_cut_rounded,
-                    tooltip: 'Crop activity',
-                    onTap: onCrop,
+                    key: const Key('activity-more'),
+                    icon: Icons.more_horiz_rounded,
+                    tooltip: 'More',
+                    onTap: () => _more(context, onCrop),
                   ),
                   const SizedBox(width: AppSpace.sm),
                 ],

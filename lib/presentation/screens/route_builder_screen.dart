@@ -10,6 +10,7 @@ import '../../core/utils/formatters.dart';
 import '../../data/maps/tile_sources.dart';
 import '../../domain/models/saved_route.dart';
 import '../widgets/common.dart';
+import '../widgets/route_name_dialog.dart';
 
 /// Where the most recent activity started, so the builder opens nearby.
 final lastStartProvider = FutureProvider.autoDispose<(double, double)?>(
@@ -57,10 +58,7 @@ class _RouteBuilderScreenState extends ConsumerState<RouteBuilderScreen> {
   }
 
   Future<void> _save() async {
-    final name = await showDialog<String>(
-      context: context,
-      builder: (_) => const _NameDialog(),
-    );
+    final name = await askRouteName(context);
     if (name == null || !mounted) return;
     setState(() => _saving = true);
     final navigator = Navigator.of(context);
@@ -295,55 +293,6 @@ class _Panel extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _NameDialog extends StatefulWidget {
-  const _NameDialog();
-
-  @override
-  State<_NameDialog> createState() => _NameDialogState();
-}
-
-class _NameDialogState extends State<_NameDialog> {
-  final _name = TextEditingController();
-
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
-  void _done() {
-    final name = _name.text.trim();
-    Navigator.of(context).pop(name.isEmpty ? 'My route' : name);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: AppColors.surfaceRaised,
-      title: const Text('Name this route'),
-      content: TextField(
-        key: const Key('route-name'),
-        controller: _name,
-        autofocus: true,
-        textCapitalization: TextCapitalization.sentences,
-        decoration: const InputDecoration(hintText: 'e.g. Lake loop'),
-        onSubmitted: (_) => _done(),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        TextButton(
-          key: const Key('route-name-save'),
-          onPressed: _done,
-          child: const Text('Save'),
-        ),
-      ],
     );
   }
 }
