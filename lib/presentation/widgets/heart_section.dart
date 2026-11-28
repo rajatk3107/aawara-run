@@ -30,13 +30,14 @@ class HeartSection extends ConsumerWidget {
     final heartAsync = ref.watch(activityHeartProvider(activityId));
     final heart = heartAsync.valueOrNull;
     if (heart == null) {
-      final hasTrack =
-          ref
-              .watch(activityTrackProvider(activityId))
-              .valueOrNull
-              ?.isNotEmpty ??
-          false;
-      return heartAsync.hasValue && hasTrack
+      final track = ref.watch(activityTrackProvider(activityId)).valueOrNull;
+      // Health Connect only shares about the last 30 days.
+      final recent =
+          track != null &&
+          track.isNotEmpty &&
+          DateTime.now().difference(track.first.timestamp) <
+              healthHistoryWindow;
+      return heartAsync.hasValue && recent
           ? _HealthFillButton(activityId: activityId)
           : const SizedBox.shrink();
     }

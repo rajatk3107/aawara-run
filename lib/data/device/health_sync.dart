@@ -36,6 +36,10 @@ abstract class HealthSync {
   Future<List<(DateTime, int)>> heartRate(DateTime from, DateTime to);
 }
 
+/// How far back Health Connect lets an app read without the extra
+/// history permission.
+const healthHistoryWindow = Duration(days: 30);
+
 /// Sends a saved activity to Health Connect. Never throws: a failure just
 /// returns false, so saving is never held up.
 Future<bool> sendActivityToHealth(

@@ -32,7 +32,8 @@ void main() {
   late AppDatabase db;
   late _Health health;
   late ProviderContainer container;
-  final t0 = DateTime(2026, 11, 20, 7);
+  // Recent, so Health Connect can still share it.
+  final t0 = DateTime.now().subtract(const Duration(days: 2));
 
   setUp(() {
     db = AppDatabase.forTesting(NativeDatabase.memory());
@@ -148,6 +149,44 @@ void main() {
     await tester.tap(button);
     await settle(tester);
     expect(find.byKey(const Key('hr-section')), findsOneWidget);
+    expect(find.byKey(const Key('hc-fill-hr')), findsNothing);
+  });
+
+  testWidgets('older activities offer no Health Connect button', (
+    tester,
+  ) async {
+    // Health Connect only shares about 30 days back, so it can't help.
+    final old = DateTime.now().subtract(const Duration(days: 40));
+    await tester.runAsync(() async {
+      await db
+          .into(db.activities)
+          .insert(
+            ActivitiesCompanion.insert(
+              id: 'old',
+              name: const Value('Run'),
+              startedAt: old,
+              distanceMeters: const Value(300),
+              elapsedMs: const Value(100000),
+              sportType: const Value('run'),
+            ),
+          );
+      for (var i = 0; i <= 100; i++) {
+        await db
+            .into(db.gpsPoints)
+            .insert(
+              GpsPointsCompanion.insert(
+                activityId: 'old',
+                sequence: i,
+                lat: 12.97 + i * 3 / 111000,
+                lon: 77.59,
+                timestamp: old.add(Duration(seconds: i)),
+              ),
+            );
+      }
+    });
+    await pump(tester, const ActivityDetailScreen(activityId: 'old'));
+    // Scroll past where the button would be, so it would have been built.
+    await scrollTo(tester, find.text('Elevation'));
     expect(find.byKey(const Key('hc-fill-hr')), findsNothing);
   });
 }
