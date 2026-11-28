@@ -134,7 +134,7 @@
 - the best month;
 - the longest;
 - PRs and trophies filtered to the year;
-- start points clustered on a 1 km grid, top 3 by count;
+- start points grouped within 1 km of a place's centre, top 3 by count;
 - an empty year → null.
 
 ### Task 6: Year-in-review screen and cards
