@@ -14,6 +14,7 @@ import 'screens/settings_screen.dart';
 import 'screens/you_screen.dart';
 import 'widgets/import_flow.dart';
 import 'widgets/rebuild_progress.dart';
+import '../application/weekly_summary_service.dart';
 
 /// Index of the currently selected bottom-navigation tab.
 ///
@@ -34,6 +35,8 @@ class _AppShellState extends ConsumerState<AppShell> {
   int _index = AppTab.home;
 
   StreamSubscription<String>? _incoming;
+  ProviderSubscription<Object?>? _activityChanges;
+  Timer? _weeklyDebounce;
 
   @override
   void initState() {
@@ -43,6 +46,14 @@ class _AppShellState extends ConsumerState<AppShell> {
     }
     if (ref.read(startupSweepsProvider)) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _sweeps());
+      // Saving, importing or deleting changes next Monday's summary.
+      _activityChanges = ref.listenManual(activitiesProvider, (_, _) {
+        _weeklyDebounce?.cancel();
+        _weeklyDebounce = Timer(
+          const Duration(seconds: 2),
+          () => rescheduleWeeklySummary(ref.read),
+        );
+      });
     }
     // GPX/FIT/TCX files opened with or shared to the app.
     final files = ref.read(incomingFilesProvider);
@@ -56,6 +67,8 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   void dispose() {
     _incoming?.cancel();
+    _activityChanges?.close();
+    _weeklyDebounce?.cancel();
     super.dispose();
   }
 
@@ -67,6 +80,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   /// Fills in weather missed while offline. Never blocks start-up.
   Future<void> _sweeps() async {
     try {
+      await rescheduleWeeklySummary(ref.read);
       await ref.read(weatherRepositoryProvider).sweep();
     } catch (_) {}
   }

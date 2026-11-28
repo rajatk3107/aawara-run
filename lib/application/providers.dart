@@ -13,6 +13,7 @@ import '../data/backup/document_picker.dart';
 import '../data/database/app_database.dart';
 import '../data/device/health_sync.dart';
 import '../data/device/heart_rate_sensor.dart';
+import '../data/device/weekly_notifier.dart';
 import '../data/device/incoming_files.dart';
 import '../data/device/screen_awake.dart';
 import '../data/location/device_location_source.dart';
@@ -941,3 +942,8 @@ final activityWeatherProvider = FutureProvider.autoDispose
 /// Start-up background work (weather sweep, weekly summary). Off in tests
 /// that don't want it.
 final startupSweepsProvider = Provider<bool>((ref) => true);
+
+/// The Monday-morning summary notification. Overridden in tests.
+final weeklyNotifierProvider = Provider<WeeklyNotifier>(
+  (ref) => LocalWeeklyNotifier(),
+);

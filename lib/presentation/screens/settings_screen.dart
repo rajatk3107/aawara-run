@@ -15,6 +15,7 @@ import 'sensor_screen.dart';
 import '../widgets/common.dart';
 import '../widgets/import_flow.dart';
 import '../widgets/rebuild_progress.dart';
+import '../../application/weekly_summary_service.dart';
 
 /// Settings: units, GPS behaviour, loop detection, announcements.
 class SettingsScreen extends ConsumerWidget {
@@ -157,6 +158,39 @@ class SettingsScreen extends ConsumerWidget {
                     subtitle: 'Show a banner when you cross a milestone',
                     value: settings.milestoneNotifications,
                     onChanged: notifier.setMilestoneNotifications,
+                  ),
+                  const _Divider(),
+                  _SwitchRow(
+                    key: const Key('setting-weekly'),
+                    label: 'Weekly summary',
+                    subtitle: 'Monday morning: last week\'s totals',
+                    value: settings.weeklySummary,
+                    onChanged: (on) async {
+                      final weekly = ref.read(weeklyNotifierProvider);
+                      if (!on) {
+                        await notifier.mutate(
+                          (s) => s.copyWith(weeklySummary: false),
+                        );
+                        await weekly.cancel();
+                        return;
+                      }
+                      final messenger = ScaffoldMessenger.of(context);
+                      if (!await weekly.requestPermission()) {
+                        messenger.showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Notifications are off for Aawara Run, so the '
+                              'weekly summary can\'t be shown',
+                            ),
+                          ),
+                        );
+                        return;
+                      }
+                      await notifier.mutate(
+                        (s) => s.copyWith(weeklySummary: true),
+                      );
+                      await rescheduleWeeklySummary(ref.read);
+                    },
                   ),
                 ],
               ),

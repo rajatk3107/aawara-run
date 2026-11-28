@@ -28,6 +28,7 @@ class SettingsRepository {
   static const _kSensorId = 'hr_sensor_id';
   static const _kSensorName = 'hr_sensor_name';
   static const _kHealthWrite = 'health_connect_write';
+  static const _kWeekly = 'weekly_summary';
 
   Future<Map<String, String>> _all() async {
     final rows = await _db.select(_db.userSettings).get();
@@ -76,6 +77,7 @@ class SettingsRepository {
           ? null
           : map[_kSensorName],
       healthConnectWrite: map[_kHealthWrite] == 'true',
+      weeklySummary: map[_kWeekly] == 'true',
     );
   }
 
@@ -105,6 +107,7 @@ class SettingsRepository {
     await _set(_kSensorId, settings.hrSensorId ?? '');
     await _set(_kSensorName, settings.hrSensorName ?? '');
     await _set(_kHealthWrite, settings.healthConnectWrite.toString());
+    await _set(_kWeekly, settings.weeklySummary.toString());
   }
 
   Future<bool> isOnboarded() async {

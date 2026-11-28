@@ -106,6 +106,7 @@ class RunSettings {
     this.hrSensorId,
     this.hrSensorName,
     this.healthConnectWrite = false,
+    this.weeklySummary = false,
   });
 
   final bool useMiles;
@@ -151,6 +152,9 @@ class RunSettings {
   /// Send each saved run to Health Connect.
   final bool healthConnectWrite;
 
+  /// A Monday-morning notification with last week's totals.
+  final bool weeklySummary;
+
   RunSettings copyWith({
     bool? useMiles,
     bool? autoLoopDetection,
@@ -173,6 +177,7 @@ class RunSettings {
     String? hrSensorName,
     bool forgetSensor = false,
     bool? healthConnectWrite,
+    bool? weeklySummary,
   }) {
     return RunSettings(
       useMiles: useMiles ?? this.useMiles,
@@ -198,6 +203,7 @@ class RunSettings {
       hrSensorId: forgetSensor ? null : hrSensorId ?? this.hrSensorId,
       hrSensorName: forgetSensor ? null : hrSensorName ?? this.hrSensorName,
       healthConnectWrite: healthConnectWrite ?? this.healthConnectWrite,
+      weeklySummary: weeklySummary ?? this.weeklySummary,
     );
   }
 }
