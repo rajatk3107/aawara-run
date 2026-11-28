@@ -17,6 +17,7 @@ import '../../domain/models/distances.dart';
 import '../../domain/models/effort_entry.dart';
 import '../../domain/models/gps_point.dart';
 import '../../domain/models/matched_activity.dart';
+import '../../domain/models/effort_sample.dart';
 import '../../domain/models/sport.dart';
 import '../database/app_database.dart';
 
@@ -954,6 +955,33 @@ class ActivityRepository {
           r.read(_db.activities.startedAt)!,
           Duration(milliseconds: r.read(_db.activities.elapsedMs) ?? 0),
           SportType.fromId(r.read(_db.activities.sportType)),
+        ),
+    ];
+  }
+
+  /// Best efforts of [minMeters] or more from activities started on or
+  /// after [from], for fitness estimates.
+  Future<List<EffortSample>> effortsSince(
+    DateTime from, {
+    double minMeters = 3000,
+  }) async {
+    final q =
+        _db.select(_db.bestEfforts).join([
+          innerJoin(
+            _db.activities,
+            _db.activities.id.equalsExp(_db.bestEfforts.activityId),
+          ),
+        ])..where(
+          _db.bestEfforts.distanceMeters.isBiggerOrEqualValue(minMeters) &
+              _db.activities.startedAt.isBiggerOrEqualValue(from),
+        );
+    return [
+      for (final r in await q.get())
+        EffortSample(
+          meters: r.readTable(_db.bestEfforts).distanceMeters,
+          time: Duration(seconds: r.readTable(_db.bestEfforts).seconds),
+          date: r.readTable(_db.activities).startedAt,
+          activityId: r.readTable(_db.activities).id,
         ),
     ];
   }

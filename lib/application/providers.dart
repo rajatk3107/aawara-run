@@ -29,6 +29,7 @@ import '../data/share/video_encoder.dart';
 import '../domain/engines/progress_engine.dart';
 import '../domain/engines/splits_engine.dart';
 import '../domain/engines/track_builder.dart';
+import '../domain/engines/fitness.dart';
 import '../domain/engines/trophy_engine.dart';
 import '../domain/models/activity.dart';
 import '../domain/models/activity_photo.dart';
@@ -681,3 +682,26 @@ final importServiceProvider = Provider<ImportService>(
 
 /// Files opened with or shared to the app. Overridden in tests.
 final incomingFilesProvider = Provider<IncomingFiles>((ref) => IncomingFiles());
+
+/// Fitness from your best efforts of the last 12 weeks; null without one
+/// of 3 km or more. Refreshes when records change.
+final fitnessProvider = FutureProvider<FitnessEstimate?>((ref) async {
+  ref.watch(personalRecordsProvider);
+  final now = ref.watch(clockProvider)();
+  final efforts = await ref
+      .watch(activityRepositoryProvider)
+      .effortsSince(now.subtract(Fitness.window));
+  return Fitness.estimate(efforts, now: now);
+});
+
+/// Monthly fitness over the last year, for the trend line.
+final fitnessHistoryProvider = FutureProvider<List<(DateTime, double)>>((
+  ref,
+) async {
+  ref.watch(personalRecordsProvider);
+  final now = ref.watch(clockProvider)();
+  final efforts = await ref
+      .watch(activityRepositoryProvider)
+      .effortsSince(DateTime(now.year - 1, now.month - 3));
+  return Fitness.history(efforts, now: now);
+});
