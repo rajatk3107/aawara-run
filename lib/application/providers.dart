@@ -633,25 +633,28 @@ final staticMapRendererProvider = Provider<StaticMapRenderer>(
 );
 
 /// A real map behind a share card's route; null offline or without a route.
-final staticMapProvider = FutureProvider.family<StaticMap?, StaticMapKey>((
-  ref,
-  key,
-) async {
-  final data = await ref.watch(shareDataProvider(key.activityId).future);
-  if (data == null || data.route.length < 2) return null;
-  try {
-    return await ref
-        .watch(staticMapRendererProvider)
-        .render(
-          data.route,
-          size: key.size,
-          source: TileSource.byId(key.sourceId),
-          padding: key.padding,
-        );
-  } catch (_) {
-    return null;
-  }
-});
+/// Each map is a full-size image (about 8 MB), so it is dropped, and its
+/// pixels freed, as soon as no card shows it.
+final staticMapProvider = FutureProvider.autoDispose
+    .family<StaticMap?, StaticMapKey>((ref, key) async {
+      final data = await ref.watch(shareDataProvider(key.activityId).future);
+      if (data == null || data.route.length < 2) return null;
+      StaticMap? map;
+      try {
+        map = await ref
+            .watch(staticMapRendererProvider)
+            .render(
+              data.route,
+              size: key.size,
+              source: TileSource.byId(key.sourceId),
+              padding: key.padding,
+            );
+      } catch (_) {
+        return null;
+      }
+      ref.onDispose(() => map?.image.dispose());
+      return map;
+    });
 
 /// Encodes the replay video. Overridden in tests.
 final videoEncoderProvider = Provider<VideoEncoder>(
