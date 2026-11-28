@@ -11,6 +11,7 @@ import '../application/share_data_loader.dart';
 import '../data/backup/backup_service.dart';
 import '../data/backup/document_picker.dart';
 import '../data/database/app_database.dart';
+import '../data/device/incoming_files.dart';
 import '../data/device/screen_awake.dart';
 import '../data/location/device_location_source.dart';
 import '../data/maps/static_map.dart';
@@ -677,3 +678,6 @@ final importServiceProvider = Provider<ImportService>(
     tempDir: getTemporaryDirectory,
   ),
 );
+
+/// Files opened with or shared to the app. Overridden in tests.
+final incomingFilesProvider = Provider<IncomingFiles>((ref) => IncomingFiles());

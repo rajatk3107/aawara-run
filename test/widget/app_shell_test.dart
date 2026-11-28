@@ -1,7 +1,12 @@
 import 'package:aawara_run/application/providers.dart';
 import 'package:aawara_run/core/theme/app_theme.dart';
 import 'package:aawara_run/data/database/app_database.dart';
+import 'package:aawara_run/data/device/incoming_files.dart';
 import 'package:aawara_run/data/device/screen_awake.dart';
+import 'package:aawara_run/application/import_service.dart';
+import 'package:aawara_run/data/repositories/activity_repository.dart';
+import 'package:aawara_run/data/repositories/photo_repository.dart';
+import 'dart:io';
 import 'package:aawara_run/data/location/device_location_source.dart';
 import 'package:aawara_run/presentation/app_shell.dart';
 import 'package:aawara_run/presentation/app_tabs.dart';
@@ -29,6 +34,28 @@ class _FakeAwake extends ScreenAwake {
   final calls = <bool>[];
   @override
   Future<void> set(bool on) async => calls.add(on);
+}
+
+class _Incoming extends IncomingFiles {
+  _Incoming(this.path);
+  final String? path;
+  @override
+  Future<String?> take() async => path;
+}
+
+class _Importer extends ImportService {
+  _Importer(AppDatabase db)
+    : super(
+        activities: ActivityRepository(db),
+        photos: PhotoRepository(db, docsDir: () async => Directory.systemTemp),
+        tempDir: () async => Directory.systemTemp,
+      );
+  final files = <String>[];
+  @override
+  Future<String?> importFile(String path) async {
+    files.add(path);
+    return null;
+  }
 }
 
 void main() {
@@ -206,5 +233,33 @@ void main() {
       () => container.read(runControllerProvider).discard(),
     );
     await tester.pump(const Duration(milliseconds: 300));
+  });
+
+  testWidgets('a file opened with the app is imported', (tester) async {
+    final importer = _Importer(db);
+    container.dispose();
+    container = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        locationSourceFactoryProvider.overrideWithValue(
+          _GrantedSilentSource.new,
+        ),
+        startupRecordsCheckProvider.overrideWithValue(false),
+        screenAwakeProvider.overrideWithValue(awake),
+        incomingFilesProvider.overrideWithValue(
+          _Incoming('/cache/incoming/Morning.fit'),
+        ),
+        importServiceProvider.overrideWithValue(importer),
+      ],
+    );
+    await pumpShell(tester);
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 30)),
+      );
+      await tester.pump();
+    }
+    expect(importer.files, ['/cache/incoming/Morning.fit']);
+    expect(find.text('That activity is already here'), findsOneWidget);
   });
 }

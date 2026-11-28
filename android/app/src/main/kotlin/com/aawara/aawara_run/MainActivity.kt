@@ -20,12 +20,28 @@ import java.io.File
  */
 class MainActivity : FlutterActivity() {
     private var encoder: Mp4Encoder? = null
+    private var incomingChannel: MethodChannel? = null
+    private var pendingIncoming: String? = null
+    private var dartReady = false
     private val videoThread = java.util.concurrent.Executors.newSingleThreadExecutor()
     private var pendingFiles: MethodChannel.Result? = null
     private var pendingSavePath: String? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        incomingChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "aawara/incoming")
+            .also { channel ->
+                channel.setMethodCallHandler { call, result ->
+                    if (call.method == "take") {
+                        dartReady = true
+                        result.success(pendingIncoming)
+                        pendingIncoming = null
+                    } else {
+                        result.notImplemented()
+                    }
+                }
+            }
+        handleIncoming(intent)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "aawara/video")
             .setMethodCallHandler { call, result -> onVideoCall(call, result) }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "aawara/screen")
@@ -246,15 +262,7 @@ class MainActivity : FlutterActivity() {
                     out?.use { o -> File(savePath!!).inputStream().use { it.copyTo(o) } }
                     out != null
                 } else {
-                    val dir = File(cacheDir, "restore").apply {
-                        deleteRecursively()
-                        mkdirs()
-                    }
-                    val dest = File(dir, "backup.zip")
-                    contentResolver.openInputStream(uri)?.use { input ->
-                        dest.outputStream().use { input.copyTo(it) }
-                    }
-                    if (dest.exists()) dest.absolutePath else null
+                    copyToCache(uri, "restore")
                 }
                 runOnUiThread { result.success(reply) }
             } catch (e: Exception) {
@@ -304,5 +312,60 @@ class MainActivity : FlutterActivity() {
                 runOnUiThread { result.error("video_failed", e.message, null) }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIncoming(intent)
+    }
+
+    /** A GPX/FIT/TCX opened with, or shared to, the app. */
+    private fun handleIncoming(intent: Intent?) {
+        val uri: Uri = when (intent?.action) {
+            Intent.ACTION_VIEW -> intent.data
+            Intent.ACTION_SEND ->
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                } else {
+                    @Suppress("DEPRECATION")
+                    intent.getParcelableExtra(Intent.EXTRA_STREAM)
+                }
+            else -> null
+        } ?: return
+        // Handle it once, not again after a configuration change.
+        intent?.action = null
+        Thread {
+            val path = try {
+                copyToCache(uri, "incoming")
+            } catch (e: Exception) {
+                null
+            } ?: return@Thread
+            runOnUiThread {
+                if (dartReady) incomingChannel?.invokeMethod("file", path)
+                else pendingIncoming = path
+            }
+        }.start()
+    }
+
+    private fun displayName(uri: Uri): String? = try {
+        contentResolver.query(
+            uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null,
+        )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+    } catch (e: Exception) {
+        null
+    } ?: uri.lastPathSegment
+
+    /** Copies [uri] into `<cache>/<folder>/` under its own name. */
+    private fun copyToCache(uri: Uri, folder: String): String? {
+        val dir = File(cacheDir, folder).apply {
+            deleteRecursively()
+            mkdirs()
+        }
+        val name = (displayName(uri) ?: "import").replace(Regex("[/\\\\]"), "_")
+        val dest = File(dir, name)
+        contentResolver.openInputStream(uri)?.use { input ->
+            dest.outputStream().use { input.copyTo(it) }
+        }
+        return if (dest.exists()) dest.absolutePath else null
     }
 }

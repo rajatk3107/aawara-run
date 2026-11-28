@@ -10,6 +10,7 @@ import '../../data/maps/tile_sources.dart';
 import '../../domain/models/cue_steps.dart';
 import '../widgets/backup_flow.dart';
 import '../widgets/common.dart';
+import '../widgets/import_flow.dart';
 import '../widgets/rebuild_progress.dart';
 
 /// Settings: units, GPS behaviour, loop detection, announcements.
@@ -219,6 +220,33 @@ class SettingsScreen extends ConsumerWidget {
                         ),
                       );
                     },
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpace.xl),
+
+            const SectionHeader(title: 'Import'),
+            AppCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  _ActionRow(
+                    key: const Key('import-archive'),
+                    label: 'Import from Strava',
+                    subtitle:
+                        'Your whole history, from the archive Strava '
+                        'emails you (strava.com › Settings › My Account)',
+                    icon: Icons.history_rounded,
+                    onTap: () => runArchiveImport(context, ref),
+                  ),
+                  const _Divider(),
+                  _ActionRow(
+                    key: const Key('import-file'),
+                    label: 'Import a file',
+                    subtitle: 'GPX, FIT or TCX from any app or watch',
+                    icon: Icons.upload_file_rounded,
+                    onTap: () => runFileImport(context, ref),
                   ),
                 ],
               ),

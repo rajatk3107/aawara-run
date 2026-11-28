@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,6 +12,7 @@ import 'screens/progress_screen.dart';
 import 'screens/run_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/you_screen.dart';
+import 'widgets/import_flow.dart';
 import 'widgets/rebuild_progress.dart';
 
 /// Index of the currently selected bottom-navigation tab.
@@ -30,12 +33,32 @@ class AppShell extends ConsumerStatefulWidget {
 class _AppShellState extends ConsumerState<AppShell> {
   int _index = AppTab.home;
 
+  StreamSubscription<String>? _incoming;
+
   @override
   void initState() {
     super.initState();
     if (ref.read(startupRecordsCheckProvider)) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _checkRecords());
     }
+    // GPX/FIT/TCX files opened with or shared to the app.
+    final files = ref.read(incomingFilesProvider);
+    _incoming = files.files.listen(_importIncoming);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final path = await files.take();
+      if (path != null) _importIncoming(path);
+    });
+  }
+
+  @override
+  void dispose() {
+    _incoming?.cancel();
+    super.dispose();
+  }
+
+  void _importIncoming(String path) {
+    if (!mounted) return;
+    runFileImport(context, ref, path: path);
   }
 
   /// Repairs records left inconsistent by older builds; a no-op otherwise.
