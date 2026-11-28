@@ -157,6 +157,15 @@ class ActivityRepository {
     }
   }
 
+  /// The highest heart rate in any activity, or null.
+  Future<int?> highestHeartRate() async {
+    final max = _db.activities.maxHeartRate.max();
+    final row = await (_db.selectOnly(
+      _db.activities,
+    )..addColumns([max])).getSingle();
+    return row.read(max);
+  }
+
   /// Heart rate per stored point, in point order (null where none).
   Future<List<int?>> heartRatesFor(String activityId) async {
     final rows =

@@ -98,6 +98,8 @@ class RunSettings {
     this.announceStatus = true,
     this.keepScreenOn = true,
     this.thresholdPaceOverride,
+    this.maxHeartRate,
+    this.restingHeartRate,
   });
 
   final bool useMiles;
@@ -132,6 +134,10 @@ class RunSettings {
   /// worked out from your fitness.
   final double? thresholdPaceOverride;
 
+  /// Set by hand; null means work it out (highest seen, else 190 / 60).
+  final int? maxHeartRate;
+  final int? restingHeartRate;
+
   RunSettings copyWith({
     bool? useMiles,
     bool? autoLoopDetection,
@@ -148,6 +154,8 @@ class RunSettings {
     bool? keepScreenOn,
     double? thresholdPaceOverride,
     bool clearThresholdOverride = false,
+    int? maxHeartRate,
+    int? restingHeartRate,
   }) {
     return RunSettings(
       useMiles: useMiles ?? this.useMiles,
@@ -168,6 +176,8 @@ class RunSettings {
       thresholdPaceOverride: clearThresholdOverride
           ? null
           : thresholdPaceOverride ?? this.thresholdPaceOverride,
+      maxHeartRate: maxHeartRate ?? this.maxHeartRate,
+      restingHeartRate: restingHeartRate ?? this.restingHeartRate,
     );
   }
 }

@@ -34,6 +34,7 @@ import '../domain/engines/splits_engine.dart';
 import '../domain/engines/track_builder.dart';
 import '../domain/engines/fitness.dart';
 import '../domain/engines/grade_adjust.dart';
+import '../domain/engines/heart_rate.dart';
 import '../domain/engines/pace_zones.dart';
 import '../domain/engines/trophy_engine.dart';
 import '../domain/models/activity.dart';
@@ -800,3 +801,71 @@ final segmentEffortsProvider =
     FutureProvider.family<List<SegmentEffort>, String>(
       (ref, id) => ref.watch(segmentRepositoryProvider).efforts(id),
     );
+
+/// (max, resting) heart rate: yours if set, else the highest seen (when
+/// above 150) or 190, and 60 at rest.
+final heartProfileProvider = FutureProvider<(int, int)>((ref) async {
+  final s = await ref.watch(settingsProvider.future);
+  final seen = await ref.watch(activityRepositoryProvider).highestHeartRate();
+  final max = s.maxHeartRate ?? (seen != null && seen > 150 ? seen : 190);
+  return (max, s.restingHeartRate ?? 60);
+});
+
+/// Heart rate for one activity, or null when it has none.
+class ActivityHeart {
+  const ActivityHeart({
+    required this.avg,
+    required this.max,
+    required this.zones,
+    required this.effort,
+    required this.series,
+    required this.zoneMax,
+  });
+
+  final int avg;
+  final int max;
+  final List<Duration> zones;
+
+  /// Banister TRIMP.
+  final double effort;
+
+  /// (metres, bpm) about every 50 m, for the chart.
+  final List<(double, double)> series;
+
+  /// The max heart rate the zones were worked out from.
+  final int zoneMax;
+}
+
+final activityHeartProvider = FutureProvider.family<ActivityHeart?, String>((
+  ref,
+  id,
+) async {
+  final hr = await ref.watch(activityRepositoryProvider).heartRatesFor(id);
+  final stats = HeartStats.of(hr);
+  if (stats == null) return null;
+  final track = await ref.watch(activityTrackProvider(id).future);
+  final (max, rest) = await ref.watch(heartProfileProvider.future);
+  final series = <(double, double)>[];
+  var bucket = 0.0, sum = 0, n = 0;
+  for (var i = 0; i < track.length && i < hr.length; i++) {
+    final b = hr[i];
+    if (b != null) {
+      sum += b;
+      n++;
+    }
+    if (track[i].cumulativeMeters - bucket >= 50 || i == track.length - 1) {
+      if (n > 0) series.add((track[i].cumulativeMeters, sum / n));
+      bucket = track[i].cumulativeMeters;
+      sum = 0;
+      n = 0;
+    }
+  }
+  return ActivityHeart(
+    avg: stats.$1,
+    max: stats.$2,
+    zones: HeartZones.timeIn(track, hr, max),
+    effort: trimp(track, hr, max: max, rest: rest),
+    series: series,
+    zoneMax: max,
+  );
+});

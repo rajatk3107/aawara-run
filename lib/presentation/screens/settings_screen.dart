@@ -209,6 +209,52 @@ class SettingsScreen extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpace.xl),
 
+            const SectionHeader(title: 'Heart rate'),
+            AppCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  _ActionRow(
+                    key: const Key('setting-max-hr'),
+                    label: 'Max heart rate',
+                    subtitle: settings.maxHeartRate == null
+                        ? 'Automatic: the highest in your activities, or 190'
+                        : '${settings.maxHeartRate} bpm · sets your heart-rate zones',
+                    icon: Icons.favorite_border_rounded,
+                    onTap: () => _editHeartRate(
+                      context,
+                      title: 'Max heart rate',
+                      value: settings.maxHeartRate,
+                      min: 120,
+                      max: 230,
+                      onSave: (v) =>
+                          notifier.mutate((s) => s.copyWith(maxHeartRate: v)),
+                    ),
+                  ),
+                  const _Divider(),
+                  _ActionRow(
+                    key: const Key('setting-rest-hr'),
+                    label: 'Resting heart rate',
+                    subtitle: settings.restingHeartRate == null
+                        ? 'Automatic: 60 bpm · used for the effort score'
+                        : '${settings.restingHeartRate} bpm · used for the effort score',
+                    icon: Icons.bedtime_outlined,
+                    onTap: () => _editHeartRate(
+                      context,
+                      title: 'Resting heart rate',
+                      value: settings.restingHeartRate,
+                      min: 30,
+                      max: 110,
+                      onSave: (v) => notifier.mutate(
+                        (s) => s.copyWith(restingHeartRate: v),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpace.xl),
+
             const SectionHeader(title: 'Records'),
             AppCard(
               padding: EdgeInsets.zero,
@@ -1067,6 +1113,94 @@ class _ThresholdDialogState extends State<_ThresholdDialog> {
               return;
             }
             widget.onSave(pace);
+            Navigator.of(context).pop();
+          },
+          child: const Text('Save'),
+        ),
+      ],
+    );
+  }
+}
+
+Future<void> _editHeartRate(
+  BuildContext context, {
+  required String title,
+  required int? value,
+  required int min,
+  required int max,
+  required void Function(int) onSave,
+}) => showDialog<void>(
+  context: context,
+  builder: (_) => _HeartRateDialog(
+    title: title,
+    value: value,
+    min: min,
+    max: max,
+    onSave: onSave,
+  ),
+);
+
+class _HeartRateDialog extends StatefulWidget {
+  const _HeartRateDialog({
+    required this.title,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.onSave,
+  });
+
+  final String title;
+  final int? value;
+  final int min;
+  final int max;
+  final void Function(int) onSave;
+
+  @override
+  State<_HeartRateDialog> createState() => _HeartRateDialogState();
+}
+
+class _HeartRateDialogState extends State<_HeartRateDialog> {
+  late final _controller = TextEditingController(
+    text: widget.value?.toString() ?? '',
+  );
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppColors.surface,
+      title: Text(widget.title),
+      content: TextField(
+        key: const Key('hr-field'),
+        controller: _controller,
+        keyboardType: TextInputType.number,
+        decoration: InputDecoration(
+          labelText: 'Beats per minute',
+          errorText: _error,
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const Key('hr-save'),
+          onPressed: () {
+            final v = int.tryParse(_controller.text.trim());
+            if (v == null || v < widget.min || v > widget.max) {
+              setState(
+                () => _error = 'Between ${widget.min} and ${widget.max}',
+              );
+              return;
+            }
+            widget.onSave(v);
             Navigator.of(context).pop();
           },
           child: const Text('Save'),

@@ -23,6 +23,8 @@ class SettingsRepository {
   static const _kAnnounceStatus = 'announce_status';
   static const _kKeepScreenOn = 'keep_screen_on';
   static const _kThresholdPace = 'threshold_pace';
+  static const _kMaxHr = 'max_heart_rate';
+  static const _kRestHr = 'resting_heart_rate';
 
   Future<Map<String, String>> _all() async {
     final rows = await _db.select(_db.userSettings).get();
@@ -64,6 +66,8 @@ class SettingsRepository {
       announceStatus: map[_kAnnounceStatus] != 'false',
       keepScreenOn: map[_kKeepScreenOn] != 'false',
       thresholdPaceOverride: double.tryParse(map[_kThresholdPace] ?? ''),
+      maxHeartRate: int.tryParse(map[_kMaxHr] ?? ''),
+      restingHeartRate: int.tryParse(map[_kRestHr] ?? ''),
     );
   }
 
@@ -88,6 +92,8 @@ class SettingsRepository {
       _kThresholdPace,
       settings.thresholdPaceOverride?.toString() ?? '',
     );
+    await _set(_kMaxHr, settings.maxHeartRate?.toString() ?? '');
+    await _set(_kRestHr, settings.restingHeartRate?.toString() ?? '');
   }
 
   Future<bool> isOnboarded() async {

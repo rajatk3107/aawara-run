@@ -9,6 +9,7 @@ import '../../domain/engines/replay_timeline.dart';
 import '../../domain/models/sport.dart';
 import '../../domain/models/activity.dart';
 import '../../domain/models/gps_point.dart';
+import '../widgets/heart_section.dart';
 import '../widgets/segments_section.dart';
 import '../widgets/pace_zones_section.dart';
 import '../widgets/map_style_sheet.dart';
@@ -283,6 +284,12 @@ class _DetailBody extends ConsumerWidget {
 
               if (sport.countsTowardRunRecords)
                 PaceZonesSection(activityId: id),
+
+              HeartSection(
+                activityId: id,
+                distanceMeters: distance,
+                useMiles: useMiles,
+              ),
 
               const SizedBox(height: AppSpace.xl),
 
