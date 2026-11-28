@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../application/import_service.dart';
+import '../application/merge_service.dart';
 import '../application/records_service.dart';
 import '../application/replay_video_exporter.dart';
 import '../application/run_controller.dart';
@@ -959,4 +960,13 @@ final startupSweepsProvider = Provider<bool>((ref) => true);
 /// The Monday-morning summary notification. Overridden in tests.
 final weeklyNotifierProvider = Provider<WeeklyNotifier>(
   (ref) => LocalWeeklyNotifier(),
+);
+
+final mergeServiceProvider = Provider<MergeService>(
+  (ref) => MergeService(
+    activities: ref.watch(activityRepositoryProvider),
+    photos: ref.watch(photoRepositoryProvider),
+    records: ref.watch(recordsServiceProvider),
+    segments: ref.watch(segmentRepositoryProvider),
+  ),
 );

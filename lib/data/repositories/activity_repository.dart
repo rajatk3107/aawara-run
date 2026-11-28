@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../core/utils/formatters.dart';
 
+import '../../domain/engines/activity_merger.dart';
 import '../../domain/engines/route_matcher.dart';
 import '../../domain/engines/splits_engine.dart';
 import '../../domain/engines/track_builder.dart';
@@ -1050,7 +1051,222 @@ class ActivityRepository {
               ..addColumns([_db.activities.externalId])
               ..where(_db.activities.externalId.isNotNull()))
             .get();
-    return {for (final r in rows) r.read(_db.activities.externalId)!};
+    return {
+      for (final r in rows) r.read(_db.activities.externalId)!,
+      ...await _absorbedIds(),
+    };
+  }
+
+  static const _absorbedKey = 'absorbed_external_ids';
+
+  /// External ids of activities merged into others, so importing the same
+  /// file again doesn't bring them back.
+  Future<Set<String>> _absorbedIds() async {
+    final row = await (_db.select(
+      _db.userSettings,
+    )..where((t) => t.key.equals(_absorbedKey))).getSingleOrNull();
+    if (row == null) return {};
+    return {for (final v in jsonDecode(row.value) as List) v as String};
+  }
+
+  /// Activities that start within a day of [id], nearest in time first.
+  Future<List<ActivityRow>> mergeCandidates(String id) async {
+    final me = await activityById(id);
+    if (me == null) return const [];
+    final rows =
+        await (_db.select(_db.activities)..where(
+              (a) =>
+                  a.id.equals(id).not() &
+                  a.startedAt.isBetweenValues(
+                    me.startedAt.subtract(const Duration(days: 1)),
+                    me.startedAt.add(const Duration(days: 1)),
+                  ),
+            ))
+            .get();
+    Duration gap(ActivityRow r) => r.startedAt.difference(me.startedAt).abs();
+    return rows..sort((a, b) => gap(a).compareTo(gap(b)));
+  }
+
+  /// Merges [otherIds] into [primaryId] and deletes them. Photos must be
+  /// moved first (see [PhotoRepository.moveAll]); records and segments
+  /// are rebuilt by the caller.
+  Future<void> merge(String primaryId, List<String> otherIds) async {
+    if (otherIds.isEmpty ||
+        otherIds.contains(primaryId) ||
+        otherIds.toSet().length != otherIds.length) {
+      throw ArgumentError('Pick at least one other activity to merge');
+    }
+    Future<(ActivityRow, MergeInput, ActivityDetails)> load(String id) async {
+      final row = await activityById(id);
+      if (row == null) throw ArgumentError('No activity $id');
+      final track = row.isManual
+          ? const <TrackPoint>[]
+          : await trackPointsFor(id);
+      final input = MergeInput(
+        id: id,
+        start: row.startedAt,
+        end:
+            row.endedAt ??
+            row.startedAt.add(Duration(milliseconds: row.elapsedMs)),
+        track: track,
+        heartRates: await heartRatesFor(id),
+        distanceMeters: row.distanceMeters,
+        moving: Duration(milliseconds: row.movingMs),
+        calories: row.calories,
+        laps: await lapsFor(id),
+      );
+      return (row, input, (await detailsFor(id))!);
+    }
+
+    final primary = await load(primaryId);
+    final others = [for (final id in otherIds) await load(id)];
+    final out = ActivityMerger.merge(primary.$2, [
+      for (final o in others) o.$2,
+    ]);
+    final details = ActivityMerger.combineDetails(primary.$3, [
+      for (final o in others) o.$3,
+    ]);
+    final absorbed = {
+      ...await _absorbedIds(),
+      for (final o in others) ?o.$1.externalId,
+    };
+
+    await _db.transaction(() async {
+      final elapsed = out.end.difference(out.start);
+      final km = out.distanceMeters / 1000;
+      final movingMs = out.moving.inMilliseconds;
+      var summary = ActivitiesCompanion(
+        startedAt: Value(out.start),
+        endedAt: Value(out.end),
+        distanceMeters: Value(out.distanceMeters),
+        elapsedMs: Value(elapsed.inMilliseconds),
+        movingMs: Value(movingMs),
+        avgPaceSecondsPerKm: Value(km > 0 ? movingMs / 1000 / km : 0),
+        avgSpeedKmh: Value(movingMs > 0 ? km / (movingMs / 3600000) : 0),
+        calories: Value(
+          out.calories > 0
+              ? out.calories
+              : Fmt.calories(out.distanceMeters, out.moving),
+        ),
+        description: Value(details.description),
+        privateNotes: Value(details.privateNotes),
+        tag: Value(details.tag?.id),
+        perceivedEffort: Value(details.perceivedEffort),
+        gearId: Value(details.gearId),
+      );
+
+      if (out.track.isNotEmpty) {
+        final track = TrackBuilder()..restoreAnnotated(out.track);
+        const splitter = SplitsEngine();
+        final kmSplits = splitter.compute(
+          track,
+          unitMeters: 1000,
+          unitLabel: 'km',
+        );
+        final mileSplits = splitter.compute(
+          track,
+          unitMeters: Distances.mile,
+          unitLabel: 'mi',
+        );
+        final usable = kmSplits.where((s) => s.distanceMeters > 100);
+        // Climb, heights and top speed per piece, so the gap between
+        // pieces counts for none of them.
+        var climb = 0.0, top = 0.0;
+        double? maxElev, minElev;
+        for (var i = 0; i < out.pieceStarts.length; i++) {
+          final from = out.pieceStarts[i];
+          final to = i + 1 < out.pieceStarts.length
+              ? out.pieceStarts[i + 1]
+              : out.track.length;
+          final piece = TrackBuilder()
+            ..restore([for (final p in out.track.sublist(from, to)) p.point]);
+          if (piece.points.isNotEmpty) climb += piece.points.last.elevationGain;
+          if (piece.maxSpeedKmh > top) top = piece.maxSpeedKmh;
+          final hi = piece.maxElevation, lo = piece.minElevation;
+          if (maxElev == null || hi > maxElev) maxElev = hi;
+          if (minElev == null || lo < minElev) minElev = lo;
+        }
+        final hr = HeartStats.of(out.heartRates);
+        final keepLoops =
+            !out.joined &&
+            out.baseIds.length == 1 &&
+            out.baseIds.single == primaryId;
+        summary = summary.copyWith(
+          bestPaceSecondsPerKm: Value(track.bestPace()),
+          fastestSplitSecondsPerKm: Value(
+            usable.isEmpty
+                ? 0.0
+                : usable
+                      .map((s) => s.paceSecondsPerKm)
+                      .reduce((a, b) => a < b ? a : b),
+          ),
+          elevationGain: Value(climb),
+          maxElevation: Value(maxElev ?? 0),
+          minElevation: Value(minElev ?? 0),
+          maxSpeedKmh: Value(top),
+          avgHeartRate: Value(hr?.$1),
+          maxHeartRate: Value(hr?.$2),
+          pointCount: Value(out.track.length),
+          milestoneCount: const Value(0),
+          boundsJson: Value(_boundsJson(out.track)),
+          isManual: const Value(false),
+        );
+        await (_db.delete(
+          _db.gpsPoints,
+        )..where((t) => t.activityId.equals(primaryId))).go();
+        await _insertPoints(primaryId, out.track, heartRates: out.heartRates);
+        await (_db.delete(
+          _db.splits,
+        )..where((t) => t.activityId.equals(primaryId))).go();
+        await _insertSplits(primaryId, [...kmSplits, ...mileSplits]);
+        await (_db.delete(
+          _db.milestones,
+        )..where((t) => t.activityId.equals(primaryId))).go();
+        await (_db.delete(
+          _db.laps,
+        )..where((t) => t.activityId.equals(primaryId))).go();
+        await _insertLaps(primaryId, out.laps);
+        if (!keepLoops) {
+          await (_db.delete(
+            _db.loops,
+          )..where((t) => t.activityId.equals(primaryId))).go();
+          summary = summary.copyWith(loopCount: const Value(0));
+        }
+      }
+      await (_db.update(
+        _db.activities,
+      )..where((t) => t.id.equals(primaryId))).write(summary);
+
+      // Keep the weather from another when this one has none.
+      final hasWeather = await (_db.select(
+        _db.activityWeather,
+      )..where((w) => w.activityId.equals(primaryId))).getSingleOrNull();
+      if (hasWeather == null) {
+        for (final id in otherIds) {
+          final moved =
+              await (_db.update(
+                _db.activityWeather,
+              )..where((w) => w.activityId.equals(id))).write(
+                ActivityWeatherCompanion(activityId: Value(primaryId)),
+              );
+          if (moved > 0) break;
+        }
+      }
+
+      if (absorbed.isNotEmpty) {
+        await _db
+            .into(_db.userSettings)
+            .insertOnConflictUpdate(
+              UserSettingsCompanion.insert(
+                key: _absorbedKey,
+                value: jsonEncode(absorbed.toList()..sort()),
+              ),
+            );
+      }
+      await (_db.delete(
+        _db.activities,
+      )..where((t) => t.id.isIn(otherIds))).go();
+    });
   }
 
   /// When each activity started, how long it lasted and its sport, for

@@ -1,4 +1,5 @@
 import '../models/activity.dart';
+import '../models/activity_details.dart';
 import '../models/gps_point.dart';
 import 'heart_rate.dart';
 
@@ -46,6 +47,8 @@ class MergeOutput {
     required this.moving,
     required this.calories,
     required this.joined,
+    this.pieceStarts = const [],
+    this.baseIds = const [],
   });
 
   final List<TrackPoint> track;
@@ -60,6 +63,12 @@ class MergeOutput {
   /// True when separate pieces were joined end to end (not just
   /// duplicates of one activity).
   final bool joined;
+
+  /// Index in [track] where each piece starts (the first is 0).
+  final List<int> pieceStarts;
+
+  /// Which activity's track each piece is.
+  final List<String> baseIds;
 }
 
 /// Combines activities: duplicates of the same effort (overlapping in
@@ -156,6 +165,7 @@ abstract final class ActivityMerger {
         (i < base.heartRates.length ? base.heartRates[i] : null) ?? filled[i],
     ];
     return _Piece(
+      base.id,
       base.track,
       hr,
       base.laps,
@@ -173,7 +183,9 @@ abstract final class ActivityMerger {
     var meters = 0.0, climb = 0.0;
     var moving = Duration.zero;
     var calories = 0;
+    final starts = <int>[];
     for (final piece in pieces) {
+      starts.add(track.length);
       final first = piece.track.first;
       final offMeters = meters - first.cumulativeMeters;
       final offMoving = moving - first.moving;
@@ -226,13 +238,52 @@ abstract final class ActivityMerger {
       moving: moving,
       calories: calories,
       joined: pieces.length > 1,
+      pieceStarts: starts,
+      baseIds: [for (final p in pieces) p.id],
+    );
+  }
+
+  /// The primary's details, filled from the others: their distinct text
+  /// is added after its own, and missing tag, effort and gear are taken
+  /// from the first that has them.
+  static ActivityDetails combineDetails(
+    ActivityDetails primary,
+    List<ActivityDetails> others,
+  ) {
+    String? join(String? own, Iterable<String?> more) {
+      final parts = <String>[];
+      for (final t in [own, ...more]) {
+        final s = t?.trim() ?? '';
+        if (s.isNotEmpty && !parts.contains(s)) parts.add(s);
+      }
+      return parts.isEmpty ? null : parts.join('\n\n');
+    }
+
+    T? first<T>(T? own, T? Function(ActivityDetails) pick) =>
+        own ??
+        others.map(pick).firstWhere((v) => v != null, orElse: () => null);
+
+    return ActivityDetails(
+      name: primary.name,
+      sport: primary.sport,
+      description: join(primary.description, others.map((d) => d.description)),
+      privateNotes: join(
+        primary.privateNotes,
+        others.map((d) => d.privateNotes),
+      ),
+      tag: first(primary.tag, (d) => d.tag),
+      perceivedEffort: first(primary.perceivedEffort, (d) => d.perceivedEffort),
+      gearId: first(primary.gearId, (d) => d.gearId),
+      hideStartMeters: primary.hideStartMeters,
+      hideEndMeters: primary.hideEndMeters,
     );
   }
 }
 
 class _Piece {
-  const _Piece(this.track, this.heartRates, this.laps, this.calories);
+  const _Piece(this.id, this.track, this.heartRates, this.laps, this.calories);
 
+  final String id;
   final List<TrackPoint> track;
   final List<int?> heartRates;
   final List<Lap> laps;

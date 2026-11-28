@@ -129,6 +129,48 @@ class PhotoRepository {
     if (await file.exists()) await file.delete();
   }
 
+  /// Moves every photo of [fromId] (rows and files) to [toId], after the
+  /// photos it already has.
+  Future<void> moveAll(String fromId, String toId) async {
+    final root = await _root();
+    final existing = await (_db.select(
+      _db.activityPhotos,
+    )..where((t) => t.activityId.equals(toId))).get();
+    var order = existing.fold<int>(
+      -1,
+      (m, r) => r.sortOrder > m ? r.sortOrder : m,
+    );
+    final moving =
+        await (_db.select(_db.activityPhotos)
+              ..where((t) => t.activityId.equals(fromId))
+              ..orderBy([(t) => OrderingTerm(expression: t.sortOrder)]))
+            .get();
+    for (final r in moving) {
+      final rel = p.posix.join('photos', toId, p.posix.basename(r.path));
+      final from = File(_absolute(r.path, root));
+      final to = File(_absolute(rel, root));
+      if (await from.exists()) {
+        await to.parent.create(recursive: true);
+        try {
+          await from.rename(to.path);
+        } on FileSystemException {
+          await from.copy(to.path);
+          await from.delete();
+        }
+      }
+      order++;
+      await (_db.update(
+        _db.activityPhotos,
+      )..where((t) => t.id.equals(r.id))).write(
+        ActivityPhotosCompanion(
+          activityId: Value(toId),
+          path: Value(rel),
+          sortOrder: Value(order),
+        ),
+      );
+    }
+  }
+
   /// Removes the activity's photo folder (rows go with the activity).
   Future<void> deleteFilesFor(String activityId) async {
     final dir = Directory(p.join(await _root(), 'photos', activityId));
