@@ -11,6 +11,7 @@ import '../../data/maps/tile_prefetcher.dart';
 import '../../data/maps/tile_sources.dart';
 import '../../domain/models/cue_steps.dart';
 import '../widgets/backup_flow.dart';
+import 'sensor_screen.dart';
 import '../widgets/common.dart';
 import '../widgets/import_flow.dart';
 import '../widgets/rebuild_progress.dart';
@@ -214,6 +215,18 @@ class SettingsScreen extends ConsumerWidget {
               padding: EdgeInsets.zero,
               child: Column(
                 children: [
+                  _ActionRow(
+                    key: const Key('setting-sensor'),
+                    label: 'Heart rate monitor',
+                    subtitle:
+                        settings.hrSensorName ??
+                        'None paired · WHOOP, chest straps, armbands',
+                    icon: Icons.bluetooth_rounded,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const SensorScreen()),
+                    ),
+                  ),
+                  const _Divider(),
                   _ActionRow(
                     key: const Key('setting-max-hr'),
                     label: 'Max heart rate',

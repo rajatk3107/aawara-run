@@ -29,6 +29,7 @@ import '../domain/engines/workout_cues.dart';
 import '../domain/engines/workout_session.dart';
 import '../domain/models/workout.dart';
 import '../../data/repositories/segment_repository.dart';
+import '../../data/device/heart_rate_sensor.dart';
 
 /// Where the run controller gets its GPS samples from.
 ///
@@ -100,6 +101,8 @@ class RunSettings {
     this.thresholdPaceOverride,
     this.maxHeartRate,
     this.restingHeartRate,
+    this.hrSensorId,
+    this.hrSensorName,
   });
 
   final bool useMiles;
@@ -138,6 +141,10 @@ class RunSettings {
   final int? maxHeartRate;
   final int? restingHeartRate;
 
+  /// The paired Bluetooth heart-rate sensor; null when none.
+  final String? hrSensorId;
+  final String? hrSensorName;
+
   RunSettings copyWith({
     bool? useMiles,
     bool? autoLoopDetection,
@@ -156,6 +163,9 @@ class RunSettings {
     bool clearThresholdOverride = false,
     int? maxHeartRate,
     int? restingHeartRate,
+    String? hrSensorId,
+    String? hrSensorName,
+    bool forgetSensor = false,
   }) {
     return RunSettings(
       useMiles: useMiles ?? this.useMiles,
@@ -178,6 +188,8 @@ class RunSettings {
           : thresholdPaceOverride ?? this.thresholdPaceOverride,
       maxHeartRate: maxHeartRate ?? this.maxHeartRate,
       restingHeartRate: restingHeartRate ?? this.restingHeartRate,
+      hrSensorId: forgetSensor ? null : hrSensorId ?? this.hrSensorId,
+      hrSensorName: forgetSensor ? null : hrSensorName ?? this.hrSensorName,
     );
   }
 }
@@ -218,8 +230,10 @@ class RunController extends ChangeNotifier {
     RunSettings settings = const RunSettings(),
     VoiceAnnouncer? voice,
     SegmentRepository? segments,
+    HeartRateSensor? heartRate,
   }) : _activities = activities,
        _segments = segments,
+       _heartRate = heartRate,
        _prs = prs,
        _settings = settings,
        _voice = voice ?? VoiceAnnouncer();
@@ -227,6 +241,46 @@ class RunController extends ChangeNotifier {
   // ignore_for_file: prefer_initializing_formals
   final ActivityRepository _activities;
   final SegmentRepository? _segments;
+  final HeartRateSensor? _heartRate;
+  StreamSubscription<int?>? _hrSub;
+  int? _bpm;
+  DateTime? _bpmAt;
+
+  /// Heart rate for each track point, in step with `_track.points`.
+  final List<int?> _hrByPoint = [];
+
+  /// The last reading if it's under 5 s old.
+  int? _freshBpm() {
+    final at = _bpmAt;
+    if (_bpm == null || at == null) return null;
+    return DateTime.now().difference(at) <= const Duration(seconds: 5)
+        ? _bpm
+        : null;
+  }
+
+  void _startHeartRate() {
+    _hrByPoint.clear();
+    _bpm = null;
+    _bpmAt = null;
+    final id = _settings.hrSensorId;
+    final sensor = _heartRate;
+    if (id == null || sensor == null) return;
+    _hrSub = sensor.connect(id).listen((bpm) {
+      _bpm = bpm;
+      _bpmAt = DateTime.now();
+    });
+  }
+
+  Future<void> _stopHeartRate() async {
+    final sub = _hrSub;
+    _hrSub = null;
+    if (sub == null) return;
+    await sub.cancel();
+    try {
+      await _heartRate?.disconnect();
+    } catch (_) {}
+  }
+
   final PrRepository _prs;
   final VoiceAnnouncer _voice;
 
@@ -372,6 +426,7 @@ class RunController extends ChangeNotifier {
 
     _filter.reset();
     _track.reset();
+    _startHeartRate();
     _milestoneEngine = MilestoneEngine();
     _loopDetector = LoopDetector(
       config: LoopConfig(
@@ -454,6 +509,7 @@ class RunController extends ChangeNotifier {
       creditDistance: result.verdict == GpsVerdict.accepted,
     );
     if (tp == null) return;
+    _hrByPoint.add(_freshBpm());
 
     // Loop origin is the first accepted fix.
     if (!_loopDetector.hasStart) {
@@ -546,6 +602,7 @@ class RunController extends ChangeNotifier {
       isAutoPaused: _autoPaused,
       sport: _sport,
       workout: _workoutStatus(),
+      heartRate: _freshBpm(),
     );
 
     final cues = _cues;
@@ -925,7 +982,9 @@ class RunController extends ChangeNotifier {
       loops: _completedLoops,
       milestones: _reachedMilestones,
       bestEfforts: bestEfforts,
+      heartRates: List.of(_hrByPoint),
     );
+    await _stopHeartRate();
 
     try {
       await _segments?.matchActivity(id);
@@ -964,6 +1023,7 @@ class RunController extends ChangeNotifier {
 
   /// Discards the current session without saving.
   Future<void> discard() async {
+    await _stopHeartRate();
     await _subscription?.cancel();
     await _source?.stop();
     _ticker?.cancel();

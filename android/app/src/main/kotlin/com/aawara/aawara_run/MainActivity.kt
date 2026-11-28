@@ -19,6 +19,7 @@ import java.io.File
  * target is missing, so Dart can fall back to the system share sheet.
  */
 class MainActivity : FlutterActivity() {
+    private var heartRate: HeartRateClient? = null
     private var encoder: Mp4Encoder? = null
     private var incomingChannel: MethodChannel? = null
     private var pendingIncoming: String? = null
@@ -42,6 +43,14 @@ class MainActivity : FlutterActivity() {
                 }
             }
         handleIncoming(intent)
+        val hr = HeartRateClient(this).also { heartRate = it }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "aawara/hr")
+            .setMethodCallHandler { call, result ->
+                hr.onMethod(call.method, call.arguments as? Map<*, *>, result)
+            }
+        io.flutter.plugin.common.EventChannel(
+            flutterEngine.dartExecutor.binaryMessenger, "aawara/hr/events",
+        ).setStreamHandler(hr)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "aawara/video")
             .setMethodCallHandler { call, result -> onVideoCall(call, result) }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "aawara/screen")
@@ -367,5 +376,14 @@ class MainActivity : FlutterActivity() {
             dest.outputStream().use { input.copyTo(it) }
         }
         return if (dest.exists()) dest.absolutePath else null
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        heartRate?.onPermissionResult(requestCode)
     }
 }

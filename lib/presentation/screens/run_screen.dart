@@ -659,6 +659,17 @@ class _ActiveRunView extends ConsumerWidget {
                                     color: AppColors.textPrimary,
                                     size: 54,
                                   ),
+                            if (stats.heartRate != null) ...[
+                              const SizedBox(height: AppSpace.lg),
+                              _HeroMetric(
+                                key: const Key('live-hr'),
+                                label: 'Heart rate',
+                                value: '${stats.heartRate}',
+                                unit: 'BPM',
+                                color: const Color(0xFFE5534B),
+                                size: 44,
+                              ),
+                            ],
                             const SizedBox(height: AppSpace.xl),
                             _SecondaryStats(stats: stats, useMiles: useMiles),
                             const SizedBox(height: AppSpace.lg),
@@ -851,6 +862,7 @@ class _TopStatusBar extends StatelessWidget {
 
 class _HeroMetric extends StatelessWidget {
   const _HeroMetric({
+    super.key,
     required this.label,
     required this.value,
     required this.color,

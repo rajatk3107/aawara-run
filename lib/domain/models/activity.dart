@@ -385,6 +385,7 @@ class LiveStats {
     this.isAutoPaused = false,
     this.sport = SportType.run,
     this.workout,
+    this.heartRate,
   });
 
   final double distanceMeters;
@@ -411,6 +412,9 @@ class LiveStats {
 
   /// Where the running workout is; null without one.
   final WorkoutStatus? workout;
+
+  /// Live beats per minute from a paired sensor; null without a signal.
+  final int? heartRate;
 
   /// The sport being recorded; ride-type sports show speed.
   final SportType sport;

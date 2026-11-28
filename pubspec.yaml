@@ -52,8 +52,6 @@ dependencies:
   xml: ^6.5.0
   share_plus: ^13.3.1
   archive: ^4.0.9
-  flutter_blue_plus: ^2.3.15
-
 dev_dependencies:
   flutter_test:
     sdk: flutter

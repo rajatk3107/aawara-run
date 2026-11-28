@@ -11,6 +11,7 @@ import '../application/share_data_loader.dart';
 import '../data/backup/backup_service.dart';
 import '../data/backup/document_picker.dart';
 import '../data/database/app_database.dart';
+import '../data/device/heart_rate_sensor.dart';
 import '../data/device/incoming_files.dart';
 import '../data/device/screen_awake.dart';
 import '../data/location/device_location_source.dart';
@@ -340,6 +341,7 @@ final runControllerProvider = ChangeNotifierProvider<RunController>((ref) {
     activities: ref.watch(activityRepositoryProvider),
     prs: ref.watch(prRepositoryProvider),
     segments: ref.watch(segmentRepositoryProvider),
+    heartRate: ref.watch(heartRateSensorProvider),
     settings: ref.read(settingsProvider).valueOrNull ?? const RunSettings(),
   );
 
@@ -869,3 +871,8 @@ final activityHeartProvider = FutureProvider.family<ActivityHeart?, String>((
     zoneMax: max,
   );
 });
+
+/// The Bluetooth heart-rate sensor link. Overridden in tests.
+final heartRateSensorProvider = Provider<HeartRateSensor>(
+  (ref) => AndroidHeartRateSensor(),
+);

@@ -25,6 +25,8 @@ class SettingsRepository {
   static const _kThresholdPace = 'threshold_pace';
   static const _kMaxHr = 'max_heart_rate';
   static const _kRestHr = 'resting_heart_rate';
+  static const _kSensorId = 'hr_sensor_id';
+  static const _kSensorName = 'hr_sensor_name';
 
   Future<Map<String, String>> _all() async {
     final rows = await _db.select(_db.userSettings).get();
@@ -68,6 +70,10 @@ class SettingsRepository {
       thresholdPaceOverride: double.tryParse(map[_kThresholdPace] ?? ''),
       maxHeartRate: int.tryParse(map[_kMaxHr] ?? ''),
       restingHeartRate: int.tryParse(map[_kRestHr] ?? ''),
+      hrSensorId: (map[_kSensorId] ?? '').isEmpty ? null : map[_kSensorId],
+      hrSensorName: (map[_kSensorName] ?? '').isEmpty
+          ? null
+          : map[_kSensorName],
     );
   }
 
@@ -94,6 +100,8 @@ class SettingsRepository {
     );
     await _set(_kMaxHr, settings.maxHeartRate?.toString() ?? '');
     await _set(_kRestHr, settings.restingHeartRate?.toString() ?? '');
+    await _set(_kSensorId, settings.hrSensorId ?? '');
+    await _set(_kSensorName, settings.hrSensorName ?? '');
   }
 
   Future<bool> isOnboarded() async {
