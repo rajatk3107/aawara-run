@@ -1069,6 +1069,11 @@ class ActivityRepository {
     return {for (final v in jsonDecode(row.value) as List) v as String};
   }
 
+  /// Runs [work] as one transaction, so live lists update once at the end
+  /// instead of after every write (a records rebuild touches every row).
+  Future<T> inTransaction<T>(Future<T> Function() work) =>
+      _db.transaction(work);
+
   /// Remembers that [externalId] now lives inside another activity, so
   /// importing it again is skipped.
   Future<void> addAbsorbed(String externalId) async {

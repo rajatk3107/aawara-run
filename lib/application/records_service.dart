@@ -28,7 +28,13 @@ class RecordsService {
   Future<int> rebuildAll({
     List<double> customDistances = const [],
     void Function(int done, int total)? onProgress,
-  }) async {
+  }) =>
+      activities.inTransaction(() => _rebuildAll(customDistances, onProgress));
+
+  Future<int> _rebuildAll(
+    List<double> customDistances,
+    void Function(int done, int total)? onProgress,
+  ) async {
     await activities.clearAllBestEfforts();
     await prs.clear();
 
