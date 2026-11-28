@@ -606,6 +606,23 @@ class ActivityRepository {
         .toList();
   }
 
+  /// Where the most recent activity with a GPS track started, or null.
+  Future<(double, double)?> lastStartPoint() async {
+    final row = await _db
+        .customSelect(
+          'SELECT lat, lon FROM gps_points WHERE activity_id = ('
+          ' SELECT a.id FROM activities a WHERE EXISTS ('
+          '  SELECT 1 FROM gps_points g WHERE g.activity_id = a.id)'
+          ' ORDER BY a.started_at DESC LIMIT 1) '
+          'ORDER BY sequence LIMIT 1',
+          readsFrom: {_db.gpsPoints, _db.activities},
+        )
+        .getSingleOrNull();
+    return row == null
+        ? null
+        : (row.read<double>('lat'), row.read<double>('lon'));
+  }
+
   /// All activities, newest first.
   Future<List<ActivityRow>> allActivities() {
     return (_db.select(
