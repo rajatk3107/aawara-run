@@ -162,6 +162,17 @@ void main() {
     expect(both.end, later.end);
   });
 
+  test('manual duplicates of equal length keep the longer distance', () {
+    final a = _manual('a', t0, const Duration(minutes: 30), 5000);
+    final b = _manual(
+      'b',
+      t0.add(const Duration(minutes: 1)),
+      const Duration(minutes: 30),
+      5100,
+    );
+    expect(ActivityMerger.merge(a, [b]).distanceMeters, 5100);
+  });
+
   test('a manual entry next to a GPS run adds no numbers', () {
     final run = _gps('run', t0, 3000);
     final note = _manual(

@@ -121,7 +121,14 @@ abstract final class ActivityMerger {
     var moving = Duration.zero;
     var calories = 0;
     for (final g in groups) {
-      final longest = g.reduce((a, b) => b.moving > a.moving ? b : a);
+      // The longest entry; on a tie, the one with more distance.
+      final longest = g.reduce(
+        (a, b) =>
+            b.moving > a.moving ||
+                (b.moving == a.moving && b.distanceMeters > a.distanceMeters)
+            ? b
+            : a,
+      );
       meters += longest.distanceMeters;
       moving += longest.moving;
       calories += g.map((m) => m.calories).reduce((a, b) => a > b ? a : b);

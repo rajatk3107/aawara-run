@@ -132,6 +132,12 @@ class PhotoRepository {
   /// Moves every photo of [fromId] (rows and files) to [toId], after the
   /// photos it already has.
   Future<void> moveAll(String fromId, String toId) async {
+    final moving =
+        await (_db.select(_db.activityPhotos)
+              ..where((t) => t.activityId.equals(fromId))
+              ..orderBy([(t) => OrderingTerm(expression: t.sortOrder)]))
+            .get();
+    if (moving.isEmpty) return;
     final root = await _root();
     final existing = await (_db.select(
       _db.activityPhotos,
@@ -140,11 +146,6 @@ class PhotoRepository {
       -1,
       (m, r) => r.sortOrder > m ? r.sortOrder : m,
     );
-    final moving =
-        await (_db.select(_db.activityPhotos)
-              ..where((t) => t.activityId.equals(fromId))
-              ..orderBy([(t) => OrderingTerm(expression: t.sortOrder)]))
-            .get();
     for (final r in moving) {
       final rel = p.posix.join('photos', toId, p.posix.basename(r.path));
       final from = File(_absolute(r.path, root));

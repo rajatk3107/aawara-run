@@ -24,6 +24,7 @@ import '../widgets/same_route_section.dart';
 import '../widgets/splits_table.dart';
 import 'create_segment_screen.dart';
 import 'crop_activity_screen.dart';
+import 'merge_screen.dart';
 import 'save_activity_screen.dart';
 import 'share_activity_screen.dart';
 
@@ -423,21 +424,31 @@ class _MapHeaderState extends ConsumerState<_MapHeader>
       context: context,
       position: at,
       color: AppColors.surfaceRaised,
-      items: const [
-        PopupMenuItem(
-          key: Key('route-save'),
-          value: 'route',
-          child: ListTile(
-            leading: Icon(Icons.route_rounded),
-            title: Text('Save as route'),
+      items: [
+        if (widget.track.length >= 2) ...const [
+          PopupMenuItem(
+            key: Key('route-save'),
+            value: 'route',
+            child: ListTile(
+              leading: Icon(Icons.route_rounded),
+              title: Text('Save as route'),
+            ),
           ),
-        ),
-        PopupMenuItem(
-          key: Key('activity-crop'),
-          value: 'crop',
+          PopupMenuItem(
+            key: Key('activity-crop'),
+            value: 'crop',
+            child: ListTile(
+              leading: Icon(Icons.content_cut_rounded),
+              title: Text('Crop activity'),
+            ),
+          ),
+        ],
+        const PopupMenuItem(
+          key: Key('activity-merge'),
+          value: 'merge',
           child: ListTile(
-            leading: Icon(Icons.content_cut_rounded),
-            title: Text('Crop activity'),
+            leading: Icon(Icons.merge_rounded),
+            title: Text('Merge with…'),
           ),
         ),
       ],
@@ -448,7 +459,26 @@ class _MapHeaderState extends ConsumerState<_MapHeader>
         onCrop();
       case 'route':
         await _saveAsRoute();
+      case 'merge':
+        await _merge();
     }
+  }
+
+  Future<void> _merge() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final id = widget.activityId;
+    final merged = await Navigator.of(
+      context,
+    ).push<int>(MaterialPageRoute(builder: (_) => MergeScreen(activityId: id)));
+    if (merged == null || !mounted) return;
+    ref.invalidate(activityProvider(id));
+    ref.invalidate(activityTrackProvider(id));
+    ref.invalidate(activityHeartProvider(id));
+    ref.invalidate(activitySegmentsProvider(id));
+    ref.invalidate(activityWeatherProvider(id));
+    messenger.showSnackBar(
+      SnackBar(content: Text('Merged $merged activities')),
+    );
   }
 
   Future<void> _saveAsRoute() async {
@@ -577,15 +607,13 @@ class _MapHeaderState extends ConsumerState<_MapHeader>
                   ),
                   const SizedBox(width: AppSpace.sm),
                 ],
-                if (track.length >= 2) ...[
-                  _CircleButton(
-                    key: const Key('activity-more'),
-                    icon: Icons.more_horiz_rounded,
-                    tooltip: 'More',
-                    onTap: () => _more(context, onCrop),
-                  ),
-                  const SizedBox(width: AppSpace.sm),
-                ],
+                _CircleButton(
+                  key: const Key('activity-more'),
+                  icon: Icons.more_horiz_rounded,
+                  tooltip: 'More',
+                  onTap: () => _more(context, onCrop),
+                ),
+                const SizedBox(width: AppSpace.sm),
                 _CircleButton(
                   icon: Icons.edit_outlined,
                   tooltip: 'Edit activity',
