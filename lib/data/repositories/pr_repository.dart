@@ -121,6 +121,24 @@ class PrRepository {
     return improved;
   }
 
+  /// Every PR ever set (all distances), newest first.
+  Future<List<PersonalRecord>> allHistory() async {
+    final rows = await (_db.select(
+      _db.personalRecordHistory,
+    )..orderBy([(t) => OrderingTerm.desc(t.achievedAt)])).get();
+    return [
+      for (final r in rows)
+        PersonalRecord(
+          distanceMeters: r.distanceMeters,
+          label: r.label,
+          bestSeconds: r.bestSeconds,
+          achievedAt: r.achievedAt,
+          activityId: r.activityId,
+          previousBestSeconds: r.previousBestSeconds,
+        ),
+    ];
+  }
+
   /// Full change history for a distance, newest first.
   Future<List<PersonalRecord>> history(double distanceMeters) async {
     final rows =

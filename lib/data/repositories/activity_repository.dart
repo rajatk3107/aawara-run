@@ -606,6 +606,31 @@ class ActivityRepository {
         .toList();
   }
 
+  /// Where each activity of [year] with a GPS track started.
+  Future<List<(String, double, double, DateTime)>> startPoints(int year) async {
+    final rows = await _db
+        .customSelect(
+          'SELECT a.id, a.started_at, g.lat, g.lon FROM activities a '
+          'JOIN gps_points g ON g.activity_id = a.id AND g.sequence = 0 '
+          'WHERE a.started_at >= ? AND a.started_at < ?',
+          variables: [
+            Variable.withDateTime(DateTime(year)),
+            Variable.withDateTime(DateTime(year + 1)),
+          ],
+          readsFrom: {_db.gpsPoints, _db.activities},
+        )
+        .get();
+    return [
+      for (final r in rows)
+        (
+          r.read<String>('id'),
+          r.read<double>('lat'),
+          r.read<double>('lon'),
+          r.read<DateTime>('started_at'),
+        ),
+    ];
+  }
+
   /// Where the most recent activity with a GPS track started, or null.
   Future<(double, double)?> lastStartPoint() async {
     final row = await _db

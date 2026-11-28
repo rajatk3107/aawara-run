@@ -9,6 +9,8 @@ import '../../domain/engines/stats_engine.dart';
 import '../../domain/models/sport.dart';
 import '../widgets/common.dart';
 import '../widgets/progress_chart.dart' show hoursMinutes;
+import '../../domain/engines/year_in_review.dart';
+import 'year_review_screen.dart';
 
 /// Last 4 weeks, this year and all time, for every sport or one.
 class StatisticsScreen extends ConsumerStatefulWidget {
@@ -86,6 +88,32 @@ class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
               ('Time', time(s.thisYear.moving)),
               ('Elevation gain', climb(s.thisYear.climb)),
             ],
+          ),
+          const SizedBox(height: AppSpace.xl),
+          const SectionHeader(title: 'Year in review'),
+          AppCard(
+            padding: EdgeInsets.zero,
+            child: Material(
+              type: MaterialType.transparency,
+              child: Column(
+                children: [
+                  for (final year in YearInReview.years(facts))
+                    ListTile(
+                      key: Key('year-review-$year'),
+                      title: Text('$year', style: AppText.bodyStrong),
+                      trailing: const Icon(
+                        Icons.chevron_right_rounded,
+                        color: AppColors.textTertiary,
+                      ),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => YearReviewScreen(year: year),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
           const SizedBox(height: AppSpace.xl),
           const SectionHeader(title: 'All time'),
