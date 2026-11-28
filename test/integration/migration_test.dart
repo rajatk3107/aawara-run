@@ -116,9 +116,26 @@ void main() {
       "INSERT INTO activities (id, name, started_at) VALUES ('a1', 'Run', 1767254400)",
     );
     final db = AppDatabase.forTesting(schema.newConnection());
-    await verifier.migrateAndValidate(db, 7);
+    await verifier.migrateAndValidate(db, db.schemaVersion);
     expect((await db.select(db.activities).get()).single.id, 'a1');
     expect(await db.select(db.segments).get(), isEmpty);
+    await db.close();
+  });
+
+  test('v7 to v8 keeps points and adds heart rate', () async {
+    final schema = await verifier.schemaAt(7);
+    schema.rawDatabase.execute(
+      "INSERT INTO activities (id, name, started_at) VALUES ('a1', 'Run', 1767254400)",
+    );
+    schema.rawDatabase.execute(
+      'INSERT INTO gps_points (activity_id, sequence, lat, lon, timestamp) '
+      "VALUES ('a1', 0, 12.9, 77.5, 1767254400)",
+    );
+    final db = AppDatabase.forTesting(schema.newConnection());
+    await verifier.migrateAndValidate(db, 8);
+    final pt = (await db.select(db.gpsPoints).get()).single;
+    expect(pt.heartRate, isNull);
+    expect((await db.select(db.activities).get()).single.maxHeartRate, isNull);
     await db.close();
   });
 }

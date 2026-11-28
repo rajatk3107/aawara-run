@@ -78,6 +78,10 @@ class Activities extends Table {
   /// `strava:1234`, so importing again skips it.
   TextColumn get externalId => text().nullable()();
 
+  /// Average and highest heart rate (v8); null without heart rate.
+  IntColumn get avgHeartRate => integer().nullable()();
+  IntColumn get maxHeartRate => integer().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -128,6 +132,9 @@ class GpsPoints extends Table {
 
   /// True when the point was recorded while paused (position only).
   BoolColumn get isPaused => boolean().withDefault(const Constant(false))();
+
+  /// Beats per minute at this point (v8), from a sensor or imported file.
+  IntColumn get heartRate => integer().nullable()();
 }
 
 /// Fixed-distance splits (km and mile).

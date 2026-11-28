@@ -398,6 +398,28 @@ class $ActivitiesTable extends Activities
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _avgHeartRateMeta = const VerificationMeta(
+    'avgHeartRate',
+  );
+  @override
+  late final GeneratedColumn<int> avgHeartRate = GeneratedColumn<int>(
+    'avg_heart_rate',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _maxHeartRateMeta = const VerificationMeta(
+    'maxHeartRate',
+  );
+  @override
+  late final GeneratedColumn<int> maxHeartRate = GeneratedColumn<int>(
+    'max_heart_rate',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -434,6 +456,8 @@ class $ActivitiesTable extends Activities
     hideEndMeters,
     source,
     externalId,
+    avgHeartRate,
+    maxHeartRate,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -703,6 +727,24 @@ class $ActivitiesTable extends Activities
         externalId.isAcceptableOrUnknown(data['external_id']!, _externalIdMeta),
       );
     }
+    if (data.containsKey('avg_heart_rate')) {
+      context.handle(
+        _avgHeartRateMeta,
+        avgHeartRate.isAcceptableOrUnknown(
+          data['avg_heart_rate']!,
+          _avgHeartRateMeta,
+        ),
+      );
+    }
+    if (data.containsKey('max_heart_rate')) {
+      context.handle(
+        _maxHeartRateMeta,
+        maxHeartRate.isAcceptableOrUnknown(
+          data['max_heart_rate']!,
+          _maxHeartRateMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -848,6 +890,14 @@ class $ActivitiesTable extends Activities
         DriftSqlType.string,
         data['${effectivePrefix}external_id'],
       ),
+      avgHeartRate: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}avg_heart_rate'],
+      ),
+      maxHeartRate: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}max_heart_rate'],
+      ),
     );
   }
 
@@ -927,6 +977,10 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
   /// The id in the file or archive it was imported from, e.g.
   /// `strava:1234`, so importing again skips it.
   final String? externalId;
+
+  /// Average and highest heart rate (v8); null without heart rate.
+  final int? avgHeartRate;
+  final int? maxHeartRate;
   const ActivityRow({
     required this.id,
     required this.name,
@@ -962,6 +1016,8 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
     required this.hideEndMeters,
     required this.source,
     this.externalId,
+    this.avgHeartRate,
+    this.maxHeartRate,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1018,6 +1074,12 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
     if (!nullToAbsent || externalId != null) {
       map['external_id'] = Variable<String>(externalId);
     }
+    if (!nullToAbsent || avgHeartRate != null) {
+      map['avg_heart_rate'] = Variable<int>(avgHeartRate);
+    }
+    if (!nullToAbsent || maxHeartRate != null) {
+      map['max_heart_rate'] = Variable<int>(maxHeartRate);
+    }
     return map;
   }
 
@@ -1071,6 +1133,12 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
       externalId: externalId == null && nullToAbsent
           ? const Value.absent()
           : Value(externalId),
+      avgHeartRate: avgHeartRate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(avgHeartRate),
+      maxHeartRate: maxHeartRate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(maxHeartRate),
     );
   }
 
@@ -1120,6 +1188,8 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
       hideEndMeters: serializer.fromJson<double>(json['hideEndMeters']),
       source: serializer.fromJson<String>(json['source']),
       externalId: serializer.fromJson<String?>(json['externalId']),
+      avgHeartRate: serializer.fromJson<int?>(json['avgHeartRate']),
+      maxHeartRate: serializer.fromJson<int?>(json['maxHeartRate']),
     );
   }
   @override
@@ -1162,6 +1232,8 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
       'hideEndMeters': serializer.toJson<double>(hideEndMeters),
       'source': serializer.toJson<String>(source),
       'externalId': serializer.toJson<String?>(externalId),
+      'avgHeartRate': serializer.toJson<int?>(avgHeartRate),
+      'maxHeartRate': serializer.toJson<int?>(maxHeartRate),
     };
   }
 
@@ -1200,6 +1272,8 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
     double? hideEndMeters,
     String? source,
     Value<String?> externalId = const Value.absent(),
+    Value<int?> avgHeartRate = const Value.absent(),
+    Value<int?> maxHeartRate = const Value.absent(),
   }) => ActivityRow(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -1238,6 +1312,8 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
     hideEndMeters: hideEndMeters ?? this.hideEndMeters,
     source: source ?? this.source,
     externalId: externalId.present ? externalId.value : this.externalId,
+    avgHeartRate: avgHeartRate.present ? avgHeartRate.value : this.avgHeartRate,
+    maxHeartRate: maxHeartRate.present ? maxHeartRate.value : this.maxHeartRate,
   );
   ActivityRow copyWithCompanion(ActivitiesCompanion data) {
     return ActivityRow(
@@ -1315,6 +1391,12 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
       externalId: data.externalId.present
           ? data.externalId.value
           : this.externalId,
+      avgHeartRate: data.avgHeartRate.present
+          ? data.avgHeartRate.value
+          : this.avgHeartRate,
+      maxHeartRate: data.maxHeartRate.present
+          ? data.maxHeartRate.value
+          : this.maxHeartRate,
     );
   }
 
@@ -1354,7 +1436,9 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
           ..write('hideStartMeters: $hideStartMeters, ')
           ..write('hideEndMeters: $hideEndMeters, ')
           ..write('source: $source, ')
-          ..write('externalId: $externalId')
+          ..write('externalId: $externalId, ')
+          ..write('avgHeartRate: $avgHeartRate, ')
+          ..write('maxHeartRate: $maxHeartRate')
           ..write(')'))
         .toString();
   }
@@ -1395,6 +1479,8 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
     hideEndMeters,
     source,
     externalId,
+    avgHeartRate,
+    maxHeartRate,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -1433,7 +1519,9 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
           other.hideStartMeters == this.hideStartMeters &&
           other.hideEndMeters == this.hideEndMeters &&
           other.source == this.source &&
-          other.externalId == this.externalId);
+          other.externalId == this.externalId &&
+          other.avgHeartRate == this.avgHeartRate &&
+          other.maxHeartRate == this.maxHeartRate);
 }
 
 class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
@@ -1471,6 +1559,8 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
   final Value<double> hideEndMeters;
   final Value<String> source;
   final Value<String?> externalId;
+  final Value<int?> avgHeartRate;
+  final Value<int?> maxHeartRate;
   final Value<int> rowid;
   const ActivitiesCompanion({
     this.id = const Value.absent(),
@@ -1507,6 +1597,8 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
     this.hideEndMeters = const Value.absent(),
     this.source = const Value.absent(),
     this.externalId = const Value.absent(),
+    this.avgHeartRate = const Value.absent(),
+    this.maxHeartRate = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ActivitiesCompanion.insert({
@@ -1544,6 +1636,8 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
     this.hideEndMeters = const Value.absent(),
     this.source = const Value.absent(),
     this.externalId = const Value.absent(),
+    this.avgHeartRate = const Value.absent(),
+    this.maxHeartRate = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        startedAt = Value(startedAt);
@@ -1582,6 +1676,8 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
     Expression<double>? hideEndMeters,
     Expression<String>? source,
     Expression<String>? externalId,
+    Expression<int>? avgHeartRate,
+    Expression<int>? maxHeartRate,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1622,6 +1718,8 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
       if (hideEndMeters != null) 'hide_end_meters': hideEndMeters,
       if (source != null) 'source': source,
       if (externalId != null) 'external_id': externalId,
+      if (avgHeartRate != null) 'avg_heart_rate': avgHeartRate,
+      if (maxHeartRate != null) 'max_heart_rate': maxHeartRate,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1661,6 +1759,8 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
     Value<double>? hideEndMeters,
     Value<String>? source,
     Value<String?>? externalId,
+    Value<int?>? avgHeartRate,
+    Value<int?>? maxHeartRate,
     Value<int>? rowid,
   }) {
     return ActivitiesCompanion(
@@ -1699,6 +1799,8 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
       hideEndMeters: hideEndMeters ?? this.hideEndMeters,
       source: source ?? this.source,
       externalId: externalId ?? this.externalId,
+      avgHeartRate: avgHeartRate ?? this.avgHeartRate,
+      maxHeartRate: maxHeartRate ?? this.maxHeartRate,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1814,6 +1916,12 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
     if (externalId.present) {
       map['external_id'] = Variable<String>(externalId.value);
     }
+    if (avgHeartRate.present) {
+      map['avg_heart_rate'] = Variable<int>(avgHeartRate.value);
+    }
+    if (maxHeartRate.present) {
+      map['max_heart_rate'] = Variable<int>(maxHeartRate.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1857,6 +1965,8 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
           ..write('hideEndMeters: $hideEndMeters, ')
           ..write('source: $source, ')
           ..write('externalId: $externalId, ')
+          ..write('avgHeartRate: $avgHeartRate, ')
+          ..write('maxHeartRate: $maxHeartRate, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2015,6 +2125,17 @@ class $GpsPointsTable extends GpsPoints
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _heartRateMeta = const VerificationMeta(
+    'heartRate',
+  );
+  @override
+  late final GeneratedColumn<int> heartRate = GeneratedColumn<int>(
+    'heart_rate',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -2030,6 +2151,7 @@ class $GpsPointsTable extends GpsPoints
     cumulativeMeters,
     movingMs,
     isPaused,
+    heartRate,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2131,6 +2253,12 @@ class $GpsPointsTable extends GpsPoints
         isPaused.isAcceptableOrUnknown(data['is_paused']!, _isPausedMeta),
       );
     }
+    if (data.containsKey('heart_rate')) {
+      context.handle(
+        _heartRateMeta,
+        heartRate.isAcceptableOrUnknown(data['heart_rate']!, _heartRateMeta),
+      );
+    }
     return context;
   }
 
@@ -2192,6 +2320,10 @@ class $GpsPointsTable extends GpsPoints
         DriftSqlType.bool,
         data['${effectivePrefix}is_paused'],
       )!,
+      heartRate: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}heart_rate'],
+      ),
     );
   }
 
@@ -2221,6 +2353,9 @@ class GpsPointRow extends DataClass implements Insertable<GpsPointRow> {
 
   /// True when the point was recorded while paused (position only).
   final bool isPaused;
+
+  /// Beats per minute at this point (v8), from a sensor or imported file.
+  final int? heartRate;
   const GpsPointRow({
     required this.id,
     required this.activityId,
@@ -2235,6 +2370,7 @@ class GpsPointRow extends DataClass implements Insertable<GpsPointRow> {
     required this.cumulativeMeters,
     required this.movingMs,
     required this.isPaused,
+    this.heartRate,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2260,6 +2396,9 @@ class GpsPointRow extends DataClass implements Insertable<GpsPointRow> {
     map['cumulative_meters'] = Variable<double>(cumulativeMeters);
     map['moving_ms'] = Variable<int>(movingMs);
     map['is_paused'] = Variable<bool>(isPaused);
+    if (!nullToAbsent || heartRate != null) {
+      map['heart_rate'] = Variable<int>(heartRate);
+    }
     return map;
   }
 
@@ -2286,6 +2425,9 @@ class GpsPointRow extends DataClass implements Insertable<GpsPointRow> {
       cumulativeMeters: Value(cumulativeMeters),
       movingMs: Value(movingMs),
       isPaused: Value(isPaused),
+      heartRate: heartRate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(heartRate),
     );
   }
 
@@ -2308,6 +2450,7 @@ class GpsPointRow extends DataClass implements Insertable<GpsPointRow> {
       cumulativeMeters: serializer.fromJson<double>(json['cumulativeMeters']),
       movingMs: serializer.fromJson<int>(json['movingMs']),
       isPaused: serializer.fromJson<bool>(json['isPaused']),
+      heartRate: serializer.fromJson<int?>(json['heartRate']),
     );
   }
   @override
@@ -2327,6 +2470,7 @@ class GpsPointRow extends DataClass implements Insertable<GpsPointRow> {
       'cumulativeMeters': serializer.toJson<double>(cumulativeMeters),
       'movingMs': serializer.toJson<int>(movingMs),
       'isPaused': serializer.toJson<bool>(isPaused),
+      'heartRate': serializer.toJson<int?>(heartRate),
     };
   }
 
@@ -2344,6 +2488,7 @@ class GpsPointRow extends DataClass implements Insertable<GpsPointRow> {
     double? cumulativeMeters,
     int? movingMs,
     bool? isPaused,
+    Value<int?> heartRate = const Value.absent(),
   }) => GpsPointRow(
     id: id ?? this.id,
     activityId: activityId ?? this.activityId,
@@ -2358,6 +2503,7 @@ class GpsPointRow extends DataClass implements Insertable<GpsPointRow> {
     cumulativeMeters: cumulativeMeters ?? this.cumulativeMeters,
     movingMs: movingMs ?? this.movingMs,
     isPaused: isPaused ?? this.isPaused,
+    heartRate: heartRate.present ? heartRate.value : this.heartRate,
   );
   GpsPointRow copyWithCompanion(GpsPointsCompanion data) {
     return GpsPointRow(
@@ -2378,6 +2524,7 @@ class GpsPointRow extends DataClass implements Insertable<GpsPointRow> {
           : this.cumulativeMeters,
       movingMs: data.movingMs.present ? data.movingMs.value : this.movingMs,
       isPaused: data.isPaused.present ? data.isPaused.value : this.isPaused,
+      heartRate: data.heartRate.present ? data.heartRate.value : this.heartRate,
     );
   }
 
@@ -2396,7 +2543,8 @@ class GpsPointRow extends DataClass implements Insertable<GpsPointRow> {
           ..write('bearing: $bearing, ')
           ..write('cumulativeMeters: $cumulativeMeters, ')
           ..write('movingMs: $movingMs, ')
-          ..write('isPaused: $isPaused')
+          ..write('isPaused: $isPaused, ')
+          ..write('heartRate: $heartRate')
           ..write(')'))
         .toString();
   }
@@ -2416,6 +2564,7 @@ class GpsPointRow extends DataClass implements Insertable<GpsPointRow> {
     cumulativeMeters,
     movingMs,
     isPaused,
+    heartRate,
   );
   @override
   bool operator ==(Object other) =>
@@ -2433,7 +2582,8 @@ class GpsPointRow extends DataClass implements Insertable<GpsPointRow> {
           other.bearing == this.bearing &&
           other.cumulativeMeters == this.cumulativeMeters &&
           other.movingMs == this.movingMs &&
-          other.isPaused == this.isPaused);
+          other.isPaused == this.isPaused &&
+          other.heartRate == this.heartRate);
 }
 
 class GpsPointsCompanion extends UpdateCompanion<GpsPointRow> {
@@ -2450,6 +2600,7 @@ class GpsPointsCompanion extends UpdateCompanion<GpsPointRow> {
   final Value<double> cumulativeMeters;
   final Value<int> movingMs;
   final Value<bool> isPaused;
+  final Value<int?> heartRate;
   const GpsPointsCompanion({
     this.id = const Value.absent(),
     this.activityId = const Value.absent(),
@@ -2464,6 +2615,7 @@ class GpsPointsCompanion extends UpdateCompanion<GpsPointRow> {
     this.cumulativeMeters = const Value.absent(),
     this.movingMs = const Value.absent(),
     this.isPaused = const Value.absent(),
+    this.heartRate = const Value.absent(),
   });
   GpsPointsCompanion.insert({
     this.id = const Value.absent(),
@@ -2479,6 +2631,7 @@ class GpsPointsCompanion extends UpdateCompanion<GpsPointRow> {
     this.cumulativeMeters = const Value.absent(),
     this.movingMs = const Value.absent(),
     this.isPaused = const Value.absent(),
+    this.heartRate = const Value.absent(),
   }) : activityId = Value(activityId),
        sequence = Value(sequence),
        lat = Value(lat),
@@ -2498,6 +2651,7 @@ class GpsPointsCompanion extends UpdateCompanion<GpsPointRow> {
     Expression<double>? cumulativeMeters,
     Expression<int>? movingMs,
     Expression<bool>? isPaused,
+    Expression<int>? heartRate,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -2513,6 +2667,7 @@ class GpsPointsCompanion extends UpdateCompanion<GpsPointRow> {
       if (cumulativeMeters != null) 'cumulative_meters': cumulativeMeters,
       if (movingMs != null) 'moving_ms': movingMs,
       if (isPaused != null) 'is_paused': isPaused,
+      if (heartRate != null) 'heart_rate': heartRate,
     });
   }
 
@@ -2530,6 +2685,7 @@ class GpsPointsCompanion extends UpdateCompanion<GpsPointRow> {
     Value<double>? cumulativeMeters,
     Value<int>? movingMs,
     Value<bool>? isPaused,
+    Value<int?>? heartRate,
   }) {
     return GpsPointsCompanion(
       id: id ?? this.id,
@@ -2545,6 +2701,7 @@ class GpsPointsCompanion extends UpdateCompanion<GpsPointRow> {
       cumulativeMeters: cumulativeMeters ?? this.cumulativeMeters,
       movingMs: movingMs ?? this.movingMs,
       isPaused: isPaused ?? this.isPaused,
+      heartRate: heartRate ?? this.heartRate,
     );
   }
 
@@ -2590,6 +2747,9 @@ class GpsPointsCompanion extends UpdateCompanion<GpsPointRow> {
     if (isPaused.present) {
       map['is_paused'] = Variable<bool>(isPaused.value);
     }
+    if (heartRate.present) {
+      map['heart_rate'] = Variable<int>(heartRate.value);
+    }
     return map;
   }
 
@@ -2608,7 +2768,8 @@ class GpsPointsCompanion extends UpdateCompanion<GpsPointRow> {
           ..write('bearing: $bearing, ')
           ..write('cumulativeMeters: $cumulativeMeters, ')
           ..write('movingMs: $movingMs, ')
-          ..write('isPaused: $isPaused')
+          ..write('isPaused: $isPaused, ')
+          ..write('heartRate: $heartRate')
           ..write(')'))
         .toString();
   }
@@ -9354,6 +9515,8 @@ typedef $$ActivitiesTableCreateCompanionBuilder =
       Value<double> hideEndMeters,
       Value<String> source,
       Value<String?> externalId,
+      Value<int?> avgHeartRate,
+      Value<int?> maxHeartRate,
       Value<int> rowid,
     });
 typedef $$ActivitiesTableUpdateCompanionBuilder =
@@ -9392,6 +9555,8 @@ typedef $$ActivitiesTableUpdateCompanionBuilder =
       Value<double> hideEndMeters,
       Value<String> source,
       Value<String?> externalId,
+      Value<int?> avgHeartRate,
+      Value<int?> maxHeartRate,
       Value<int> rowid,
     });
 
@@ -9732,6 +9897,16 @@ class $$ActivitiesTableFilterComposer
 
   ColumnFilters<String> get externalId => $composableBuilder(
     column: $table.externalId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get avgHeartRate => $composableBuilder(
+    column: $table.avgHeartRate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get maxHeartRate => $composableBuilder(
+    column: $table.maxHeartRate,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -10114,6 +10289,16 @@ class $$ActivitiesTableOrderingComposer
     column: $table.externalId,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get avgHeartRate => $composableBuilder(
+    column: $table.avgHeartRate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get maxHeartRate => $composableBuilder(
+    column: $table.maxHeartRate,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ActivitiesTableAnnotationComposer
@@ -10264,6 +10449,16 @@ class $$ActivitiesTableAnnotationComposer
 
   GeneratedColumn<String> get externalId => $composableBuilder(
     column: $table.externalId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get avgHeartRate => $composableBuilder(
+    column: $table.avgHeartRate,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get maxHeartRate => $composableBuilder(
+    column: $table.maxHeartRate,
     builder: (column) => column,
   );
 
@@ -10539,6 +10734,8 @@ class $$ActivitiesTableTableManager
                 Value<double> hideEndMeters = const Value.absent(),
                 Value<String> source = const Value.absent(),
                 Value<String?> externalId = const Value.absent(),
+                Value<int?> avgHeartRate = const Value.absent(),
+                Value<int?> maxHeartRate = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ActivitiesCompanion(
                 id: id,
@@ -10575,6 +10772,8 @@ class $$ActivitiesTableTableManager
                 hideEndMeters: hideEndMeters,
                 source: source,
                 externalId: externalId,
+                avgHeartRate: avgHeartRate,
+                maxHeartRate: maxHeartRate,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -10613,6 +10812,8 @@ class $$ActivitiesTableTableManager
                 Value<double> hideEndMeters = const Value.absent(),
                 Value<String> source = const Value.absent(),
                 Value<String?> externalId = const Value.absent(),
+                Value<int?> avgHeartRate = const Value.absent(),
+                Value<int?> maxHeartRate = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ActivitiesCompanion.insert(
                 id: id,
@@ -10649,6 +10850,8 @@ class $$ActivitiesTableTableManager
                 hideEndMeters: hideEndMeters,
                 source: source,
                 externalId: externalId,
+                avgHeartRate: avgHeartRate,
+                maxHeartRate: maxHeartRate,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -10899,6 +11102,7 @@ typedef $$GpsPointsTableCreateCompanionBuilder =
       Value<double> cumulativeMeters,
       Value<int> movingMs,
       Value<bool> isPaused,
+      Value<int?> heartRate,
     });
 typedef $$GpsPointsTableUpdateCompanionBuilder =
     GpsPointsCompanion Function({
@@ -10915,6 +11119,7 @@ typedef $$GpsPointsTableUpdateCompanionBuilder =
       Value<double> cumulativeMeters,
       Value<int> movingMs,
       Value<bool> isPaused,
+      Value<int?> heartRate,
     });
 
 final class $$GpsPointsTableReferences
@@ -11007,6 +11212,11 @@ class $$GpsPointsTableFilterComposer
 
   ColumnFilters<bool> get isPaused => $composableBuilder(
     column: $table.isPaused,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get heartRate => $composableBuilder(
+    column: $table.heartRate,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -11103,6 +11313,11 @@ class $$GpsPointsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get heartRate => $composableBuilder(
+    column: $table.heartRate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$ActivitiesTableOrderingComposer get activityId {
     final $$ActivitiesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -11174,6 +11389,9 @@ class $$GpsPointsTableAnnotationComposer
   GeneratedColumn<bool> get isPaused =>
       $composableBuilder(column: $table.isPaused, builder: (column) => column);
 
+  GeneratedColumn<int> get heartRate =>
+      $composableBuilder(column: $table.heartRate, builder: (column) => column);
+
   $$ActivitiesTableAnnotationComposer get activityId {
     final $$ActivitiesTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -11239,6 +11457,7 @@ class $$GpsPointsTableTableManager
                 Value<double> cumulativeMeters = const Value.absent(),
                 Value<int> movingMs = const Value.absent(),
                 Value<bool> isPaused = const Value.absent(),
+                Value<int?> heartRate = const Value.absent(),
               }) => GpsPointsCompanion(
                 id: id,
                 activityId: activityId,
@@ -11253,6 +11472,7 @@ class $$GpsPointsTableTableManager
                 cumulativeMeters: cumulativeMeters,
                 movingMs: movingMs,
                 isPaused: isPaused,
+                heartRate: heartRate,
               ),
           createCompanionCallback:
               ({
@@ -11269,6 +11489,7 @@ class $$GpsPointsTableTableManager
                 Value<double> cumulativeMeters = const Value.absent(),
                 Value<int> movingMs = const Value.absent(),
                 Value<bool> isPaused = const Value.absent(),
+                Value<int?> heartRate = const Value.absent(),
               }) => GpsPointsCompanion.insert(
                 id: id,
                 activityId: activityId,
@@ -11283,6 +11504,7 @@ class $$GpsPointsTableTableManager
                 cumulativeMeters: cumulativeMeters,
                 movingMs: movingMs,
                 isPaused: isPaused,
+                heartRate: heartRate,
               ),
           withReferenceMapper: (p0) => p0
               .map(

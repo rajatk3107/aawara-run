@@ -17,6 +17,7 @@ import '../../domain/models/distances.dart';
 import '../../domain/models/effort_entry.dart';
 import '../../domain/models/gps_point.dart';
 import '../../domain/models/matched_activity.dart';
+import '../../domain/engines/heart_rate.dart';
 import '../../domain/models/effort_sample.dart';
 import '../../domain/models/sport.dart';
 import '../database/app_database.dart';
@@ -48,8 +49,10 @@ class ActivityRepository {
     ActivityDetails? details,
     String source = 'recorded',
     String? externalId,
+    List<int?> heartRates = const [],
   }) async {
     details?.validate();
+    final heart = HeartStats.of(heartRates);
     await _db.transaction(() async {
       await _db
           .into(_db.activities)
@@ -88,11 +91,13 @@ class ActivityRepository {
               hideEndMeters: Value(details?.hideEndMeters ?? 0),
               source: Value(source),
               externalId: Value(externalId),
+              avgHeartRate: Value(heart?.$1),
+              maxHeartRate: Value(heart?.$2),
             ),
             mode: InsertMode.insertOrReplace,
           );
 
-      await _insertPoints(id, track);
+      await _insertPoints(id, track, heartRates: heartRates);
       await _insertSplits(id, [...kmSplits, ...mileSplits]);
       await _insertLaps(id, laps);
       await _insertLoops(id, loops);
@@ -119,7 +124,11 @@ class ActivityRepository {
     });
   }
 
-  Future<void> _insertPoints(String activityId, List<TrackPoint> track) async {
+  Future<void> _insertPoints(
+    String activityId,
+    List<TrackPoint> track, {
+    List<int?> heartRates = const [],
+  }) async {
     const batchSize = 500;
     for (var start = 0; start < track.length; start += batchSize) {
       final end = (start + batchSize).clamp(0, track.length);
@@ -140,11 +149,23 @@ class ActivityRepository {
               bearing: Value(tp.point.bearing),
               cumulativeMeters: Value(tp.cumulativeMeters),
               movingMs: Value(tp.moving.inMilliseconds),
+              heartRate: Value(i < heartRates.length ? heartRates[i] : null),
             ),
           );
         }
       });
     }
+  }
+
+  /// Heart rate per stored point, in point order (null where none).
+  Future<List<int?>> heartRatesFor(String activityId) async {
+    final rows =
+        await (_db.selectOnly(_db.gpsPoints)
+              ..addColumns([_db.gpsPoints.heartRate])
+              ..where(_db.gpsPoints.activityId.equals(activityId))
+              ..orderBy([OrderingTerm.asc(_db.gpsPoints.sequence)]))
+            .get();
+    return [for (final r in rows) r.read(_db.gpsPoints.heartRate)];
   }
 
   Future<void> _insertSplits(String activityId, List<RunSplit> splits) async {

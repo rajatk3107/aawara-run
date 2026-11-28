@@ -317,8 +317,13 @@ class ImportService {
           ? file?.description
           : description,
     );
-    final points = [...?file?.points]
-      ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
+    // Keep each point's heart rate with it through the sort.
+    final paired = [
+      for (final (i, pt) in (file?.points ?? const []).indexed)
+        (pt, i < (file?.heartRate.length ?? 0) ? file!.heartRate[i] : null),
+    ]..sort((a, b) => a.$1.timestamp.compareTo(b.$1.timestamp));
+    final points = [for (final x in paired) x.$1];
+    final heartRates = [for (final x in paired) x.$2];
     if (points.length >= 2) {
       final id = _uuid.v4();
       final builder = TrackBuilder()..restore(points);
@@ -371,6 +376,7 @@ class ImportService {
         details: details,
         source: 'imported',
         externalId: externalId,
+        heartRates: heartRates,
       );
       return (id, ActivitySpan(track.first.timestamp, total, sport));
     }

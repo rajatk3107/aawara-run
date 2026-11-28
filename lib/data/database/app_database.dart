@@ -34,7 +34,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.file(File file) : super(NativeDatabase(file));
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -120,6 +120,12 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(segmentEfforts);
         await customStatement(_segmentEffortsIndex);
         await customStatement(_activityEffortsIndex);
+      }
+      if (from < 8) {
+        // v8 keeps heart rate on points and its summary on activities.
+        await m.addColumn(gpsPoints, gpsPoints.heartRate);
+        await m.addColumn(activities, activities.avgHeartRate);
+        await m.addColumn(activities, activities.maxHeartRate);
       }
     },
     beforeOpen: (details) async {
