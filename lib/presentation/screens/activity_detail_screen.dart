@@ -177,6 +177,40 @@ class _DetailBody extends ConsumerWidget {
                 ),
               ),
 
+              if ((activity.description as String?)?.trim().isNotEmpty ??
+                  false) ...[
+                const SizedBox(height: AppSpace.sm),
+                _Description(
+                  key: const Key('activity-description'),
+                  text: (activity.description as String).trim(),
+                ),
+              ],
+              if ((activity.privateNotes as String?)?.trim().isNotEmpty ??
+                  false) ...[
+                const SizedBox(height: AppSpace.sm),
+                Row(
+                  key: const Key('activity-notes'),
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(top: 2),
+                      child: Icon(
+                        Icons.lock_outline_rounded,
+                        size: 14,
+                        color: AppColors.textTertiary,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpace.sm),
+                    Expanded(
+                      child: Text(
+                        (activity.privateNotes as String).trim(),
+                        style: AppText.caption,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+
               const SizedBox(height: AppSpace.lg),
 
               ActivityPhotoStrip(activityId: id),
@@ -1366,6 +1400,55 @@ class _ReplayPanel extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The activity's description; long ones fold to a few lines.
+class _Description extends StatefulWidget {
+  const _Description({super.key, required this.text});
+
+  final String text;
+
+  @override
+  State<_Description> createState() => _DescriptionState();
+}
+
+class _DescriptionState extends State<_Description> {
+  static const _folded = 6;
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = AppText.body.copyWith(color: AppColors.textSecondary);
+    final long =
+        '\n'.allMatches(widget.text).length >= _folded ||
+        widget.text.length > 360;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (long && !_open)
+          Text(
+            widget.text,
+            style: style,
+            maxLines: _folded,
+            overflow: TextOverflow.ellipsis,
+          )
+        else
+          SelectableText(widget.text, style: style),
+        if (long && !_open)
+          GestureDetector(
+            key: const Key('activity-description-more'),
+            onTap: () => setState(() => _open = true),
+            child: Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                'Show more',
+                style: AppText.bodyStrong.copyWith(color: AppColors.lime),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
