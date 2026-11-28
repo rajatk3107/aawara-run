@@ -3,11 +3,13 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 
 **Goal:**
+
 - **Weather:** the conditions at the start of each run, on the activity page and optionally on share cards.
 - **Weekly summary:** a Monday-morning notification with last week's totals. Off by default.
 - **Year in review:** a screen and share cards for the year.
 
 **Architecture:**
+
 - **Weather:** a pure WMO-code mapper and an `OpenMeteoWeather` client (forecast API for recent runs, archive API for older ones). Schema v10 adds an `activity_weather` table. A `WeatherRepository` fills it after save and sweeps recent misses on app start.
 - **Weekly summary:** a pure `WeeklySummary` engine. A `WeeklyNotifier` interface (flutter_local_notifications implementation) reschedules a single notification for the next Monday 08:00 whenever the data or the setting changes. The text is computed at scheduling time, so it stays right without background work.
 - **Year in review:** a pure `YearInReview` engine over facts, PR history, trophies and start points; a screen; share cards via the existing `sendCard`.
@@ -62,11 +64,13 @@
 **Files:** Create `lib/domain/models/weather.dart` (`Weather` with `summary`/`short`, `weatherLabel`), `lib/presentation/widgets/weather_icon.dart` (`weatherIcon`), `lib/data/weather/weather_client.dart` (`WeatherClient` interface, `OpenMeteoWeather(http.Client, {DateTime Function() now})`); Tests `test/domain/weather_test.dart`, `test/integration/weather_client_test.dart`.
 
 **Produces:**
+
 - `class Weather { double temperature; double feelsLike; double humidity; double windKmh; int code; }`
 - `weatherLabel(int)`, `weatherIcon(int)`
 - `Future<Weather?> at(double lat, double lon, DateTime start)`
 
 **Tests:**
+
 - code mapping;
 - forecast vs archive host by age;
 - the query parameters;
@@ -76,6 +80,7 @@
 ### Task 2: Weather storage, fill and display
 
 **Files:**
+
 - Modify `tables.dart`/`app_database.dart` (v10).
 - Create `lib/data/repositories/weather_repository.dart` (`get`, `fill(activityId)`, `sweep({limit, now})`).
 - Providers: `weatherClientProvider`, `weatherRepositoryProvider`, `activityWeatherProvider(id)`.
@@ -84,6 +89,7 @@
 - Tests: `test/integration/weather_repository_test.dart`, `migration_test.dart`, `test/widget/weather_ui_test.dart`.
 
 **Tests:**
+
 - fill stores from the start point;
 - no track → no request;
 - a failure stores nothing and a later sweep fills it;
@@ -97,6 +103,7 @@
 **Files:** Modify `share_data.dart` (`Weather? weather`), `share_data_loader.dart`, `share_card.dart` (a weather line when `showWeather`), `share_composition.dart`, `share_activity_screen.dart` (toggle `weather-toggle`, shown only when weather is known; default on); Test in `test/widget/share_activity_screen_test.dart`.
 
 **Tests:**
+
 - the toggle appears only with weather;
 - the card shows the weather line;
 - toggled off, it hides.
@@ -104,6 +111,7 @@
 ### Task 4: Weekly summary notification
 
 **Files:**
+
 - Create `lib/domain/engines/weekly_summary.dart` (`WeeklySummary.compute(facts, now) → (DateTime fireAt, String title, String body)?`).
 - Create `lib/data/device/weekly_notifier.dart` (`WeeklyNotifier { requestPermission(); schedule(at, title, body); cancel(); }`, `LocalWeeklyNotifier`).
 - Add `weeklySummaryReschedule(ref)`.
@@ -111,6 +119,7 @@
 - Tests: `test/engines/weekly_summary_test.dart`, `test/widget/weekly_summary_ui_test.dart`.
 
 **Tests:**
+
 - fire time on a Wednesday is next Monday 08:00;
 - on Monday before 08:00 it's today, after 08:00 next week;
 - the text with runs, with mixed sports and with no comparison;
@@ -126,10 +135,12 @@
 **Files:** Create `lib/domain/engines/year_in_review.dart`; Test `test/engines/year_in_review_test.dart`.
 
 **Produces:**
+
 - `YearInReview.compute({required int year, required List<ActivityFacts> facts, required List<(DateTime, String label, int seconds)> prs, required List<(DateTime, String title)> trophies, required List<(String activityId, double lat, double lon, DateTime start)> starts}) → YearStats?`
 - `YearStats` holds the totals, `bestMonth` (month, meters), `longest` (id, meters), `prs`, `trophies`, and `places` (`List<(double lat, double lon, int count, String latestActivityId)>`).
 
 **Tests:**
+
 - totals for the year only;
 - the best month;
 - the longest;
@@ -140,12 +151,14 @@
 ### Task 6: Year-in-review screen and cards
 
 **Files:**
+
 - Create `lib/presentation/screens/year_review_screen.dart` and `lib/presentation/share/year_cards.dart`.
 - Add `yearReviewProvider(year)`.
 - Modify `progress_screen.dart` (`year-review-card` from 1 Dec to 31 Jan) and `statistics_screen.dart` (`year-review-<year>` links).
 - Test `test/widget/year_review_test.dart`.
 
 **Tests:**
+
 - the card shows in December and January only (clock override);
 - the screen shows totals, the best month, the longest and places;
 - an empty year says so;

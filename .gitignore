@@ -45,6 +45,7 @@ app.*.map.json
 /android/app/release
 /research
 /export_32470729
+export_32470729.zip
 
 # local snapshots
 .backup/
