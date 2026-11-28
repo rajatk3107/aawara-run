@@ -113,4 +113,32 @@ void main() {
     expect(f.finished, isTrue);
     expect(f.remaining, closeTo(0, 5));
   });
+
+  test('a loop does not finish at the start, only at the end', () {
+    // A 250 m square, starting and ending at the same corner.
+    final square = [
+      for (var m = 0; m <= 250; m += 25) at(m.toDouble()),
+      for (var m = 25; m <= 250; m += 25) at(250, m.toDouble()),
+      for (var m = 225; m >= 0; m -= 25) at(m.toDouble(), 250),
+      for (var m = 225; m >= 0; m -= 25) at(0, m.toDouble()),
+    ];
+    final f = RouteFollower(square);
+    expect(f.length, closeTo(1000, 2));
+    final fixes = <(double, double)>[
+      for (var m = 0; m <= 250; m += 3) (m.toDouble(), 0),
+      for (var m = 0; m <= 250; m += 3) (250, m.toDouble()),
+      for (var m = 250; m >= 0; m -= 3) (m.toDouble(), 250),
+      for (var m = 250; m >= 0; m -= 3) (0, m.toDouble()),
+    ];
+    final events = <(int, RouteEvent)>[];
+    for (final (i, (n, e)) in fixes.indexed) {
+      final (lat, lon) = at(n, e);
+      for (final ev in f.update(lat, lon, t0.add(Duration(seconds: i)))) {
+        events.add((i, ev));
+      }
+      if (i == 5) expect(f.progress, lessThan(30));
+    }
+    expect(events.map((e) => e.$2.runtimeType), [RouteFinished]);
+    expect(events.single.$1, greaterThan(fixes.length - 15));
+  });
 }
