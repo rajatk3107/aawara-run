@@ -29,6 +29,8 @@ import '../data/repositories/profile_repository.dart';
 import '../data/repositories/segment_repository.dart';
 import '../data/repositories/settings_repository.dart';
 import '../data/repositories/workout_repository.dart';
+import '../data/routing/elevation_service.dart';
+import '../data/routing/road_router.dart';
 import '../data/share/share_service.dart';
 import '../data/share/video_encoder.dart';
 import '../domain/engines/progress_engine.dart';
@@ -880,3 +882,20 @@ final heartRateSensorProvider = Provider<HeartRateSensor>(
 
 /// Health Connect (write runs, read watch heart rate). Overridden in tests.
 final healthSyncProvider = Provider<HealthSync>((ref) => HealthConnectSync());
+
+/// Shared HTTP client for online helpers (routing, elevation).
+final httpClientProvider = Provider<http.Client>((ref) {
+  final client = http.Client();
+  ref.onDispose(client.close);
+  return client;
+});
+
+/// Snaps drawn routes to footpaths and roads. Overridden in tests.
+final roadRouterProvider = Provider<RoadRouter>(
+  (ref) => OsrmRouter(ref.watch(httpClientProvider)),
+);
+
+/// Ground height along routes. Overridden in tests.
+final elevationServiceProvider = Provider<ElevationService>(
+  (ref) => OpenMeteoElevation(ref.watch(httpClientProvider)),
+);
