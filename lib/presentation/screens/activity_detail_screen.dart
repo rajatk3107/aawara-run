@@ -9,6 +9,7 @@ import '../../domain/engines/replay_timeline.dart';
 import '../../domain/models/sport.dart';
 import '../../domain/models/activity.dart';
 import '../../domain/models/gps_point.dart';
+import '../widgets/segments_section.dart';
 import '../widgets/pace_zones_section.dart';
 import '../widgets/map_style_sheet.dart';
 import '../widgets/photo_grid.dart';
@@ -18,6 +19,7 @@ import '../widgets/route_map_view.dart';
 import '../widgets/results_section.dart';
 import '../widgets/same_route_section.dart';
 import '../widgets/splits_table.dart';
+import 'create_segment_screen.dart';
 import 'crop_activity_screen.dart';
 import 'save_activity_screen.dart';
 import 'share_activity_screen.dart';
@@ -206,6 +208,8 @@ class _DetailBody extends ConsumerWidget {
               ),
 
               const SizedBox(height: AppSpace.xl),
+
+              SegmentsSection(activityId: id),
 
               // Results — best efforts with ranks.
               if (bestEfforts.isNotEmpty) ...[
@@ -474,6 +478,21 @@ class _MapHeaderState extends ConsumerState<_MapHeader>
                             .setMapStyle(style);
                       }
                     },
+                  ),
+                  const SizedBox(width: AppSpace.sm),
+                ],
+                if (track.length >= 2 &&
+                    widget.sport.countsTowardRunRecords) ...[
+                  _CircleButton(
+                    key: const Key('segment-create'),
+                    icon: Icons.timeline_rounded,
+                    tooltip: 'New segment',
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            CreateSegmentScreen(activityId: widget.activityId),
+                      ),
+                    ),
                   ),
                   const SizedBox(width: AppSpace.sm),
                 ],

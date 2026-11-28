@@ -108,36 +108,41 @@ class PlanScreen extends ConsumerWidget {
                   const SizedBox(height: AppSpace.sm),
                   AppCard(
                     padding: EdgeInsets.zero,
-                    child: Column(
-                      children: [
-                        for (final d in week.days)
-                          ListTile(
-                            dense: true,
-                            leading: Icon(
-                              statusIcon(PlanStatus.of(d, facts, now: now)),
-                              color: statusColor(
-                                PlanStatus.of(d, facts, now: now),
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: Column(
+                        children: [
+                          for (final d in week.days)
+                            ListTile(
+                              dense: true,
+                              leading: Icon(
+                                statusIcon(PlanStatus.of(d, facts, now: now)),
+                                color: statusColor(
+                                  PlanStatus.of(d, facts, now: now),
+                                ),
                               ),
-                            ),
-                            title: Text(
-                              sessionText(d.session, useMiles: useMiles),
-                            ),
-                            subtitle: Text(
-                              DateFormat('EEE d MMM').format(d.date),
-                            ),
-                            trailing: d.session.kind == SessionKind.race
-                                ? null
-                                : IconButton(
-                                    key: Key(
-                                      'plan-move-${DateFormat('yyyyMMdd').format(d.date)}',
+                              title: Text(
+                                sessionText(d.session, useMiles: useMiles),
+                              ),
+                              subtitle: Text(
+                                DateFormat('EEE d MMM').format(d.date),
+                              ),
+                              trailing: d.session.kind == SessionKind.race
+                                  ? null
+                                  : IconButton(
+                                      key: Key(
+                                        'plan-move-${DateFormat('yyyyMMdd').format(d.date)}',
+                                      ),
+                                      tooltip: 'Move',
+                                      icon: const Icon(
+                                        Icons.swap_horiz_rounded,
+                                      ),
+                                      onPressed: () =>
+                                          _move(context, ref, plan, d),
                                     ),
-                                    tooltip: 'Move',
-                                    icon: const Icon(Icons.swap_horiz_rounded),
-                                    onPressed: () =>
-                                        _move(context, ref, plan, d),
-                                  ),
-                          ),
-                      ],
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: AppSpace.lg),
