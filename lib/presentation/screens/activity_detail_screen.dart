@@ -968,6 +968,16 @@ class _LoopTable extends StatelessWidget {
   }
 }
 
+/// How a workout lap went against its pace target; null without one.
+String? lapVerdict(Lap l) {
+  final fast = l.targetFast, slow = l.targetSlow;
+  final pace = l.paceSecondsPerKm;
+  if (fast == null || slow == null || pace <= 0) return null;
+  if (pace < fast) return 'Fast';
+  if (pace > slow) return 'Slow';
+  return 'On target';
+}
+
 class _LapTable extends StatelessWidget {
   const _LapTable({required this.laps, required this.useMiles});
 
@@ -976,48 +986,104 @@ class _LapTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final workout = laps.any((l) => l.label != null);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SectionHeader(title: 'Manual laps (${laps.length})'),
+        SectionHeader(
+          title: workout
+              ? 'Workout (${laps.length} steps)'
+              : 'Manual laps (${laps.length})',
+        ),
         AppCard(
           padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
           child: Column(
             children: [
               for (final l in laps)
                 Padding(
+                  key: Key('lap-${l.index}'),
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpace.lg,
                     vertical: 8,
                   ),
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      SizedBox(
-                        width: 24,
-                        child: Text(
-                          '${l.index}',
-                          style: AppText.metric(
-                            size: 14,
-                            color: AppColors.textTertiary,
+                      if (l.label != null)
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                l.label!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppText.bodyStrong.copyWith(
+                                  fontSize: 12.5,
+                                  color: l.kind == 'work'
+                                      ? AppColors.textPrimary
+                                      : AppColors.textSecondary,
+                                ),
+                              ),
+                            ),
+                            if (lapVerdict(l) case final verdict?)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: switch (verdict) {
+                                    'On target' => AppColors.lime,
+                                    'Fast' => AppColors.warning,
+                                    _ => AppColors.surfaceHigh,
+                                  },
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.pill,
+                                  ),
+                                ),
+                                child: Text(
+                                  verdict,
+                                  style: AppText.caption.copyWith(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: verdict == 'Slow'
+                                        ? AppColors.textPrimary
+                                        : AppColors.onLime,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      Row(
+                        children: [
+                          SizedBox(
+                            width: 24,
+                            child: Text(
+                              '${l.index}',
+                              style: AppText.metric(
+                                size: 14,
+                                color: AppColors.textTertiary,
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
-                      SizedBox(
-                        width: 62,
-                        child: Text(
-                          '${Fmt.distance(l.distanceMeters, useMiles: useMiles)} '
-                          '${Fmt.unitLabelLower(useMiles: useMiles)}',
-                          style: AppText.bodyStrong.copyWith(fontSize: 12),
-                        ),
-                      ),
-                      Text(
-                        Fmt.duration(l.duration),
-                        style: AppText.body.copyWith(fontSize: 12),
-                      ),
-                      const Spacer(),
-                      Text(
-                        Fmt.pace(l.paceSecondsPerKm, useMiles: useMiles),
-                        style: AppText.metric(size: 16),
+                          SizedBox(
+                            width: 62,
+                            child: Text(
+                              '${Fmt.distance(l.distanceMeters, useMiles: useMiles)} '
+                              '${Fmt.unitLabelLower(useMiles: useMiles)}',
+                              style: AppText.bodyStrong.copyWith(fontSize: 12),
+                            ),
+                          ),
+                          Text(
+                            Fmt.duration(l.duration),
+                            style: AppText.body.copyWith(fontSize: 12),
+                          ),
+                          const Spacer(),
+                          Text(
+                            Fmt.pace(l.paceSecondsPerKm, useMiles: useMiles),
+                            style: AppText.metric(size: 16),
+                          ),
+                        ],
                       ),
                     ],
                   ),
