@@ -24,6 +24,7 @@ import '../data/repositories/photo_repository.dart';
 import '../data/repositories/pr_repository.dart';
 import '../data/repositories/profile_repository.dart';
 import '../data/repositories/settings_repository.dart';
+import '../data/repositories/workout_repository.dart';
 import '../data/share/share_service.dart';
 import '../data/share/video_encoder.dart';
 import '../domain/engines/progress_engine.dart';
@@ -43,6 +44,7 @@ import '../domain/models/gps_point.dart';
 import '../domain/models/matched_activity.dart';
 import '../domain/models/share_data.dart';
 import '../domain/models/sport.dart';
+import '../domain/models/workout.dart';
 
 /// Single database instance for the app.
 final databaseProvider = Provider<AppDatabase>((ref) {
@@ -591,6 +593,7 @@ void reloadAllData(WidgetRef ref) {
     profileRepositoryProvider,
     goalRepositoryProvider,
     photoRepositoryProvider,
+    workoutRepositoryProvider,
     lastBackupProvider,
   ]) {
     ref.invalidate(p);
@@ -747,3 +750,12 @@ final activityZonesProvider = FutureProvider.family<List<Duration>?, String>((
   if (track.length < 2) return null;
   return PaceZones.timeIn(track, threshold);
 });
+
+final workoutRepositoryProvider = Provider<WorkoutRepository>(
+  (ref) => WorkoutRepository(ref.watch(databaseProvider)),
+);
+
+/// Workouts you've built (the templates are in [Workout.templates]).
+final savedWorkoutsProvider = FutureProvider<List<Workout>>(
+  (ref) => ref.watch(workoutRepositoryProvider).load(),
+);

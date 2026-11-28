@@ -13,6 +13,8 @@ import '../../domain/models/cue_steps.dart';
 import '../../domain/models/distances.dart';
 import '../../domain/models/sport.dart';
 import '../../data/maps/tile_sources.dart';
+import '../../domain/models/workout.dart';
+import '../widgets/workout_picker.dart';
 import '../widgets/common.dart';
 import '../widgets/route_map.dart';
 import '../widgets/route_map_view.dart';
@@ -48,35 +50,37 @@ class _RunScreenState extends ConsumerState<RunScreen> {
     if (!mounted) return;
     final banner = switch (event) {
       MilestoneReached(:final milestone) => _Banner(
-          title: milestone.isPersonalRecord
-              ? '${milestone.label} — NEW PR'
-              : '${milestone.label} reached',
-          subtitle: milestone.isPersonalRecord
-              ? '${Fmt.duration(milestone.moving)} · '
+        title: milestone.isPersonalRecord
+            ? '${milestone.label} — NEW PR'
+            : '${milestone.label} reached',
+        subtitle: milestone.isPersonalRecord
+            ? '${Fmt.duration(milestone.moving)} · '
                   '${Fmt.signedSeconds(milestone.deltaSeconds ?? 0)} vs best'
-              : '${Fmt.duration(milestone.moving)} · '
+            : '${Fmt.duration(milestone.moving)} · '
                   '${Fmt.pace(milestone.paceSecondsPerKm)}/km',
-          accent: milestone.isPersonalRecord,
-        ),
+        accent: milestone.isPersonalRecord,
+      ),
       LoopCompleted(:final loop) => _Banner(
-          title: 'Loop ${loop.index} complete',
-          subtitle: '${Fmt.distance(loop.distanceMeters)} km · '
-              '${Fmt.duration(loop.duration)}',
-          accent: false,
-        ),
+        title: 'Loop ${loop.index} complete',
+        subtitle:
+            '${Fmt.distance(loop.distanceMeters)} km · '
+            '${Fmt.duration(loop.duration)}',
+        accent: false,
+      ),
       LapCompleted(:final lap) => _Banner(
-          title: 'Lap ${lap.index}',
-          subtitle: '${Fmt.distance(lap.distanceMeters)} km · '
-              '${Fmt.duration(lap.duration)}',
-          accent: false,
-        ),
+        title: 'Lap ${lap.index}',
+        subtitle:
+            '${Fmt.distance(lap.distanceMeters)} km · '
+            '${Fmt.duration(lap.duration)}',
+        accent: false,
+      ),
       NewPersonalRecord(:final record) => _Banner(
-          title: '${record.label} personal record',
-          subtitle: record.improvementSeconds != null
-              ? '${Fmt.signedSeconds(-record.improvementSeconds!)} faster'
-              : 'First record',
-          accent: true,
-        ),
+        title: '${record.label} personal record',
+        subtitle: record.improvementSeconds != null
+            ? '${Fmt.signedSeconds(-record.improvementSeconds!)} faster'
+            : 'First record',
+        accent: true,
+      ),
     };
 
     setState(() => _banners.insert(0, banner));
@@ -147,6 +151,9 @@ class _IdleRunViewState extends ConsumerState<_IdleRunView> {
 
   SportType _sport = SportType.run;
 
+  /// The workout to run; null for a free run.
+  Workout? _workout;
+
   /// Cues are only heard when voice announcements are on, so the label
   /// reflects both settings.
   static String _cueLabel(RunSettings? s) {
@@ -165,7 +172,8 @@ class _IdleRunViewState extends ConsumerState<_IdleRunView> {
     }
     if (cueStepIndex(s.audioCueIntervalMeters, useMiles: s.useMiles) > 0) {
       return s.copyWith(
-          audioCueIntervalMeters: cueMeters(0.5, useMiles: s.useMiles));
+        audioCueIntervalMeters: cueMeters(0.5, useMiles: s.useMiles),
+      );
     }
     return s.copyWith(voiceAnnouncements: false, audioCueIntervalMeters: one);
   }
@@ -173,6 +181,8 @@ class _IdleRunViewState extends ConsumerState<_IdleRunView> {
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider).valueOrNull;
+    // Loaded now so the workout's pace targets are ready at Start.
+    ref.watch(fitnessSnapshotProvider);
     final autoLoop = _autoLoop(settings?.autoLoopDetection ?? true);
     final radius = settings?.loopRadiusMeters ?? 20;
 
@@ -201,9 +211,29 @@ class _IdleRunViewState extends ConsumerState<_IdleRunView> {
                   selected: true,
                   trailing: '▾',
                   onTap: () async {
-                    final s = await showSportPicker(context,
-                        selected: _sport, gpsOnly: true);
+                    final s = await showSportPicker(
+                      context,
+                      selected: _sport,
+                      gpsOnly: true,
+                    );
                     if (s != null) setState(() => _sport = s);
+                  },
+                ),
+                AppChip(
+                  key: const Key('workout-chip'),
+                  label: _workout?.name ?? 'Free run',
+                  icon: Icons.fitness_center_rounded,
+                  selected: _workout != null,
+                  trailing: '▾',
+                  onTap: () async {
+                    final pick = await showWorkoutPicker(
+                      context,
+                      ref,
+                      selected: _workout,
+                    );
+                    if (pick != null && mounted) {
+                      setState(() => _workout = pick.workout);
+                    }
                   },
                 ),
                 AppChip(
@@ -247,9 +277,7 @@ class _IdleRunViewState extends ConsumerState<_IdleRunView> {
               onChanged: (value) => setState(() => _autoLoopOverride = value),
             ),
             const Spacer(),
-            _StartButton(
-              onTap: () => _startRun(ref, autoLoop: autoLoop),
-            ),
+            _StartButton(onTap: () => _startRun(ref, autoLoop: autoLoop)),
             const SizedBox(height: AppSpace.md),
             Center(
               child: Text(
@@ -268,8 +296,20 @@ class _IdleRunViewState extends ConsumerState<_IdleRunView> {
   }
 
   Future<void> _startRun(WidgetRef ref, {required bool autoLoop}) async {
-    final outcome =
-        await startRun(ref, autoLoopDetection: autoLoop, sport: _sport);
+    final outcome = await startRun(
+      ref,
+      autoLoopDetection: autoLoop,
+      sport: _sport,
+    );
+    final workout = _workout;
+    if (outcome == StartOutcome.started && workout != null) {
+      ref
+          .read(runControllerProvider)
+          .startWorkout(
+            workout,
+            ref.read(fitnessSnapshotProvider).valueOrNull?.paces,
+          );
+    }
     if (!mounted) return;
     final message = switch (outcome) {
       StartOutcome.started || StartOutcome.alreadyRecording => null,
@@ -361,9 +401,9 @@ class _LoopModeSelector extends StatelessWidget {
           Text(
             autoLoop
                 ? 'A loop is recorded each time you return within '
-                    '${radiusMeters.round()} m of your start point.'
+                      '${radiusMeters.round()} m of your start point.'
                 : 'No automatic detection. Tap LOOP on the run screen to '
-                    'close each loop yourself.',
+                      'close each loop yourself.',
             style: AppText.caption.copyWith(fontSize: 10.5, height: 1.45),
           ),
         ],
@@ -440,10 +480,7 @@ class _InfoRow extends StatelessWidget {
         const SizedBox(width: AppSpace.md),
         Text(label, style: AppText.body.copyWith(fontSize: 13)),
         const Spacer(),
-        Text(
-          value,
-          style: AppText.bodyStrong.copyWith(fontSize: 13),
-        ),
+        Text(value, style: AppText.bodyStrong.copyWith(fontSize: 13)),
       ],
     );
   }
@@ -457,6 +494,7 @@ class _StartButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
+      key: const Key('start-button'),
       onTap: onTap,
       child: Container(
         height: 76,
@@ -482,10 +520,7 @@ class _StartButton extends StatelessWidget {
             const SizedBox(width: AppSpace.sm),
             Text(
               'START RUN',
-              style: AppText.button.copyWith(
-                fontSize: 17,
-                letterSpacing: 1.2,
-              ),
+              style: AppText.button.copyWith(fontSize: 17, letterSpacing: 1.2),
             ),
           ],
         ),
@@ -531,6 +566,12 @@ class _ActiveRunView extends ConsumerWidget {
               ),
               if (controller.sourceWarning != null)
                 _SourceWarningBanner(message: controller.sourceWarning!),
+              if (stats.workout != null)
+                _WorkoutBanner(
+                  status: stats.workout!,
+                  useMiles: useMiles,
+                  onSkip: controller.skipStep,
+                ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
                 child: Row(
@@ -555,71 +596,75 @@ class _ActiveRunView extends ConsumerWidget {
                 child: showMap
                     ? _LiveMapView(stats: stats, useMiles: useMiles)
                     : SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpace.lg,
-                  ),
-                  child: Column(
-                    children: [
-                      const SizedBox(height: AppSpace.lg),
-                      _HeroMetric(
-                        label: 'Duration',
-                        value: Fmt.duration(stats.elapsed),
-                        color: AppColors.textPrimary,
-                        size: 62,
-                      ),
-                      const SizedBox(height: AppSpace.xl),
-                      _HeroMetric(
-                        label: 'Distance',
-                        value: Fmt.distance(
-                          stats.distanceMeters,
-                          useMiles: useMiles,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpace.lg,
                         ),
-                        unit: Fmt.unitLabel(useMiles: useMiles),
-                        color: AppColors.lime,
-                        size: 82,
-                      ),
-                      const SizedBox(height: AppSpace.xl),
-                      stats.sport.showsSpeed
-                          ? _HeroMetric(
-                              label: 'Speed',
-                              value: _speed(stats, useMiles),
-                              unit: useMiles ? 'MPH' : 'KM/H',
+                        child: Column(
+                          children: [
+                            const SizedBox(height: AppSpace.lg),
+                            _HeroMetric(
+                              label: 'Duration',
+                              value: Fmt.duration(stats.elapsed),
                               color: AppColors.textPrimary,
-                              size: 54,
-                            )
-                          : _HeroMetric(
-                              label: 'Current pace',
-                              value: Fmt.pace(
-                                stats.currentPaceSecondsPerKm,
+                              size: 62,
+                            ),
+                            const SizedBox(height: AppSpace.xl),
+                            _HeroMetric(
+                              label: 'Distance',
+                              value: Fmt.distance(
+                                stats.distanceMeters,
                                 useMiles: useMiles,
                               ),
-                              unit: '/${Fmt.unitLabel(useMiles: useMiles)}',
-                              color: AppColors.textPrimary,
-                              size: 54,
+                              unit: Fmt.unitLabel(useMiles: useMiles),
+                              color: AppColors.lime,
+                              size: 82,
                             ),
-                      const SizedBox(height: AppSpace.xl),
-                      _SecondaryStats(stats: stats, useMiles: useMiles),
-                      const SizedBox(height: AppSpace.lg),
-                      _NextMilestoneCard(
-                        remaining: nextMilestone,
-                        label: stats.nextMilestoneLabel,
-                        useMiles: useMiles,
-                      ),
-                      if (comparisons.isNotEmpty) ...[
-                        const SizedBox(height: AppSpace.md),
-                        _LivePrStrip(
-                          comparisons: comparisons,
-                          useMiles: useMiles,
+                            const SizedBox(height: AppSpace.xl),
+                            stats.sport.showsSpeed
+                                ? _HeroMetric(
+                                    label: 'Speed',
+                                    value: _speed(stats, useMiles),
+                                    unit: useMiles ? 'MPH' : 'KM/H',
+                                    color: AppColors.textPrimary,
+                                    size: 54,
+                                  )
+                                : _HeroMetric(
+                                    label: 'Current pace',
+                                    value: Fmt.pace(
+                                      stats.currentPaceSecondsPerKm,
+                                      useMiles: useMiles,
+                                    ),
+                                    unit:
+                                        '/${Fmt.unitLabel(useMiles: useMiles)}',
+                                    color: AppColors.textPrimary,
+                                    size: 54,
+                                  ),
+                            const SizedBox(height: AppSpace.xl),
+                            _SecondaryStats(stats: stats, useMiles: useMiles),
+                            const SizedBox(height: AppSpace.lg),
+                            _NextMilestoneCard(
+                              remaining: nextMilestone,
+                              label: stats.nextMilestoneLabel,
+                              useMiles: useMiles,
+                            ),
+                            if (comparisons.isNotEmpty) ...[
+                              const SizedBox(height: AppSpace.md),
+                              _LivePrStrip(
+                                comparisons: comparisons,
+                                useMiles: useMiles,
+                              ),
+                            ],
+                            const SizedBox(height: AppSpace.md),
+                            _LiveSplits(
+                              controller: controller,
+                              useMiles: useMiles,
+                            ),
+                            const SizedBox(height: AppSpace.md),
+                            _RoutePreview(stats: stats),
+                            const SizedBox(height: 120),
+                          ],
                         ),
-                      ],
-                      const SizedBox(height: AppSpace.md),
-                      _LiveSplits(controller: controller, useMiles: useMiles),
-                      const SizedBox(height: AppSpace.md),
-                      _RoutePreview(stats: stats),
-                      const SizedBox(height: 120),
-                    ],
-                  ),
-                ),
+                      ),
               ),
             ],
           ),
@@ -734,8 +779,8 @@ class _TopStatusBar extends StatelessWidget {
             label: stats.isAutoPaused
                 ? 'AUTO-PAUSED'
                 : stats.isPaused
-                    ? 'STOPPED'
-                    : 'RECORDING',
+                ? 'STOPPED'
+                : 'RECORDING',
           ),
           const Spacer(),
           StatusDot(
@@ -934,10 +979,7 @@ class _SmallStat extends StatelessWidget {
             children: [
               Text(value, style: AppText.metric(size: 22)),
               if (unit != null)
-                Text(
-                  unit!,
-                  style: AppText.label.copyWith(fontSize: 9),
-                ),
+                Text(unit!, style: AppText.label.copyWith(fontSize: 9)),
             ],
           ),
         ),
@@ -983,7 +1025,10 @@ class _NextMilestoneCard extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('NEXT MILESTONE', style: AppText.label.copyWith(fontSize: 9)),
+              Text(
+                'NEXT MILESTONE',
+                style: AppText.label.copyWith(fontSize: 9),
+              ),
               const SizedBox(height: 2),
               Text(
                 '$label · ${Fmt.distance(remaining, useMiles: useMiles, decimals: 2)} '
@@ -1274,7 +1319,8 @@ class _BottomControls extends StatelessWidget {
     controller.prepareToFinish();
     Navigator.of(context).push(
       MaterialPageRoute(
-          builder: (_) => const SaveActivityScreen.newRecording()),
+        builder: (_) => const SaveActivityScreen.newRecording(),
+      ),
     );
   }
 }
@@ -1365,7 +1411,9 @@ class _LiveMapView extends ConsumerWidget {
             bottom: 104,
             child: AppCard(
               padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpace.lg, vertical: AppSpace.md),
+                horizontal: AppSpace.lg,
+                vertical: AppSpace.md,
+              ),
               child: Row(
                 children: [
                   Expanded(
@@ -1380,16 +1428,20 @@ class _LiveMapView extends ConsumerWidget {
                       label: stats.sport.showsSpeed ? 'Speed' : 'Pace',
                       value: stats.sport.showsSpeed
                           ? _speed(stats, useMiles)
-                          : Fmt.pace(stats.avgPaceSecondsPerKm,
-                              useMiles: useMiles),
+                          : Fmt.pace(
+                              stats.avgPaceSecondsPerKm,
+                              useMiles: useMiles,
+                            ),
                       valueSize: 26,
                     ),
                   ),
                   Expanded(
                     child: MetricBlock(
                       label: 'Distance',
-                      value: Fmt.distance(stats.distanceMeters,
-                          useMiles: useMiles),
+                      value: Fmt.distance(
+                        stats.distanceMeters,
+                        useMiles: useMiles,
+                      ),
                       unit: Fmt.unitLabel(useMiles: useMiles),
                       valueSize: 26,
                     ),
@@ -1446,18 +1498,14 @@ class _ControlButton extends StatelessWidget {
               Icon(
                 icon,
                 size: 15,
-                color: primary
-                    ? AppColors.onLime
-                    : AppColors.textSecondary,
+                color: primary ? AppColors.onLime : AppColors.textSecondary,
               ),
               const SizedBox(width: 5),
               Text(
                 label,
                 style: AppText.label.copyWith(
                   fontSize: 9.5,
-                  color: primary
-                      ? AppColors.onLime
-                      : AppColors.textSecondary,
+                  color: primary ? AppColors.onLime : AppColors.textSecondary,
                 ),
               ),
             ],
@@ -1481,7 +1529,10 @@ class _EventBanner extends StatelessWidget {
       curve: Curves.easeOutCubic,
       builder: (context, t, child) => Opacity(
         opacity: t,
-        child: Transform.translate(offset: Offset(0, -12 * (1 - t)), child: child),
+        child: Transform.translate(
+          offset: Offset(0, -12 * (1 - t)),
+          child: child,
+        ),
       ),
       child: Container(
         padding: const EdgeInsets.symmetric(
@@ -1536,6 +1587,106 @@ class _EventBanner extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The current workout step: what it is, what's left, and the target.
+class _WorkoutBanner extends StatelessWidget {
+  const _WorkoutBanner({
+    required this.status,
+    required this.useMiles,
+    required this.onSkip,
+  });
+
+  final WorkoutStatus status;
+  final bool useMiles;
+  final VoidCallback onSkip;
+
+  @override
+  Widget build(BuildContext context) {
+    final unit = Fmt.unitLabelLower(useMiles: useMiles);
+    final target = status.target;
+    final left = status.isDistance
+        ? (status.remainingMeters >= 1000
+              ? '${Fmt.distance(status.remainingMeters, useMiles: useMiles)} $unit'
+              : '${status.remainingMeters.round()} m')
+        : Fmt.duration(status.remainingTime);
+    return Container(
+      key: const Key('workout-banner'),
+      margin: const EdgeInsets.fromLTRB(
+        AppSpace.lg,
+        0,
+        AppSpace.lg,
+        AppSpace.sm,
+      ),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.lg,
+        AppSpace.md,
+        AppSpace.sm,
+        AppSpace.md,
+      ),
+      decoration: BoxDecoration(
+        color: status.kind == 'work'
+            ? AppColors.lime.withValues(alpha: 0.12)
+            : AppColors.surfaceRaised,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(
+          color: status.kind == 'work' ? AppColors.lime : AppColors.hairline,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${status.name} · step ${status.step} of ${status.steps}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.caption.copyWith(fontSize: 11),
+                    ),
+                    Text(
+                      status.done ? 'Workout complete' : status.label,
+                      style: AppText.title.copyWith(fontSize: 22),
+                    ),
+                  ],
+                ),
+              ),
+              if (!status.done) ...[
+                Text(left, style: AppText.metric(size: 28)),
+                TextButton(
+                  key: const Key('workout-skip'),
+                  onPressed: onSkip,
+                  child: const Text('Skip'),
+                ),
+              ],
+            ],
+          ),
+          if (!status.done) ...[
+            if (target != null)
+              Text(
+                'Target ${Fmt.pace(target.$1, useMiles: useMiles)}–'
+                '${Fmt.pace(target.$2, useMiles: useMiles)} /$unit',
+                style: AppText.caption,
+              ),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              child: LinearProgressIndicator(
+                value: status.progress,
+                minHeight: 5,
+                color: AppColors.lime,
+                backgroundColor: AppColors.surfaceHigh,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
