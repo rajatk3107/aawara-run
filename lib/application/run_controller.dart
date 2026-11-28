@@ -103,6 +103,7 @@ class RunSettings {
     this.restingHeartRate,
     this.hrSensorId,
     this.hrSensorName,
+    this.healthConnectWrite = false,
   });
 
   final bool useMiles;
@@ -145,6 +146,9 @@ class RunSettings {
   final String? hrSensorId;
   final String? hrSensorName;
 
+  /// Send each saved run to Health Connect.
+  final bool healthConnectWrite;
+
   RunSettings copyWith({
     bool? useMiles,
     bool? autoLoopDetection,
@@ -166,6 +170,7 @@ class RunSettings {
     String? hrSensorId,
     String? hrSensorName,
     bool forgetSensor = false,
+    bool? healthConnectWrite,
   }) {
     return RunSettings(
       useMiles: useMiles ?? this.useMiles,
@@ -190,6 +195,7 @@ class RunSettings {
       restingHeartRate: restingHeartRate ?? this.restingHeartRate,
       hrSensorId: forgetSensor ? null : hrSensorId ?? this.hrSensorId,
       hrSensorName: forgetSensor ? null : hrSensorName ?? this.hrSensorName,
+      healthConnectWrite: healthConnectWrite ?? this.healthConnectWrite,
     );
   }
 }

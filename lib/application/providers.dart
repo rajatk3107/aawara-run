@@ -11,6 +11,7 @@ import '../application/share_data_loader.dart';
 import '../data/backup/backup_service.dart';
 import '../data/backup/document_picker.dart';
 import '../data/database/app_database.dart';
+import '../data/device/health_sync.dart';
 import '../data/device/heart_rate_sensor.dart';
 import '../data/device/incoming_files.dart';
 import '../data/device/screen_awake.dart';
@@ -876,3 +877,6 @@ final activityHeartProvider = FutureProvider.family<ActivityHeart?, String>((
 final heartRateSensorProvider = Provider<HeartRateSensor>(
   (ref) => AndroidHeartRateSensor(),
 );
+
+/// Health Connect (write runs, read watch heart rate). Overridden in tests.
+final healthSyncProvider = Provider<HealthSync>((ref) => HealthConnectSync());

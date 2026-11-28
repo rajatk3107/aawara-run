@@ -166,6 +166,32 @@ class ActivityRepository {
     return row.read(max);
   }
 
+  /// Replaces the heart rate on an activity's points (in point order) and
+  /// its average and max.
+  Future<void> setHeartRates(String activityId, List<int?> hr) async {
+    final stats = HeartStats.of(hr);
+    await _db.transaction(() async {
+      await _db.batch((batch) {
+        for (var i = 0; i < hr.length; i++) {
+          batch.update(
+            _db.gpsPoints,
+            GpsPointsCompanion(heartRate: Value(hr[i])),
+            where: (t) =>
+                t.activityId.equals(activityId) & t.sequence.equals(i),
+          );
+        }
+      });
+      await (_db.update(
+        _db.activities,
+      )..where((a) => a.id.equals(activityId))).write(
+        ActivitiesCompanion(
+          avgHeartRate: Value(stats?.$1),
+          maxHeartRate: Value(stats?.$2),
+        ),
+      );
+    });
+  }
+
   /// Heart rate per stored point, in point order (null where none).
   Future<List<int?>> heartRatesFor(String activityId) async {
     final rows =
@@ -301,6 +327,12 @@ class ActivityRepository {
       );
     }
     final kept = all.sublist(startIndex, endIndex + 1);
+    final allHr = await heartRatesFor(id);
+    final keptHr = [
+      for (var i = startIndex; i <= endIndex; i++)
+        i < allHr.length ? allHr[i] : null,
+    ];
+    final hrStats = HeartStats.of(keptHr);
     final first = kept.first;
     final rebased = [
       for (final p in kept)
@@ -342,7 +374,7 @@ class ActivityRepository {
       await (_db.delete(
         _db.gpsPoints,
       )..where((t) => t.activityId.equals(id))).go();
-      await _insertPoints(id, rebased);
+      await _insertPoints(id, rebased, heartRates: keptHr);
       await (_db.delete(
         _db.splits,
       )..where((t) => t.activityId.equals(id))).go();
@@ -383,6 +415,8 @@ class ActivityRepository {
         ActivitiesCompanion(
           startedAt: Value(startAt),
           endedAt: Value(endAt),
+          avgHeartRate: Value(hrStats?.$1),
+          maxHeartRate: Value(hrStats?.$2),
           distanceMeters: Value(distance),
           elapsedMs: Value(elapsed.inMilliseconds),
           movingMs: Value(moving.inMilliseconds),

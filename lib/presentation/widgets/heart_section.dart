@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../application/providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
+import '../../data/device/health_sync.dart';
 import '../../domain/engines/heart_rate.dart';
 import 'activity_charts.dart';
+import 'common.dart';
 
 const _heartColor = Color(0xFFE5534B);
 
@@ -25,8 +27,19 @@ class HeartSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final heart = ref.watch(activityHeartProvider(activityId)).valueOrNull;
-    if (heart == null) return const SizedBox.shrink();
+    final heartAsync = ref.watch(activityHeartProvider(activityId));
+    final heart = heartAsync.valueOrNull;
+    if (heart == null) {
+      final hasTrack =
+          ref
+              .watch(activityTrackProvider(activityId))
+              .valueOrNull
+              ?.isNotEmpty ??
+          false;
+      return heartAsync.hasValue && hasTrack
+          ? _HealthFillButton(activityId: activityId)
+          : const SizedBox.shrink();
+    }
     final total = heart.zones.fold<int>(0, (s, d) => s + d.inMilliseconds);
     Widget stat(String label, String value, String unit, {Key? key}) =>
         Expanded(
@@ -140,6 +153,53 @@ class HeartSection extends ConsumerWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// Offered on activities with a track but no heart rate: reads the heart
+/// rate a watch or band saved to Health Connect for that time.
+class _HealthFillButton extends ConsumerStatefulWidget {
+  const _HealthFillButton({required this.activityId});
+
+  final String activityId;
+
+  @override
+  ConsumerState<_HealthFillButton> createState() => _HealthFillButtonState();
+}
+
+class _HealthFillButtonState extends ConsumerState<_HealthFillButton> {
+  bool _busy = false;
+
+  Future<void> _fill() async {
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final message = await fillHeartRateFromHealth(
+      ref.read(healthSyncProvider),
+      ref.read(activityRepositoryProvider),
+      widget.activityId,
+    );
+    if (!mounted) return;
+    setState(() => _busy = false);
+    ref.invalidate(activityHeartProvider(widget.activityId));
+    ref.invalidate(heartProfileProvider);
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpace.xl),
+      child: GhostButton(
+        key: const Key('hc-fill-hr'),
+        label: _busy
+            ? 'Looking in Health Connect…'
+            : 'Get heart rate from Health Connect',
+        icon: Icons.favorite_border_rounded,
+        color: _heartColor,
+        height: 46,
+        onPressed: _busy ? null : _fill,
       ),
     );
   }

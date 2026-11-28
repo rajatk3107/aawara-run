@@ -263,6 +263,39 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                     ),
                   ),
+                  const _Divider(),
+                  _SwitchRow(
+                    key: const Key('setting-hc-write'),
+                    label: 'Send runs to Health Connect',
+                    subtitle:
+                        'Saved activities appear in Samsung Health, Google Fit and others',
+                    value: settings.healthConnectWrite,
+                    onChanged: (on) async {
+                      if (!on) {
+                        await notifier.mutate(
+                          (s) => s.copyWith(healthConnectWrite: false),
+                        );
+                        return;
+                      }
+                      final messenger = ScaffoldMessenger.of(context);
+                      final ok = await ref
+                          .read(healthSyncProvider)
+                          .requestAccess();
+                      if (ok) {
+                        await notifier.mutate(
+                          (s) => s.copyWith(healthConnectWrite: true),
+                        );
+                      } else {
+                        messenger.showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              "Health Connect access wasn't given, so runs stay in Aawara only",
+                            ),
+                          ),
+                        );
+                      }
+                    },
+                  ),
                 ],
               ),
             ),

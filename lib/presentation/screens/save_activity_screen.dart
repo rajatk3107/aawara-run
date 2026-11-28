@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../data/device/health_sync.dart';
 import '../../domain/models/activity_photo.dart';
 import '../../domain/models/activity_details.dart';
 import '../../domain/models/activity_naming.dart';
@@ -152,7 +155,18 @@ class _SaveActivityScreenState extends ConsumerState<SaveActivityScreen> {
     final savedId = await ref
         .read(runControllerProvider)
         .finish(details: _details, weightKg: weight);
-    if (savedId != null) await _applyPhotos(savedId);
+    if (savedId != null) {
+      await _applyPhotos(savedId);
+      if (ref.read(settingsProvider).valueOrNull?.healthConnectWrite ?? false) {
+        unawaited(
+          sendActivityToHealth(
+            ref.read(healthSyncProvider),
+            ref.read(activityRepositoryProvider),
+            savedId,
+          ),
+        );
+      }
+    }
     if (!mounted) return;
     _leaving = true;
     if (savedId == null) {

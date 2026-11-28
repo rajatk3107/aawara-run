@@ -6,7 +6,8 @@ plugins {
 
 android {
     namespace = "com.aawara.aawara_run"
-    compileSdk = flutter.compileSdkVersion
+    // The health plugin (Health Connect client) compiles against API 37.
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -21,7 +22,8 @@ android {
         applicationId = "com.aawara.aawara_run"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        // Health Connect (the health plugin) needs Android 8.0+.
+        minSdk = maxOf(flutter.minSdkVersion, 26)
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName

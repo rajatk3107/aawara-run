@@ -80,4 +80,27 @@ void main() {
     expect((await activities.heartRatesFor(id)).whereType<int>(), isEmpty);
     expect((await activities.activityById(id))!.avgHeartRate, isNull);
   });
+
+  test('cropping keeps the heart rate of the points that stay', () async {
+    final pts = sim.straight(meters: 1000, paceSecondsPerKm: 330);
+    final gpx =
+        '<gpx><trk><trkseg>${pts.map((p) => '<trkpt lat="${p.lat}" lon="${p.lon}"><time>${p.timestamp.toUtc().toIso8601String()}</time></trkpt>').join()}</trkseg></trk></gpx>';
+    final file = File(p.join(root.path, 'c.gpx'))..writeAsStringSync(gpx);
+    final id = (await ImportService(
+      activities: activities,
+      photos: PhotoRepository(db, docsDir: () async => root),
+      tempDir: () async => root,
+    ).importFile(file.path))!;
+    final n = (await activities.heartRatesFor(id)).length;
+    final hr = [for (var i = 0; i < n; i++) 100 + i % 50];
+    await activities.setHeartRates(id, hr);
+
+    await activities.cropActivity(id, startIndex: 10, endIndex: n - 11);
+
+    final kept = hr.sublist(10, n - 10);
+    expect(await activities.heartRatesFor(id), kept);
+    final row = (await activities.activityById(id))!;
+    expect(row.maxHeartRate, kept.reduce((a, b) => a > b ? a : b));
+    expect(row.avgHeartRate, isNotNull);
+  });
 }
