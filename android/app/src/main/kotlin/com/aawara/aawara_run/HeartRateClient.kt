@@ -46,6 +46,15 @@ class HeartRateClient(private val activity: Activity) : EventChannel.StreamHandl
     private var gatt: BluetoothGatt? = null
     private var wantedId: String? = null
     private var scanning = false
+
+    // Devices seen in scans: they carry the address type (WHOOP uses a
+    // random address, which a bare getRemoteDevice(address) can't reach).
+    private val seen = HashMap<String, BluetoothDevice>()
+    private var finding = false
+    private var connected = false
+    private var failures = 0
+    private val retry = Runnable { connect() }
+    private val findTimeout = Runnable { onFindTimeout() }
     private var pendingPermission: MethodChannel.Result? = null
 
     private val adapter: BluetoothAdapter?
@@ -97,12 +106,16 @@ class HeartRateClient(private val activity: Activity) : EventChannel.StreamHandl
             }
             "disconnect" -> {
                 wantedId = null
+                main.removeCallbacks(retry)
+                stopFind()
                 try {
                     gatt?.disconnect()
                     gatt?.close()
                 } catch (_: Exception) {
                 }
                 gatt = null
+                connected = false
+                failures = 0
                 result.success(null)
             }
             else -> result.notImplemented()
@@ -119,6 +132,7 @@ class HeartRateClient(private val activity: Activity) : EventChannel.StreamHandl
 
     private val scanCallback = object : ScanCallback() {
         override fun onScanResult(callbackType: Int, result: ScanResult) {
+            seen[result.device.address] = result.device
             emit(
                 mapOf(
                     "type" to "device",
@@ -151,28 +165,108 @@ class HeartRateClient(private val activity: Activity) : EventChannel.StreamHandl
         }
     }
 
+    /** Finds the wanted sensor with a short scan, then connects to it. */
     private fun connect() {
+        if (wantedId == null || !granted() || connected) return
+        main.removeCallbacks(retry)
+        startFind()
+    }
+
+    private val findCallback = object : ScanCallback() {
+        override fun onScanResult(callbackType: Int, result: ScanResult) {
+            seen[result.device.address] = result.device
+            if (result.device.address == wantedId && !connected) {
+                main.post {
+                    stopFind()
+                    connectTo(result.device, auto = false)
+                }
+            }
+        }
+    }
+
+    private fun startFind() {
+        if (finding) return
+        val scanner = adapter?.bluetoothLeScanner ?: return
+        val filter = ScanFilter.Builder().setServiceUuid(ParcelUuid(HR_SERVICE)).build()
+        val settings = ScanSettings.Builder()
+            .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+            .build()
+        try {
+            scanner.startScan(listOf(filter), settings, findCallback)
+            finding = true
+        } catch (_: Exception) {
+            return
+        }
+        main.removeCallbacks(findTimeout)
+        main.postDelayed(findTimeout, 15_000)
+    }
+
+    private fun stopFind() {
+        main.removeCallbacks(findTimeout)
+        if (!finding) return
+        finding = false
+        try {
+            adapter?.bluetoothLeScanner?.stopScan(findCallback)
+        } catch (_: Exception) {
+        }
+    }
+
+    /**
+     * Not advertising right now (or already linked to another app on this
+     * phone, like WHOOP's own): let Android connect whenever it can, and
+     * look again later.
+     */
+    private fun onFindTimeout() {
+        stopFind()
         val id = wantedId ?: return
-        if (!granted()) return
-        val device = try {
+        if (connected) return
+        val device = seen[id] ?: try {
             adapter?.getRemoteDevice(id)
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             null
         } ?: return
+        connectTo(device, auto = true)
+        scheduleRetry()
+    }
+
+    private fun connectTo(device: BluetoothDevice, auto: Boolean) {
         try {
             gatt?.close()
         } catch (_: Exception) {
         }
-        gatt = device.connectGatt(activity, false, callback, BluetoothDevice.TRANSPORT_LE)
+        gatt = device.connectGatt(activity, auto, callback, BluetoothDevice.TRANSPORT_LE)
+    }
+
+    /** Backs off (1 s … 30 s) so failed attempts never trip Android's scan
+     *  throttle (5 scans in 30 s). */
+    private fun scheduleRetry() {
+        if (wantedId == null) return
+        val delays = longArrayOf(1, 2, 4, 8, 15, 30)
+        val wait = delays[minOf(failures, delays.size - 1)] * 1000
+        failures++
+        main.removeCallbacks(retry)
+        main.postDelayed(retry, wait)
     }
 
     private val callback = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
-            if (newState == BluetoothProfile.STATE_CONNECTED) {
-                g.discoverServices()
-            } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
-                emit(mapOf("type" to "disconnected"))
-                if (wantedId != null) main.postDelayed({ connect() }, 3000)
+            main.post {
+                if (newState == BluetoothProfile.STATE_CONNECTED) {
+                    connected = true
+                    failures = 0
+                    main.removeCallbacks(retry)
+                    stopFind()
+                    g.discoverServices()
+                } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+                    connected = false
+                    emit(mapOf("type" to "disconnected"))
+                    try {
+                        g.close()
+                    } catch (_: Exception) {
+                    }
+                    if (gatt === g) gatt = null
+                    scheduleRetry()
+                }
             }
         }
 
