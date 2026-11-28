@@ -19,7 +19,7 @@ void main() {
     );
 
     final db = AppDatabase.forTesting(schema.newConnection());
-    await verifier.migrateAndValidate(db, 3);
+    await verifier.migrateAndValidate(db, db.schemaVersion);
 
     final row = await (db.select(
       db.activities,
@@ -62,7 +62,7 @@ void main() {
       "VALUES ('a1', 'Morning Run', 1767254400, 5030.0)",
     );
     final db = AppDatabase.forTesting(schema.newConnection());
-    await verifier.migrateAndValidate(db, 4);
+    await verifier.migrateAndValidate(db, db.schemaVersion);
     expect((await db.select(db.activities).get()).single.id, 'a1');
     await db
         .into(db.activityPhotos)
@@ -75,6 +75,20 @@ void main() {
           ),
         );
     expect(await db.select(db.activityPhotos).get(), hasLength(1));
+    await db.close();
+  });
+
+  test('v4 to v5 marks existing activities as recorded', () async {
+    final schema = await verifier.schemaAt(4);
+    schema.rawDatabase.execute(
+      "INSERT INTO activities (id, name, started_at, distance_meters) "
+      "VALUES ('a1', 'Morning Run', 1767254400, 5030.0)",
+    );
+    final db = AppDatabase.forTesting(schema.newConnection());
+    await verifier.migrateAndValidate(db, 5);
+    final row = (await db.select(db.activities).get()).single;
+    expect(row.source, 'recorded');
+    expect(row.externalId, isNull);
     await db.close();
   });
 }

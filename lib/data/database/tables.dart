@@ -71,6 +71,13 @@ class Activities extends Table {
   RealColumn get hideStartMeters => real().withDefault(const Constant(0))();
   RealColumn get hideEndMeters => real().withDefault(const Constant(0))();
 
+  /// Where the activity came from: 'recorded' (this app) or 'imported'.
+  TextColumn get source => text().withDefault(const Constant('recorded'))();
+
+  /// The id in the file or archive it was imported from, e.g.
+  /// `strava:1234`, so importing again skips it.
+  TextColumn get externalId => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }

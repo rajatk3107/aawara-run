@@ -32,7 +32,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.file(File file) : super(NativeDatabase(file));
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -63,6 +63,7 @@ class AppDatabase extends _$AppDatabase {
         'ON best_efforts(activity_id)',
       );
       await customStatement(_photosIndex);
+      await customStatement(_externalIndex);
     },
     onUpgrade: (m, from, to) async {
       if (from < 2) {
@@ -96,6 +97,12 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(activityPhotos);
         await customStatement(_photosIndex);
       }
+      if (from < 5) {
+        // v5 records where an activity came from, for imports.
+        await m.addColumn(activities, activities.source);
+        await m.addColumn(activities, activities.externalId);
+        await customStatement(_externalIndex);
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
@@ -106,6 +113,9 @@ class AppDatabase extends _$AppDatabase {
 const _photosIndex =
     'CREATE INDEX IF NOT EXISTS idx_photos_activity '
     'ON activity_photos(activity_id, sort_order)';
+
+const _externalIndex = 'CREATE INDEX IF NOT EXISTS idx_activities_external '
+    'ON activities(external_id)';
 
 QueryExecutor _openConnection() {
   return driftDatabase(

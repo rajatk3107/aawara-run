@@ -377,6 +377,27 @@ class $ActivitiesTable extends Activities
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+    'source',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('recorded'),
+  );
+  static const VerificationMeta _externalIdMeta = const VerificationMeta(
+    'externalId',
+  );
+  @override
+  late final GeneratedColumn<String> externalId = GeneratedColumn<String>(
+    'external_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -411,6 +432,8 @@ class $ActivitiesTable extends Activities
     isManual,
     hideStartMeters,
     hideEndMeters,
+    source,
+    externalId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -668,6 +691,18 @@ class $ActivitiesTable extends Activities
         ),
       );
     }
+    if (data.containsKey('source')) {
+      context.handle(
+        _sourceMeta,
+        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
+      );
+    }
+    if (data.containsKey('external_id')) {
+      context.handle(
+        _externalIdMeta,
+        externalId.isAcceptableOrUnknown(data['external_id']!, _externalIdMeta),
+      );
+    }
     return context;
   }
 
@@ -805,6 +840,14 @@ class $ActivitiesTable extends Activities
         DriftSqlType.double,
         data['${effectivePrefix}hide_end_meters'],
       )!,
+      source: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source'],
+      )!,
+      externalId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}external_id'],
+      ),
     );
   }
 
@@ -877,6 +920,13 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
   /// Metres trimmed from the start/end of the route on share images.
   final double hideStartMeters;
   final double hideEndMeters;
+
+  /// Where the activity came from: 'recorded' (this app) or 'imported'.
+  final String source;
+
+  /// The id in the file or archive it was imported from, e.g.
+  /// `strava:1234`, so importing again skips it.
+  final String? externalId;
   const ActivityRow({
     required this.id,
     required this.name,
@@ -910,6 +960,8 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
     required this.isManual,
     required this.hideStartMeters,
     required this.hideEndMeters,
+    required this.source,
+    this.externalId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -962,6 +1014,10 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
     map['is_manual'] = Variable<bool>(isManual);
     map['hide_start_meters'] = Variable<double>(hideStartMeters);
     map['hide_end_meters'] = Variable<double>(hideEndMeters);
+    map['source'] = Variable<String>(source);
+    if (!nullToAbsent || externalId != null) {
+      map['external_id'] = Variable<String>(externalId);
+    }
     return map;
   }
 
@@ -1011,6 +1067,10 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
       isManual: Value(isManual),
       hideStartMeters: Value(hideStartMeters),
       hideEndMeters: Value(hideEndMeters),
+      source: Value(source),
+      externalId: externalId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(externalId),
     );
   }
 
@@ -1058,6 +1118,8 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
       isManual: serializer.fromJson<bool>(json['isManual']),
       hideStartMeters: serializer.fromJson<double>(json['hideStartMeters']),
       hideEndMeters: serializer.fromJson<double>(json['hideEndMeters']),
+      source: serializer.fromJson<String>(json['source']),
+      externalId: serializer.fromJson<String?>(json['externalId']),
     );
   }
   @override
@@ -1098,6 +1160,8 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
       'isManual': serializer.toJson<bool>(isManual),
       'hideStartMeters': serializer.toJson<double>(hideStartMeters),
       'hideEndMeters': serializer.toJson<double>(hideEndMeters),
+      'source': serializer.toJson<String>(source),
+      'externalId': serializer.toJson<String?>(externalId),
     };
   }
 
@@ -1134,6 +1198,8 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
     bool? isManual,
     double? hideStartMeters,
     double? hideEndMeters,
+    String? source,
+    Value<String?> externalId = const Value.absent(),
   }) => ActivityRow(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -1170,6 +1236,8 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
     isManual: isManual ?? this.isManual,
     hideStartMeters: hideStartMeters ?? this.hideStartMeters,
     hideEndMeters: hideEndMeters ?? this.hideEndMeters,
+    source: source ?? this.source,
+    externalId: externalId.present ? externalId.value : this.externalId,
   );
   ActivityRow copyWithCompanion(ActivitiesCompanion data) {
     return ActivityRow(
@@ -1243,6 +1311,10 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
       hideEndMeters: data.hideEndMeters.present
           ? data.hideEndMeters.value
           : this.hideEndMeters,
+      source: data.source.present ? data.source.value : this.source,
+      externalId: data.externalId.present
+          ? data.externalId.value
+          : this.externalId,
     );
   }
 
@@ -1280,7 +1352,9 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
           ..write('gearId: $gearId, ')
           ..write('isManual: $isManual, ')
           ..write('hideStartMeters: $hideStartMeters, ')
-          ..write('hideEndMeters: $hideEndMeters')
+          ..write('hideEndMeters: $hideEndMeters, ')
+          ..write('source: $source, ')
+          ..write('externalId: $externalId')
           ..write(')'))
         .toString();
   }
@@ -1319,6 +1393,8 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
     isManual,
     hideStartMeters,
     hideEndMeters,
+    source,
+    externalId,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -1355,7 +1431,9 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
           other.gearId == this.gearId &&
           other.isManual == this.isManual &&
           other.hideStartMeters == this.hideStartMeters &&
-          other.hideEndMeters == this.hideEndMeters);
+          other.hideEndMeters == this.hideEndMeters &&
+          other.source == this.source &&
+          other.externalId == this.externalId);
 }
 
 class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
@@ -1391,6 +1469,8 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
   final Value<bool> isManual;
   final Value<double> hideStartMeters;
   final Value<double> hideEndMeters;
+  final Value<String> source;
+  final Value<String?> externalId;
   final Value<int> rowid;
   const ActivitiesCompanion({
     this.id = const Value.absent(),
@@ -1425,6 +1505,8 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
     this.isManual = const Value.absent(),
     this.hideStartMeters = const Value.absent(),
     this.hideEndMeters = const Value.absent(),
+    this.source = const Value.absent(),
+    this.externalId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ActivitiesCompanion.insert({
@@ -1460,6 +1542,8 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
     this.isManual = const Value.absent(),
     this.hideStartMeters = const Value.absent(),
     this.hideEndMeters = const Value.absent(),
+    this.source = const Value.absent(),
+    this.externalId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        startedAt = Value(startedAt);
@@ -1496,6 +1580,8 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
     Expression<bool>? isManual,
     Expression<double>? hideStartMeters,
     Expression<double>? hideEndMeters,
+    Expression<String>? source,
+    Expression<String>? externalId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1534,6 +1620,8 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
       if (isManual != null) 'is_manual': isManual,
       if (hideStartMeters != null) 'hide_start_meters': hideStartMeters,
       if (hideEndMeters != null) 'hide_end_meters': hideEndMeters,
+      if (source != null) 'source': source,
+      if (externalId != null) 'external_id': externalId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1571,6 +1659,8 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
     Value<bool>? isManual,
     Value<double>? hideStartMeters,
     Value<double>? hideEndMeters,
+    Value<String>? source,
+    Value<String?>? externalId,
     Value<int>? rowid,
   }) {
     return ActivitiesCompanion(
@@ -1607,6 +1697,8 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
       isManual: isManual ?? this.isManual,
       hideStartMeters: hideStartMeters ?? this.hideStartMeters,
       hideEndMeters: hideEndMeters ?? this.hideEndMeters,
+      source: source ?? this.source,
+      externalId: externalId ?? this.externalId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1716,6 +1808,12 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
     if (hideEndMeters.present) {
       map['hide_end_meters'] = Variable<double>(hideEndMeters.value);
     }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (externalId.present) {
+      map['external_id'] = Variable<String>(externalId.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1757,6 +1855,8 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
           ..write('isManual: $isManual, ')
           ..write('hideStartMeters: $hideStartMeters, ')
           ..write('hideEndMeters: $hideEndMeters, ')
+          ..write('source: $source, ')
+          ..write('externalId: $externalId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -8204,6 +8304,8 @@ typedef $$ActivitiesTableCreateCompanionBuilder =
       Value<bool> isManual,
       Value<double> hideStartMeters,
       Value<double> hideEndMeters,
+      Value<String> source,
+      Value<String?> externalId,
       Value<int> rowid,
     });
 typedef $$ActivitiesTableUpdateCompanionBuilder =
@@ -8240,6 +8342,8 @@ typedef $$ActivitiesTableUpdateCompanionBuilder =
       Value<bool> isManual,
       Value<double> hideStartMeters,
       Value<double> hideEndMeters,
+      Value<String> source,
+      Value<String?> externalId,
       Value<int> rowid,
     });
 
@@ -8549,6 +8653,16 @@ class $$ActivitiesTableFilterComposer
 
   ColumnFilters<double> get hideEndMeters => $composableBuilder(
     column: $table.hideEndMeters,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get externalId => $composableBuilder(
+    column: $table.externalId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -8896,6 +9010,16 @@ class $$ActivitiesTableOrderingComposer
     column: $table.hideEndMeters,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get externalId => $composableBuilder(
+    column: $table.externalId,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ActivitiesTableAnnotationComposer
@@ -9038,6 +9162,14 @@ class $$ActivitiesTableAnnotationComposer
 
   GeneratedColumn<double> get hideEndMeters => $composableBuilder(
     column: $table.hideEndMeters,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<String> get externalId => $composableBuilder(
+    column: $table.externalId,
     builder: (column) => column,
   );
 
@@ -9285,6 +9417,8 @@ class $$ActivitiesTableTableManager
                 Value<bool> isManual = const Value.absent(),
                 Value<double> hideStartMeters = const Value.absent(),
                 Value<double> hideEndMeters = const Value.absent(),
+                Value<String> source = const Value.absent(),
+                Value<String?> externalId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ActivitiesCompanion(
                 id: id,
@@ -9319,6 +9453,8 @@ class $$ActivitiesTableTableManager
                 isManual: isManual,
                 hideStartMeters: hideStartMeters,
                 hideEndMeters: hideEndMeters,
+                source: source,
+                externalId: externalId,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -9355,6 +9491,8 @@ class $$ActivitiesTableTableManager
                 Value<bool> isManual = const Value.absent(),
                 Value<double> hideStartMeters = const Value.absent(),
                 Value<double> hideEndMeters = const Value.absent(),
+                Value<String> source = const Value.absent(),
+                Value<String?> externalId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ActivitiesCompanion.insert(
                 id: id,
@@ -9389,6 +9527,8 @@ class $$ActivitiesTableTableManager
                 isManual: isManual,
                 hideStartMeters: hideStartMeters,
                 hideEndMeters: hideEndMeters,
+                source: source,
+                externalId: externalId,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
