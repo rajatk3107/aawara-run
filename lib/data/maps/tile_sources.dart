@@ -33,6 +33,7 @@ class TileSource {
     this.subdomains = const [],
     this.dark = true,
     this.labelsUrlTemplate,
+    this.baseFilter,
   });
 
   final String id;
@@ -47,6 +48,10 @@ class TileSource {
   /// Street and place names drawn over the base tiles, when the base has
   /// none of its own.
   final String? labelsUrlTemplate;
+
+  /// A 4×5 colour matrix applied to the base tiles (not the labels), for
+  /// styles made by recolouring a light map.
+  final List<double>? baseFilter;
 
   /// Resolves the labels template for a tile; throws if there is none.
   String labelsUrlFor(int z, int x, int y) =>
@@ -67,8 +72,8 @@ class TileSource {
     return url;
   }
 
-  /// Esri's dark grey canvas — keyless, and the closest match to the app's
-  /// near-black palette.
+  /// Esri's dark grey canvas, tinted slate blue — keyless, and close to the
+  /// night maps of other running apps.
   static const esriDark = TileSource(
     id: 'esri_dark',
     label: 'Dark',
@@ -84,7 +89,17 @@ class TileSource {
         'arcgis-living-atlas/mapping-basemaps',
     maxZoom: 16,
     dark: true,
+    baseFilter: slateTint,
   );
+
+  /// Turns Esri's neutral dark grey into the slate blue of a night map:
+  /// land around #2B3A4B, roads a lighter blue-grey.
+  static const slateTint = <double>[
+    0.72, 0, 0, 0, 6, //
+    0, 0.85, 0, 0, 14, //
+    0, 0, 0.98, 0, 24, //
+    0, 0, 0, 1, 0, //
+  ];
 
   /// Standard OpenStreetMap cartography — keyless, most detailed street data.
   static const osm = TileSource(

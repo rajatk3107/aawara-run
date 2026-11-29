@@ -49,6 +49,15 @@ void main() {
       expect(e.sets.single.kg, closeTo(102.06, 0.01));
     });
 
+    test('totals match what Hevy reports', () {
+      final t = ExerciseLog.totals(log)!;
+      // Row 970 + deadlift 240 + bench 240 + curls 200.
+      expect(t.weightKg, 970 + 240 + 240 + 200);
+      expect(t.sets, 12);
+      expect(t.reps, 10 + 43 + 2 + 24 + 34);
+      expect(ExerciseLog.totals(const []), isNull);
+    });
+
     test('plain text has no exercises', () {
       expect(ExerciseLog.parse('Easy run, felt good.'), isEmpty);
       expect(ExerciseLog.parse(null), isEmpty);
@@ -73,6 +82,17 @@ void main() {
       expect(primary('Flat Bench Press (Barbell)'), {Muscle.chest});
       expect(primary('Lateral Raise (Dumbbell)'), {Muscle.shoulders});
       expect(primary('Squat (Barbell)'), {Muscle.quads, Muscle.glutes});
+    });
+
+    test('a session without exercises is guessed from its name', () {
+      expect(MuscleMap.fromName('Chest')[Muscle.chest], 1);
+      expect(
+        MuscleMap.fromName('Leg day').keys,
+        containsAll([Muscle.quads, Muscle.hamstrings, Muscle.glutes]),
+      );
+      expect(MuscleMap.fromName('Push')[Muscle.triceps], 1);
+      expect(MuscleMap.fromName('Pull day')[Muscle.upperBack], 1);
+      expect(MuscleMap.fromName('Morning Weight Training'), isEmpty);
     });
 
     test('cardio and unknown names work nothing', () {

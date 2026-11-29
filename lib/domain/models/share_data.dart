@@ -1,4 +1,5 @@
 import '../engines/exercise_log.dart';
+import '../engines/muscle_map.dart';
 import '../engines/route_privacy.dart';
 import 'gps_point.dart';
 import 'sport.dart';
@@ -87,6 +88,16 @@ class ShareData {
 
   /// Exercises read from the description (strength apps list them there).
   final List<Exercise> exercises;
+
+  /// Muscles worked: from the exercises, else guessed from the name of a
+  /// strength session.
+  Map<Muscle, double> get workedMuscles {
+    final fromLog = MuscleMap.of(exercises);
+    if (fromLog.isNotEmpty) return fromLog;
+    return sport.category == SportCategory.fitness
+        ? MuscleMap.fromName(name)
+        : const {};
+  }
 
   bool get hasStrength =>
       (weightKg ?? 0) > 0 || (sets ?? 0) > 0 || (reps ?? 0) > 0;

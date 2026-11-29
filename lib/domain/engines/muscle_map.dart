@@ -181,6 +181,61 @@ class MuscleMap {
     return const {};
   }
 
+  /// A guess from a workout's name ("Chest", "Leg day", "Push"), for
+  /// sessions logged without their exercises. Empty when nothing matches.
+  static Map<Muscle, double> fromName(String name) {
+    final n = ' ${name.toLowerCase()} ';
+    bool has(List<String> words) => words.any(n.contains);
+    final out = <Muscle, double>{};
+    void add(List<Muscle> primary, [List<Muscle> secondary = const []]) {
+      for (final m in secondary) {
+        out[m] = (out[m] ?? 0) < 0.5 ? 0.5 : out[m]!;
+      }
+      for (final m in primary) {
+        out[m] = 1;
+      }
+    }
+
+    if (has([' full body', 'full-body', 'total body'])) {
+      add(
+        [
+          Muscle.chest,
+          Muscle.upperBack,
+          Muscle.quads,
+          Muscle.glutes,
+          Muscle.shoulders,
+        ],
+        [Muscle.biceps, Muscle.triceps, Muscle.hamstrings, Muscle.abs],
+      );
+    }
+    if (has([' upper '])) {
+      add(
+        [Muscle.chest, Muscle.upperBack, Muscle.shoulders],
+        [Muscle.biceps, Muscle.triceps],
+      );
+    }
+    if (has([' lower ', ' leg', 'legs'])) {
+      add([Muscle.quads, Muscle.hamstrings, Muscle.glutes], [Muscle.calves]);
+    }
+    if (has([' push '])) {
+      add([Muscle.chest, Muscle.shoulders, Muscle.triceps]);
+    }
+    if (has([' pull '])) {
+      add([Muscle.upperBack, Muscle.biceps], [Muscle.forearms, Muscle.traps]);
+    }
+    if (has([' arm', 'arms'])) {
+      add([Muscle.biceps, Muscle.triceps], [Muscle.forearms]);
+    }
+    if (has([' chest', ' pec'])) add([Muscle.chest], [Muscle.triceps]);
+    if (has([' back '])) add([Muscle.upperBack], [Muscle.biceps, Muscle.traps]);
+    if (has([' shoulder', ' delt'])) add([Muscle.shoulders], [Muscle.traps]);
+    if (has([' bicep', ' bis '])) add([Muscle.biceps], [Muscle.forearms]);
+    if (has([' tricep', ' tris '])) add([Muscle.triceps]);
+    if (has([' core ', ' abs ', ' ab '])) add([Muscle.abs], [Muscle.obliques]);
+    if (has([' glute'])) add([Muscle.glutes], [Muscle.hamstrings]);
+    return out;
+  }
+
   /// How hard each muscle was worked, 0..1 relative to the most worked
   /// one; each exercise counts once per set. Empty when no exercise is
   /// recognised.

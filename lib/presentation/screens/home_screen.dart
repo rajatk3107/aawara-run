@@ -17,7 +17,6 @@ import '../widgets/plan_cards.dart';
 import '../widgets/activity_feed_card.dart';
 import '../widgets/common.dart';
 import '../widgets/goal_sheet.dart';
-import 'history_screen.dart';
 import 'manual_activity_screen.dart';
 import 'settings_screen.dart';
 
@@ -57,13 +56,7 @@ class HomeScreen extends ConsumerWidget {
                 const _PresetRow(),
                 _ProgressCards(useMiles: useMiles),
                 const SizedBox(height: AppSpace.xl),
-                SectionHeader(
-                  title: 'Recent activities',
-                  trailing: 'See all',
-                  onTrailingTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const HistoryScreen()),
-                  ),
-                ),
+                const SectionHeader(title: 'Activities'),
                 const SizedBox(height: AppSpace.sm),
               ]),
             ),
@@ -79,7 +72,8 @@ class HomeScreen extends ConsumerWidget {
                 );
               }
               return SliverList.separated(
-                itemCount: rows.length.clamp(0, 3),
+                // Every activity, newest first; cards build as they scroll in.
+                itemCount: rows.length,
                 separatorBuilder: (_, _) => const SizedBox(height: AppSpace.sm),
                 itemBuilder: (context, i) =>
                     ActivityFeedCard(activity: rows[i], useMiles: useMiles),

@@ -1053,7 +1053,7 @@ class ShareCard extends StatelessWidget {
 
   // ── strength and no-route designs ─────────────────────────────────────
 
-  Map<Muscle, double> get _worked => MuscleMap.of(data.exercises);
+  Map<Muscle, double> get _worked => data.workedMuscles;
 
   /// The worked muscles by name, most worked first.
   String get _muscleNames {

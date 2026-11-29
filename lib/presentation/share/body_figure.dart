@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:path_parsing/path_parsing.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../domain/engines/muscle_map.dart';
+import 'body_paths.dart';
 
-/// A stylised body, front or back, with worked muscles lit in lime; the
-/// stronger the colour, the more sets went into that muscle.
+/// An anatomical body, front or back, with the worked muscles lit in
+/// lime; the stronger the colour, the more sets went into that muscle.
 class BodyFigure extends StatelessWidget {
   const BodyFigure({
     super.key,
@@ -18,8 +20,8 @@ class BodyFigure extends StatelessWidget {
   final bool back;
   final double height;
 
-  /// Width / height of the drawing.
-  static const double aspect = _w / _h;
+  /// Width / height of the figure.
+  static const double aspect = 0.53;
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -29,7 +31,84 @@ class BodyFigure extends StatelessWidget {
   );
 }
 
-const double _w = 120, _h = 244;
+/// Which muscle group each drawn part belongs to; null for the parts that
+/// are never highlighted (head, hands, knees…).
+Muscle? _muscleFor(String slug) => switch (slug) {
+  'chest' => Muscle.chest,
+  'deltoids' => Muscle.shoulders,
+  'biceps' => Muscle.biceps,
+  'triceps' => Muscle.triceps,
+  'forearm' => Muscle.forearms,
+  'abs' => Muscle.abs,
+  'obliques' => Muscle.obliques,
+  'trapezius' => Muscle.traps,
+  'upper-back' => Muscle.upperBack,
+  'lower-back' => Muscle.lowerBack,
+  'gluteal' => Muscle.glutes,
+  'quadriceps' || 'adductors' => Muscle.quads,
+  'hamstring' => Muscle.hamstrings,
+  'calves' || 'tibialis' => Muscle.calves,
+  _ => null,
+};
+
+class _Part {
+  const _Part(this.slug, this.muscle, this.path);
+  final String slug;
+  final Muscle? muscle;
+  final Path path;
+}
+
+class _View {
+  const _View(this.outline, this.parts, this.bounds);
+  final Path outline;
+  final List<_Part> parts;
+  final Rect bounds;
+}
+
+/// Parsed once per side; the SVG data is large.
+final Map<bool, _View> _views = {};
+
+_View _view(bool back) => _views[back] ??= _build(back);
+
+_View _build(bool back) {
+  // The back view lives at x 724..1448 of the source drawing.
+  final shift = back ? const Offset(-724, 0) : Offset.zero;
+  final outline = _parse(back ? bodyOutlineBack : bodyOutlineFront, shift);
+  final parts = [
+    for (final (slug, paths) in back ? bodyPartsBack : bodyPartsFront)
+      for (final d in paths) _Part(slug, _muscleFor(slug), _parse(d, shift)),
+  ];
+  return _View(outline, parts, outline.getBounds());
+}
+
+Path _parse(String d, Offset shift) {
+  final sink = _PathSink();
+  writeSvgPathDataToPath(d, sink);
+  return shift == Offset.zero ? sink.path : sink.path.shift(shift);
+}
+
+class _PathSink extends PathProxy {
+  final path = Path();
+
+  @override
+  void moveTo(double x, double y) => path.moveTo(x, y);
+
+  @override
+  void lineTo(double x, double y) => path.lineTo(x, y);
+
+  @override
+  void cubicTo(
+    double x1,
+    double y1,
+    double x2,
+    double y2,
+    double x3,
+    double y3,
+  ) => path.cubicTo(x1, y1, x2, y2, x3, y3);
+
+  @override
+  void close() => path.close();
+}
 
 class BodyPainter extends CustomPainter {
   BodyPainter(this.muscles, {this.back = false});
@@ -37,42 +116,54 @@ class BodyPainter extends CustomPainter {
   final Map<Muscle, double> muscles;
   final bool back;
 
-  static const _skin = Color(0xFF2A2C33);
-  static const _idle = Color(0xFF454954);
-  static const _edge = Color(0xFF15161A);
+  /// The body between and around the muscles (the gaps read as definition).
+  static const _body = Color(0xFF26282E);
+
+  /// A muscle that wasn't worked.
+  static const _idle = Color(0xFF5B5F6A);
+
+  /// Head, hands, knees and the like.
+  static const _bare = Color(0xFF4A4E58);
+  static const _hair = Color(0xFF1C1D21);
 
   @override
   void paint(Canvas canvas, Size size) {
-    final scale = (size.width / _w) < (size.height / _h)
-        ? size.width / _w
-        : size.height / _h;
+    final view = _view(back);
+    final b = view.bounds;
+    final scale = (size.width / b.width) < (size.height / b.height)
+        ? size.width / b.width
+        : size.height / b.height;
     canvas.save();
     canvas.translate(
-      (size.width - _w * scale) / 2,
-      (size.height - _h * scale) / 2,
+      (size.width - b.width * scale) / 2,
+      (size.height - b.height * scale) / 2,
     );
     canvas.scale(scale);
+    canvas.translate(-b.left, -b.top);
 
-    final skin = Paint()..color = _skin;
-    final edge = Paint()
-      ..color = _edge
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.1;
-    for (final p in _silhouette()) {
-      canvas.drawPath(p, skin);
+    canvas.drawPath(view.outline, Paint()..color = _body);
+    for (final part in view.parts) {
+      final m = part.muscle;
+      final Color fill;
+      if (part.slug == 'hair') {
+        fill = _hair;
+      } else if (m == null) {
+        fill = _bare;
+      } else {
+        final v = (muscles[m] ?? 0).clamp(0.0, 1.0);
+        fill = v <= 0
+            ? _idle
+            : Color.lerp(_idle, AppColors.lime, 0.25 + 0.75 * v * v)!;
+      }
+      canvas.drawPath(part.path, Paint()..color = fill);
     }
-    for (final (muscle, path) in back ? _backRegions() : _frontRegions()) {
-      final v = muscles[muscle] ?? 0;
-      final fill = v <= 0
-          ? _idle
-          : Color.lerp(
-              _idle,
-              AppColors.lime,
-              0.2 + 0.8 * v.clamp(0, 1) * v.clamp(0, 1),
-            )!;
-      canvas.drawPath(path, Paint()..color = fill);
-      canvas.drawPath(path, edge);
-    }
+    canvas.drawPath(
+      view.outline,
+      Paint()
+        ..color = const Color(0xFF15161A)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2 / scale,
+    );
     canvas.restore();
   }
 
@@ -82,90 +173,4 @@ class BodyPainter extends CustomPainter {
 
   static bool _sameMap(Map<Muscle, double> a, Map<Muscle, double> b) =>
       a.length == b.length && a.entries.every((e) => b[e.key] == e.value);
-
-  // ── geometry (in a 120 × 244 box, figure facing the viewer) ──────────
-
-  static Path _rr(double l, double t, double w, double h, double r) =>
-      Path()..addRRect(RRect.fromLTRBR(l, t, l + w, t + h, Radius.circular(r)));
-
-  static Path _oval(double l, double t, double w, double h) =>
-      Path()..addOval(Rect.fromLTWH(l, t, w, h));
-
-  /// [l] mirrored across the centre line.
-  static double _m(double l, double w) => _w - l - w;
-
-  static List<Path> _pair(Path Function(double l) shape, double l, double w) =>
-      [shape(l), shape(_m(l, w))];
-
-  static List<Path> _silhouette() => [
-    Path()..addOval(Rect.fromCircle(center: const Offset(60, 18), radius: 13)),
-    _rr(53, 28, 14, 12, 4),
-    _rr(37, 38, 46, 76, 13),
-    ..._pair((l) => _rr(l, 42, 16, 48, 8), 22, 16),
-    ..._pair((l) => _rr(l, 88, 14, 40, 7), 17, 14),
-    ..._pair((l) => _oval(l, 126, 12, 13), 17, 12),
-    ..._pair((l) => _rr(l, 108, 20, 66, 10), 39, 20),
-    ..._pair((l) => _rr(l, 172, 16, 58, 8), 42, 16),
-    ..._pair((l) => _oval(l, 226, 20, 10), 39, 20),
-  ];
-
-  static List<(Muscle, Path)> _both(
-    Muscle m,
-    Path Function(double l) shape,
-    double l,
-    double w,
-  ) => [for (final p in _pair(shape, l, w)) (m, p)];
-
-  static List<(Muscle, Path)> _frontRegions() => [
-    ..._both(Muscle.shoulders, (l) => _oval(l, 40, 17, 18), 25, 17),
-    ..._both(Muscle.chest, (l) => _rr(l, 44, 19, 22, 7), 40, 19),
-    ..._both(Muscle.biceps, (l) => _rr(l, 60, 11, 27, 5), 24, 11),
-    ..._both(Muscle.forearms, (l) => _rr(l, 92, 10, 32, 5), 19, 10),
-    for (final top in [70.0, 82.0, 94.0])
-      ..._both(Muscle.abs, (l) => _rr(l, top, 9, 10, 3), 50, 9),
-    ..._both(Muscle.obliques, (l) => _rr(l, 70, 7, 34, 3), 41, 7),
-    ..._both(Muscle.quads, (l) => _rr(l, 114, 16, 52, 8), 41, 16),
-    ..._both(Muscle.calves, (l) => _rr(l, 180, 11, 40, 5), 45, 11),
-  ];
-
-  static List<(Muscle, Path)> _backRegions() => [
-    (
-      Muscle.traps,
-      Path()
-        ..moveTo(50, 36)
-        ..lineTo(70, 36)
-        ..lineTo(78, 46)
-        ..lineTo(66, 58)
-        ..lineTo(54, 58)
-        ..lineTo(42, 46)
-        ..close(),
-    ),
-    ..._both(Muscle.shoulders, (l) => _oval(l, 40, 17, 18), 25, 17),
-    (
-      Muscle.upperBack,
-      Path()
-        ..moveTo(41, 52)
-        ..lineTo(57, 60)
-        ..lineTo(57, 92)
-        ..lineTo(47, 88)
-        ..lineTo(41, 72)
-        ..close(),
-    ),
-    (
-      Muscle.upperBack,
-      Path()
-        ..moveTo(79, 52)
-        ..lineTo(63, 60)
-        ..lineTo(63, 92)
-        ..lineTo(73, 88)
-        ..lineTo(79, 72)
-        ..close(),
-    ),
-    (Muscle.lowerBack, _rr(50, 92, 20, 17, 4)),
-    ..._both(Muscle.triceps, (l) => _rr(l, 58, 11, 29, 5), 24, 11),
-    ..._both(Muscle.forearms, (l) => _rr(l, 92, 10, 32, 5), 19, 10),
-    ..._both(Muscle.glutes, (l) => _rr(l, 110, 18, 25, 9), 41, 18),
-    ..._both(Muscle.hamstrings, (l) => _rr(l, 137, 15, 33, 7), 42, 15),
-    ..._both(Muscle.calves, (l) => _oval(l, 178, 13, 34), 43, 13),
-  ];
 }

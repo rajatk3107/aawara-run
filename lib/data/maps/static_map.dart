@@ -58,9 +58,9 @@ class StaticMapKey {
   int get hashCode => Object.hash(activityId, size, sourceId, padding);
 }
 
-/// Stitches web-mercator tiles into one image framing a route. All or
-/// nothing: if any tile is missing the caller gets null and draws its own
-/// background instead of a half-finished map.
+/// Stitches web-mercator tiles into one image framing a route. By default
+/// all or nothing: if any tile is missing the caller gets null and draws
+/// its own background instead of a half-finished map (see `allowGaps`).
 class StaticMapRenderer {
   StaticMapRenderer(this.fetch);
 
@@ -83,6 +83,8 @@ class StaticMapRenderer {
     required TileSource source,
     double pixelRatio = 3,
     EdgeInsets padding = const EdgeInsets.all(28),
+    bool allowGaps = false,
+    double tileScale = 1,
   }) async {
     if (route.length < 2) return null;
     var minX = double.infinity, maxX = -double.infinity;
@@ -103,14 +105,17 @@ class StaticMapRenderer {
     final spanX = math.max(maxX - minX, 1e-12);
     final spanY = math.max(maxY - minY, 1e-12);
 
-    // World size in device pixels is 256·2^z; fit the route in the box.
+    // World size in device pixels is 256·tileScale·2^z; fit the route in
+    // the box. A tileScale of 2 draws each tile twice as big (one zoom
+    // level lower), so labels and roads read at phone density.
+    final unit = 256 * tileScale;
     var z =
-        math.log(math.min(availW / (spanX * 256), availH / (spanY * 256))) /
+        math.log(math.min(availW / (spanX * unit), availH / (spanY * unit))) /
         math.ln2;
     z = z.clamp(1.0, source.maxZoom + 2.0);
     final tz = math.min(z.floor(), source.maxZoom);
-    final world = 256 * math.pow(2, z).toDouble();
-    final tile = 256 * math.pow(2, z - tz).toDouble();
+    final world = unit * math.pow(2, z).toDouble();
+    final tile = unit * math.pow(2, z - tz).toDouble();
     final boxCx =
         (padding.left + (size.width - padding.horizontal) / 2) * pixelRatio;
     final boxCy =
@@ -133,26 +138,43 @@ class StaticMapRenderer {
     ];
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
+    final plain = Paint()..filterQuality = FilterQuality.medium;
+    final filter = source.baseFilter;
+    final base = filter == null
+        ? plain
+        : (Paint()
+            ..filterQuality = FilterQuality.medium
+            ..colorFilter = ColorFilter.matrix(filter));
+    // The backdrop shows through any missing tile; tinted like the tiles.
     canvas.drawRect(
       Rect.fromLTWH(0, 0, w, h),
       Paint()
         ..color = source.dark
-            ? const Color(0xFF1B1D22)
-            : const Color(0xFFE9E9E6),
+            ? const Color(0xFF34373D)
+            : const Color(0xFFE9E9E6)
+        ..colorFilter = filter == null ? null : ColorFilter.matrix(filter),
     );
-    final paint = Paint()..filterQuality = FilterQuality.medium;
-    for (final urlFor in layers) {
+    for (final (layer, urlFor) in layers.indexed) {
+      final paint = layer == 0 ? base : plain;
       final urls = [
         for (final (x, y) in cells) urlFor(tz, ((x % n) + n) % n, y),
       ];
       final images = await Future.wait(urls.map(_tile));
-      if (images.any((i) => i == null)) {
+      final missing = images.where((i) => i == null).length;
+      // Strict: any hole and the caller draws its own background instead.
+      // With gaps allowed, missing labels are skipped and a few missing
+      // base tiles show the backdrop; only a mostly blank map gives up.
+      final giveUp = allowGaps
+          ? layer == 0 && missing * 4 > images.length
+          : missing > 0;
+      if (giveUp) {
         recorder.endRecording().dispose();
         return null;
       }
       for (var i = 0; i < cells.length; i++) {
         final (x, y) = cells[i];
-        final img = images[i]!;
+        final img = images[i];
+        if (img == null) continue;
         canvas.drawImageRect(
           img,
           Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),

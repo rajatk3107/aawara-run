@@ -127,6 +127,24 @@ class ExerciseLog {
     return ExerciseSet(raw: body);
   }
 
+  /// Weight lifted (kg), sets and reps across [exercises]; null when
+  /// there are no exercises. Matches what Hevy reports to Strava.
+  static ({double weightKg, int sets, int reps})? totals(
+    List<Exercise> exercises,
+  ) {
+    if (exercises.isEmpty) return null;
+    var kg = 0.0;
+    var sets = 0, reps = 0;
+    for (final e in exercises) {
+      for (final s in e.sets) {
+        sets++;
+        kg += s.volume;
+        reps += s.reps ?? 0;
+      }
+    }
+    return (weightKg: kg, sets: sets, reps: reps);
+  }
+
   /// The exercise that moved the most weight; when nothing was weighed,
   /// the one with the most sets.
   static Exercise? top(List<Exercise> exercises) {

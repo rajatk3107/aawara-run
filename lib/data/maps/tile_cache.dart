@@ -5,7 +5,8 @@ import 'package:dio/dio.dart';
 
 import 'package:dio_cache_interceptor/dio_cache_interceptor.dart';
 import 'package:dio_cache_interceptor_db_store/dio_cache_interceptor_db_store.dart';
-import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
+import 'package:flutter/foundation.dart'
+    show debugPrint, kIsWeb, visibleForTesting;
 import 'package:flutter_map_cache/flutter_map_cache.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -26,6 +27,10 @@ import 'memory_cache_store.dart';
 ///    30-day staleness window is safe and keeps the cache useful offline.
 class TileCache {
   TileCache._(this.store, {required this.isPersistent});
+
+  /// A cache over [store], for tests.
+  @visibleForTesting
+  TileCache.withStore(this.store) : isPersistent = false;
 
   final CacheStore store;
 
@@ -93,7 +98,9 @@ class TileCache {
         options: Options(responseType: ResponseType.bytes),
       );
       final data = r.data;
-      if (r.statusCode != 200 || data == null || data.isEmpty) return null;
+      // A tile served from the cache comes back as 304 with its bytes, so
+      // any status is fine as long as there is an image.
+      if (data == null || data.isEmpty) return null;
       return Uint8List.fromList(data);
     } catch (_) {
       return null;

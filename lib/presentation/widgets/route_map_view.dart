@@ -208,6 +208,14 @@ class _RouteMapViewState extends State<RouteMapView> {
                   tileProvider: widget.tileCache != null
                       ? widget.tileCache!.provider()
                       : NetworkTileProvider(silenceExceptions: true),
+                  tileBuilder: widget.source.baseFilter == null
+                      ? null
+                      : (context, tile, _) => ColorFiltered(
+                          colorFilter: ColorFilter.matrix(
+                            widget.source.baseFilter!,
+                          ),
+                          child: tile,
+                        ),
                   errorTileCallback: (tile, error, stackTrace) {
                     if (!mounted || _tilesFailed) return;
                     // One failed tile is enough to know the network is not

@@ -1,6 +1,5 @@
 import 'package:flutter/painting.dart';
 
-import '../../domain/engines/muscle_map.dart';
 import '../../domain/models/share_data.dart';
 
 /// Where a design draws its map, in card coordinates (the card is
@@ -88,7 +87,7 @@ enum ShareTemplate {
     mapStory => d.route.length >= 2,
     replay => d.route.length >= 2 && d.track.length >= 2,
     prMedal => d.prs.isNotEmpty,
-    muscles || musclesOnly => MuscleMap.of(d.exercises).isNotEmpty,
+    muscles || musclesOnly => d.workedMuscles.isNotEmpty,
     topExercise => d.exercises.isNotEmpty,
     exerciseList => d.exercises.length >= 2,
     splits => d.splits.length >= 2,

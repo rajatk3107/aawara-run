@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,6 +18,16 @@ void main() {
       systemNavigationBarIconBrightness: Brightness.light,
     ),
   );
+
+  // The anatomical body on the muscle share designs.
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(
+      ['react-native-body-highlighter'],
+      await rootBundle.loadString(
+        'assets/licenses/react-native-body-highlighter.txt',
+      ),
+    );
+  });
 
   runApp(const ProviderScope(child: AawaraRunApp()));
 }

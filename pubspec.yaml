@@ -54,6 +54,7 @@ dependencies:
   share_plus: ^13.3.1
   archive: ^4.0.9
   health: ^14.0.0
+  path_parsing: ^1.1.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -66,6 +67,7 @@ flutter:
 
   assets:
     - assets/
+    - assets/licenses/
 
   fonts:
     - family: BarlowCondensed

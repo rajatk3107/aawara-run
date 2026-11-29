@@ -31,6 +31,10 @@ Future<ShareData?> loadShareData(
     hideEndMeters: row.hideEndMeters,
   );
   final profile = await profiles.load();
+  final exercises = ExerciseLog.parse(row.description);
+  // Activities imported before strength totals were kept: work them out
+  // from the exercise list in the description.
+  final derived = ExerciseLog.totals(exercises);
   final conditions = await weather?.get(id);
 
   return ShareData(
@@ -49,10 +53,10 @@ Future<ShareData?> loadShareData(
     elevations: sampleElevations(visible),
     weather: conditions,
     avgHeartRate: row.avgHeartRate,
-    weightKg: row.totalWeightKg,
-    sets: row.totalSets,
-    reps: row.totalReps,
-    exercises: ExerciseLog.parse(row.description),
+    weightKg: row.totalWeightKg ?? derived?.weightKg,
+    sets: row.totalSets ?? derived?.sets,
+    reps: row.totalReps ?? derived?.reps,
+    exercises: exercises,
     splits: [
       for (final s in splits)
         if (!s.isPartial) s.duration,

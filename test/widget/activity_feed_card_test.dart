@@ -130,6 +130,22 @@ void main() {
       );
     });
 
+    test('older imports get volume and sets from the Hevy log', () async {
+      expect(
+        await stats(
+          activity(
+            'h',
+            'weight_training',
+            movingMs: 3803000,
+            description:
+                'Logged with hevyapp.com\n\nDeadlift (Barbell)\n'
+                'Set 1: 100 kg x 5\nSet 2: 120 kg x 2\n',
+          ),
+        ),
+        ['Time: 1h 3m', 'Volume: 740 kg', 'Sets: 2'],
+      );
+    });
+
     test(
       'a session without distance shows time, heart rate, calories',
       () async {

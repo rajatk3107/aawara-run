@@ -251,4 +251,21 @@ void main() {
             matching: find.text('1 / 3 activities')),
         findsOneWidget);
   });
+
+  testWidgets('Home lists every activity, not just the last few',
+      (tester) async {
+    await tester.runAsync(() async {
+      for (var i = 1; i <= 6; i++) {
+        await run('$i', DateTime(2026, 11, 20 + i, 7));
+      }
+    });
+    await pump(tester, const HomeScreen());
+    // The oldest of the six is the last card; before, Home stopped at 3.
+    for (var i = 0; i < 30 && find.text('Run 1').evaluate().isEmpty; i++) {
+      await tester.drag(
+          find.byType(CustomScrollView).first, const Offset(0, -500));
+      await settle(tester);
+    }
+    expect(find.text('Run 1'), findsOneWidget);
+  });
 }

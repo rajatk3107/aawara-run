@@ -704,6 +704,8 @@ final feedMapProvider = FutureProvider.autoDispose
               size: key.size,
               source: TileSource.byId(key.sourceId),
               padding: key.padding,
+              allowGaps: true,
+              tileScale: 2,
             );
       } catch (_) {
         return null;

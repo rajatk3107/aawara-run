@@ -7,6 +7,7 @@ import '../../core/utils/formatters.dart';
 import '../../data/database/app_database.dart';
 import '../../data/maps/static_map.dart';
 import '../../data/repositories/profile_repository.dart';
+import '../../domain/engines/exercise_log.dart';
 import '../../domain/models/activity.dart';
 import '../../domain/models/sport.dart';
 import '../screens/activity_detail_screen.dart';
@@ -74,7 +75,15 @@ List<FeedStat> feedStatsFor(ActivityRow a, {required bool useMiles}) {
       ? FeedStat('Calories', Fmt.thousands(a.calories), 'Cal')
       : null;
 
-  final weight = a.totalWeightKg;
+  // Workouts imported before strength totals were kept: work them out
+  // from the exercise list in the description.
+  final derived =
+      a.totalWeightKg == null && a.totalSets == null && a.totalReps == null
+      ? ExerciseLog.totals(ExerciseLog.parse(a.description))
+      : null;
+  final weight = a.totalWeightKg ?? derived?.weightKg;
+  final setCount = a.totalSets ?? derived?.sets;
+  final repCount = a.totalReps ?? derived?.reps;
   final volume = weight != null && weight > 0
       ? FeedStat(
           'Volume',
@@ -82,11 +91,11 @@ List<FeedStat> feedStatsFor(ActivityRow a, {required bool useMiles}) {
           useMiles ? 'lb' : 'kg',
         )
       : null;
-  final sets = a.totalSets != null && a.totalSets! > 0
-      ? FeedStat('Sets', '${a.totalSets}')
+  final sets = setCount != null && setCount > 0
+      ? FeedStat('Sets', '$setCount')
       : null;
-  final reps = a.totalReps != null && a.totalReps! > 0
-      ? FeedStat('Reps', '${a.totalReps}')
+  final reps = repCount != null && repCount > 0
+      ? FeedStat('Reps', '$repCount')
       : null;
 
   final List<FeedStat?> picked;
