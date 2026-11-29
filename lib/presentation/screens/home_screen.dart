@@ -13,13 +13,11 @@ import '../../domain/models/activity.dart';
 import '../../domain/models/distances.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
-import '../../data/database/app_database.dart';
 import '../widgets/plan_cards.dart';
-import '../widgets/photo_strip.dart';
+import '../widgets/activity_feed_card.dart';
 import '../widgets/common.dart';
 import '../widgets/goal_sheet.dart';
-import '../widgets/route_map.dart';
-import 'activity_detail_screen.dart';
+import 'history_screen.dart';
 import 'manual_activity_screen.dart';
 import 'settings_screen.dart';
 
@@ -60,10 +58,13 @@ class HomeScreen extends ConsumerWidget {
                 _ProgressCards(useMiles: useMiles),
                 const SizedBox(height: AppSpace.xl),
                 SectionHeader(
-                  title: 'Previous session',
-                  trailing: 'History',
-                  onTrailingTap: () {},
+                  title: 'Recent activities',
+                  trailing: 'See all',
+                  onTrailingTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const HistoryScreen()),
+                  ),
                 ),
+                const SizedBox(height: AppSpace.sm),
               ]),
             ),
           ),
@@ -77,17 +78,11 @@ class HomeScreen extends ConsumerWidget {
                   ),
                 );
               }
-              return SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
-                sliver: SliverList.separated(
-                  itemCount: rows.length.clamp(0, 3),
-                  separatorBuilder: (_, _) =>
-                      const SizedBox(height: AppSpace.md),
-                  itemBuilder: (context, i) => _PreviousSessionCard(
-                    activity: rows[i],
-                    useMiles: useMiles,
-                  ),
-                ),
+              return SliverList.separated(
+                itemCount: rows.length.clamp(0, 3),
+                separatorBuilder: (_, _) => const SizedBox(height: AppSpace.sm),
+                itemBuilder: (context, i) =>
+                    ActivityFeedCard(activity: rows[i], useMiles: useMiles),
               );
             },
             loading: () => const SliverToBoxAdapter(
@@ -734,138 +729,6 @@ class _PresetRow extends StatelessWidget {
   }
 }
 
-class _PreviousSessionCard extends StatelessWidget {
-  const _PreviousSessionCard({required this.activity, required this.useMiles});
-
-  final ActivityRow activity;
-  final bool useMiles;
-
-  @override
-  Widget build(BuildContext context) {
-    final pace = activity.avgPaceSecondsPerKm;
-    return AppCard(
-      padding: EdgeInsets.zero,
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => ActivityDetailScreen(activityId: activity.id),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpace.lg,
-              AppSpace.md,
-              AppSpace.lg,
-              0,
-            ),
-            child: Row(
-              children: [
-                Text(
-                  '${Fmt.shortDate(activity.startedAt)} · '
-                  '${Fmt.timeOfDay(activity.startedAt)}',
-                  style: AppText.caption.copyWith(fontSize: 10.5),
-                ),
-                const Spacer(),
-                const Icon(
-                  Icons.chevron_right_rounded,
-                  size: 16,
-                  color: AppColors.textTertiary,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppSpace.sm),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
-            child: _MiniRoute(activityId: activity.id),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(AppSpace.lg),
-            child: Row(
-              children: [
-                Expanded(
-                  child: MetricBlock(
-                    label: 'Distance',
-                    value: Fmt.distance(
-                      activity.distanceMeters,
-                      useMiles: useMiles,
-                    ),
-                    unit: Fmt.unitLabelLower(useMiles: useMiles),
-                    valueSize: 30,
-                  ),
-                ),
-                Expanded(
-                  child: MetricBlock(
-                    label: 'Pace',
-                    value: Fmt.pace(pace, useMiles: useMiles),
-                    unit: Fmt.unitLabelLower(useMiles: useMiles),
-                    valueSize: 30,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MiniRoute extends ConsumerWidget {
-  const _MiniRoute({required this.activityId});
-
-  final String activityId;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final photo = ref
-        .watch(activityPhotosProvider(activityId))
-        .valueOrNull
-        ?.firstOrNull;
-    final route = _route(ref);
-    if (photo == null) return route;
-    return Row(
-      children: [
-        Expanded(child: route),
-        const SizedBox(width: AppSpace.sm),
-        SizedBox(
-          key: const Key('feed-photo'),
-          width: 96,
-          height: 96,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            child: PhotoImage(photo.path, cacheWidth: 300),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _route(WidgetRef ref) {
-    final points = ref.watch(activityTrackProvider(activityId));
-    return points.when(
-      data: (track) => RouteMap(
-        points: track,
-        height: 96,
-        strokeWidth: 2.0,
-        padding: 12,
-        borderRadius: AppRadius.md,
-        showEndMarker: false,
-      ),
-      loading: () => Container(
-        height: 96,
-        decoration: BoxDecoration(
-          color: const Color(0xFF101208),
-          borderRadius: BorderRadius.circular(AppRadius.md),
-        ),
-      ),
-      error: (_, _) => const SizedBox(height: 96),
-    );
-  }
-}
-
 class _EmptyPrevious extends StatelessWidget {
   const _EmptyPrevious();
 
@@ -884,9 +747,12 @@ class _EmptyPrevious extends StatelessWidget {
             size: 26,
           ),
           const SizedBox(height: AppSpace.md),
-          Text('No runs yet', style: AppText.bodyStrong.copyWith(fontSize: 14)),
+          Text(
+            'No activities yet',
+            style: AppText.bodyStrong.copyWith(fontSize: 14),
+          ),
           const SizedBox(height: 4),
-          Text('Your first run will appear here.', style: AppText.caption),
+          Text('Your first activity will appear here.', style: AppText.caption),
         ],
       ),
     );

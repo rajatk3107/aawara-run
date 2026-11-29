@@ -24,6 +24,9 @@ class ArchiveEntry {
     this.elapsed,
     this.moving,
     this.calories,
+    this.weightKg,
+    this.sets,
+    this.reps,
     this.media = const [],
   });
 
@@ -42,6 +45,14 @@ class ArchiveEntry {
   final Duration? elapsed;
   final Duration? moving;
   final int? calories;
+
+  /// Strength totals ("Total Weight Lifted" in kg, "Total Sets", "Total
+  /// Reps"), which apps such as Hevy report for weight training.
+  final double? weightKg;
+  final int? sets;
+  final int? reps;
+
+  bool get hasStrength => weightKg != null || sets != null || reps != null;
 
   /// Photos inside the archive, e.g. `media/abc.jpg`.
   final List<String> media;
@@ -136,6 +147,7 @@ class StravaArchive {
 
     double? number(List<String> row, String name) =>
         double.tryParse(cell(row, name) ?? '');
+    double? positive(double? v) => v != null && v > 0 ? v : null;
     Duration? seconds(List<String> row, String name) {
       final s = number(row, name);
       return s == null ? null : Duration(milliseconds: (s * 1000).round());
@@ -156,6 +168,9 @@ class StravaArchive {
             elapsed: seconds(row, 'Elapsed Time'),
             moving: seconds(row, 'Moving Time'),
             calories: number(row, 'Calories')?.round(),
+            weightKg: positive(number(row, 'Total Weight Lifted')),
+            sets: positive(number(row, 'Total Sets'))?.round(),
+            reps: positive(number(row, 'Total Reps'))?.round(),
             media: [
               for (final m in (cell(row, 'Media') ?? '').split('|'))
                 if (m.trim().isNotEmpty) m.trim(),

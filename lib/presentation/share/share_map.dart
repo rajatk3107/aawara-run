@@ -78,11 +78,17 @@ class DrawnMap extends StatelessWidget {
 /// Draws [map]'s image with the route projected onto it and the tile
 /// credit in the corner.
 class RealMapPainter extends CustomPainter {
-  RealMapPainter(this.map, this.route, {this.credit = true});
+  RealMapPainter(
+    this.map,
+    this.route, {
+    this.credit = true,
+    this.routeWidth = 5,
+  });
 
   final StaticMap map;
   final List<RoutePoint> route;
   final bool credit;
+  final double routeWidth;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -93,7 +99,9 @@ class RealMapPainter extends CustomPainter {
       Offset.zero & size,
       Paint()..filterQuality = FilterQuality.medium,
     );
-    paintRoute(canvas, [for (final (lat, lon) in route) map.project(lat, lon)]);
+    paintRoute(canvas, [
+      for (final (lat, lon) in route) map.project(lat, lon),
+    ], width: routeWidth);
     if (credit) paintCredit(canvas, size, map.attribution);
   }
 

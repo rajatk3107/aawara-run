@@ -1,5 +1,6 @@
 import 'package:flutter/painting.dart';
 
+import '../../domain/engines/muscle_map.dart';
 import '../../domain/models/share_data.dart';
 
 /// Where a design draws its map, in card coordinates (the card is
@@ -15,6 +16,10 @@ class MapLayout {
 /// on a transparent background; [isOpaque] ones fill the whole frame.
 enum ShareTemplate {
   prMedal('PR medal'),
+  muscles('Muscles + stats'),
+  musclesOnly('Muscles'),
+  topExercise('Top exercise'),
+  exerciseList('Exercises'),
   statsLine('Stats line'),
   statsGrid('Stats grid'),
   routeStats('Route + stats'),
@@ -22,6 +27,9 @@ enum ShareTemplate {
   bigStack('Big numbers'),
   dottedList('Dotted list'),
   chips('Stat chips'),
+  sportBadge('Sport badge'),
+  startTime('Start time'),
+  dayStamp('Day stamp'),
   sideways('Sideways'),
   routeOnly('Route only'),
   routeWordmark('Route + name'),
@@ -80,6 +88,9 @@ enum ShareTemplate {
     mapStory => d.route.length >= 2,
     replay => d.route.length >= 2 && d.track.length >= 2,
     prMedal => d.prs.isNotEmpty,
+    muscles || musclesOnly => MuscleMap.of(d.exercises).isNotEmpty,
+    topExercise => d.exercises.isNotEmpty,
+    exerciseList => d.exercises.length >= 2,
     splits => d.splits.length >= 2,
     elevation => d.elevations.length >= 2 && d.elevationGain > 0,
     _ => true,

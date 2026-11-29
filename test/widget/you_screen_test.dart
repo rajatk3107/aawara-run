@@ -69,7 +69,8 @@ void main() {
     await addRun(tester, 'a');
     await addRun(tester, 'b');
     await pumpYou(tester);
-    expect(find.text('Runner'), findsOneWidget);
+    // The header, then each activity card's own header.
+    expect(find.text('Runner'), findsNWidgets(3));
     expect(find.textContaining('2 activities'), findsOneWidget);
     expect(find.textContaining('10.0 km'), findsOneWidget);
   });

@@ -1045,6 +1045,47 @@ class ActivityRepository {
   }
 
   /// Every external id already imported (`strava:…`, `file:…`).
+  /// Stores strength totals on [id]. Values that are null leave what is
+  /// already stored, and only empty fields are filled unless [overwrite].
+  Future<void> setStrength(
+    String id, {
+    double? weightKg,
+    int? sets,
+    int? reps,
+    bool overwrite = false,
+  }) async {
+    final row = await activityById(id);
+    if (row == null) return;
+    Value<T> pick<T>(T? incoming, T? stored) =>
+        incoming != null && (overwrite || stored == null)
+        ? Value(incoming)
+        : const Value.absent();
+    final update = ActivitiesCompanion(
+      totalWeightKg: pick(weightKg, row.totalWeightKg),
+      totalSets: pick(sets, row.totalSets),
+      totalReps: pick(reps, row.totalReps),
+    );
+    if (!update.totalWeightKg.present &&
+        !update.totalSets.present &&
+        !update.totalReps.present) {
+      return;
+    }
+    await (_db.update(
+      _db.activities,
+    )..where((t) => t.id.equals(id))).write(update);
+  }
+
+  /// The activity imported with [externalId], if it is still here.
+  Future<String?> idForExternal(String externalId) async {
+    final row =
+        await (_db.selectOnly(_db.activities)
+              ..addColumns([_db.activities.id])
+              ..where(_db.activities.externalId.equals(externalId))
+              ..limit(1))
+            .getSingleOrNull();
+    return row?.read(_db.activities.id);
+  }
+
   Future<Set<String>> externalIds() async {
     final rows =
         await (_db.selectOnly(_db.activities)
@@ -1145,6 +1186,14 @@ class ActivityRepository {
     final details = ActivityMerger.combineDetails(primary.$3, [
       for (final o in others) o.$3,
     ]);
+    final strength = [primary.$1, for (final o in others) o.$1]
+        .where(
+          (r) =>
+              r.totalWeightKg != null ||
+              r.totalSets != null ||
+              r.totalReps != null,
+        )
+        .firstOrNull;
     final absorbed = {
       ...await _absorbedIds(),
       for (final o in others) ?o.$1.externalId,
@@ -1167,6 +1216,11 @@ class ActivityRepository {
               ? out.calories
               : Fmt.calories(out.distanceMeters, out.moving),
         ),
+        // Strength totals come whole from one activity, never summed: two
+        // records of one session would double them.
+        totalWeightKg: Value(strength?.totalWeightKg),
+        totalSets: Value(strength?.totalSets),
+        totalReps: Value(strength?.totalReps),
         description: Value(details.description),
         privateNotes: Value(details.privateNotes),
         tag: Value(details.tag?.id),

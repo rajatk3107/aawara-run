@@ -82,6 +82,12 @@ class Activities extends Table {
   IntColumn get avgHeartRate => integer().nullable()();
   IntColumn get maxHeartRate => integer().nullable()();
 
+  /// Strength totals (v11), e.g. from a Hevy workout synced to Strava;
+  /// null when not a strength session or not reported.
+  RealColumn get totalWeightKg => real().nullable()();
+  IntColumn get totalSets => integer().nullable()();
+  IntColumn get totalReps => integer().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }

@@ -295,6 +295,61 @@ void main() {
     },
   );
 
+  String strengthZip(String name, {required bool withTotals}) {
+    final csv =
+        'Activity ID,Activity Date,Activity Name,Activity Type,'
+        'Elapsed Time,Moving Time,Distance,Total Weight Lifted,Total Sets,'
+        'Total Reps\n'
+        '4,"Aug 20, 2026, 5:30:00 PM",Gym,Weight Training,3300,3300,0,'
+        '${withTotals ? '3582.5,20,183' : ',,'}\n';
+    final path = p.join(root.path, name);
+    File(path).writeAsBytesSync(
+      ZipEncoder().encode(
+        Archive()..addFile(ArchiveFile.string('activities.csv', csv)),
+      ),
+    );
+    return path;
+  }
+
+  test('strength totals are kept with the workout', () async {
+    await service.importArchive(
+      StravaArchive.open(strengthZip('s.zip', withTotals: true)),
+    );
+    final gym = await byExternal('strava:4');
+    expect(gym.totalWeightKg, 3582.5);
+    expect(gym.totalSets, 20);
+    expect(gym.totalReps, 183);
+  });
+
+  test('importing again fills in totals an earlier import lacked', () async {
+    await service.importArchive(
+      StravaArchive.open(strengthZip('old.zip', withTotals: false)),
+    );
+    expect((await byExternal('strava:4')).totalSets, isNull);
+
+    final again = await service.importArchive(
+      StravaArchive.open(strengthZip('new.zip', withTotals: true)),
+    );
+    expect(again.imported, 0);
+    expect(await db.select(db.activities).get(), hasLength(1));
+    final gym = await byExternal('strava:4');
+    expect(gym.totalWeightKg, 3582.5);
+    expect(gym.totalSets, 20);
+    expect(gym.totalReps, 183);
+  });
+
+  test('importing again never overwrites totals already here', () async {
+    await service.importArchive(
+      StravaArchive.open(strengthZip('s.zip', withTotals: true)),
+    );
+    final gym = await byExternal('strava:4');
+    await activities.setStrength(gym.id, sets: 22, overwrite: true);
+    await service.importArchive(
+      StravaArchive.open(strengthZip('s2.zip', withTotals: true)),
+    );
+    expect((await byExternal('strava:4')).totalSets, 22);
+  });
+
   test('without the option a duplicate is just skipped', () async {
     await db
         .into(db.activities)

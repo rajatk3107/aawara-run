@@ -1,5 +1,6 @@
 import '../data/repositories/activity_repository.dart';
 import '../data/repositories/profile_repository.dart';
+import '../domain/engines/exercise_log.dart';
 import '../domain/engines/route_privacy.dart';
 import '../domain/models/gps_point.dart';
 import '../domain/models/share_data.dart';
@@ -47,6 +48,11 @@ Future<ShareData?> loadShareData(
     track: visible,
     elevations: sampleElevations(visible),
     weather: conditions,
+    avgHeartRate: row.avgHeartRate,
+    weightKg: row.totalWeightKg,
+    sets: row.totalSets,
+    reps: row.totalReps,
+    exercises: ExerciseLog.parse(row.description),
     splits: [
       for (final s in splits)
         if (!s.isPartial) s.duration,

@@ -98,6 +98,24 @@ void main() {
     check(StravaArchive.open(root.path));
   });
 
+  test('reads strength totals that apps like Hevy report', () {
+    File(p.join(root.path, 'activities.csv')).writeAsStringSync(
+      'Activity ID,Activity Date,Activity Name,Activity Type,'
+      'Total Weight Lifted,Total Sets,Total Reps\n'
+      '1,"Nov 28, 2026, 1:51:00 AM",Morning workout,Weight Training,'
+      '3582.5,20.0,183.0\n'
+      '2,"Nov 27, 2026, 2:09:00 AM",Morning Run,Run,,,\n',
+    );
+    final e = StravaArchive.open(root.path).entries;
+    expect(e[0].weightKg, 3582.5);
+    expect(e[0].sets, 20);
+    expect(e[0].reps, 183);
+    expect(e[0].hasStrength, isTrue);
+    expect(e[1].weightKg, isNull);
+    expect(e[1].sets, isNull);
+    expect(e[1].hasStrength, isFalse);
+  });
+
   test('a zip without activities.csv is refused', () {
     expect(
       () => StravaArchive.open(zip({'readme.txt': 'hi'})),

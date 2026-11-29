@@ -202,6 +202,14 @@ class ImportService {
           ids,
           spans,
         )) {
+          // Already here from an earlier import: add strength totals an
+          // older version of the importer didn't keep.
+          if (e.hasStrength && ids.contains(e.externalId)) {
+            await _fillStrength(
+              e,
+              await activities.idForExternal(e.externalId),
+            );
+          }
           skipped++;
         } else {
           ImportedActivity? file;
@@ -226,6 +234,7 @@ class ImportService {
           );
           ids.add(e.externalId);
           spans.add(span);
+          await _fillStrength(e, id);
           await _matchSegments(id);
           await _attachMedia(archive, id, e.media);
           imported++;
@@ -353,8 +362,20 @@ class ImportService {
         await activities.updateDetails(id, combined);
       }
     }
+    await _fillStrength(e, id);
     await _attachMedia(archive, id, e.media);
     await activities.addAbsorbed(e.externalId);
+  }
+
+  /// Copies [e]'s strength totals onto [id] where it has none.
+  Future<void> _fillStrength(ArchiveEntry e, String? id) async {
+    if (id == null || !e.hasStrength) return;
+    await activities.setStrength(
+      id,
+      weightKg: e.weightKg,
+      sets: e.sets,
+      reps: e.reps,
+    );
   }
 
   Future<(String, ActivitySpan)> _save(

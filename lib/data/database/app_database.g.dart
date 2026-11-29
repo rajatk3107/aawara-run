@@ -420,6 +420,39 @@ class $ActivitiesTable extends Activities
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _totalWeightKgMeta = const VerificationMeta(
+    'totalWeightKg',
+  );
+  @override
+  late final GeneratedColumn<double> totalWeightKg = GeneratedColumn<double>(
+    'total_weight_kg',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _totalSetsMeta = const VerificationMeta(
+    'totalSets',
+  );
+  @override
+  late final GeneratedColumn<int> totalSets = GeneratedColumn<int>(
+    'total_sets',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _totalRepsMeta = const VerificationMeta(
+    'totalReps',
+  );
+  @override
+  late final GeneratedColumn<int> totalReps = GeneratedColumn<int>(
+    'total_reps',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -458,6 +491,9 @@ class $ActivitiesTable extends Activities
     externalId,
     avgHeartRate,
     maxHeartRate,
+    totalWeightKg,
+    totalSets,
+    totalReps,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -745,6 +781,27 @@ class $ActivitiesTable extends Activities
         ),
       );
     }
+    if (data.containsKey('total_weight_kg')) {
+      context.handle(
+        _totalWeightKgMeta,
+        totalWeightKg.isAcceptableOrUnknown(
+          data['total_weight_kg']!,
+          _totalWeightKgMeta,
+        ),
+      );
+    }
+    if (data.containsKey('total_sets')) {
+      context.handle(
+        _totalSetsMeta,
+        totalSets.isAcceptableOrUnknown(data['total_sets']!, _totalSetsMeta),
+      );
+    }
+    if (data.containsKey('total_reps')) {
+      context.handle(
+        _totalRepsMeta,
+        totalReps.isAcceptableOrUnknown(data['total_reps']!, _totalRepsMeta),
+      );
+    }
     return context;
   }
 
@@ -898,6 +955,18 @@ class $ActivitiesTable extends Activities
         DriftSqlType.int,
         data['${effectivePrefix}max_heart_rate'],
       ),
+      totalWeightKg: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}total_weight_kg'],
+      ),
+      totalSets: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}total_sets'],
+      ),
+      totalReps: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}total_reps'],
+      ),
     );
   }
 
@@ -981,6 +1050,12 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
   /// Average and highest heart rate (v8); null without heart rate.
   final int? avgHeartRate;
   final int? maxHeartRate;
+
+  /// Strength totals (v11), e.g. from a Hevy workout synced to Strava;
+  /// null when not a strength session or not reported.
+  final double? totalWeightKg;
+  final int? totalSets;
+  final int? totalReps;
   const ActivityRow({
     required this.id,
     required this.name,
@@ -1018,6 +1093,9 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
     this.externalId,
     this.avgHeartRate,
     this.maxHeartRate,
+    this.totalWeightKg,
+    this.totalSets,
+    this.totalReps,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1080,6 +1158,15 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
     if (!nullToAbsent || maxHeartRate != null) {
       map['max_heart_rate'] = Variable<int>(maxHeartRate);
     }
+    if (!nullToAbsent || totalWeightKg != null) {
+      map['total_weight_kg'] = Variable<double>(totalWeightKg);
+    }
+    if (!nullToAbsent || totalSets != null) {
+      map['total_sets'] = Variable<int>(totalSets);
+    }
+    if (!nullToAbsent || totalReps != null) {
+      map['total_reps'] = Variable<int>(totalReps);
+    }
     return map;
   }
 
@@ -1139,6 +1226,15 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
       maxHeartRate: maxHeartRate == null && nullToAbsent
           ? const Value.absent()
           : Value(maxHeartRate),
+      totalWeightKg: totalWeightKg == null && nullToAbsent
+          ? const Value.absent()
+          : Value(totalWeightKg),
+      totalSets: totalSets == null && nullToAbsent
+          ? const Value.absent()
+          : Value(totalSets),
+      totalReps: totalReps == null && nullToAbsent
+          ? const Value.absent()
+          : Value(totalReps),
     );
   }
 
@@ -1190,6 +1286,9 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
       externalId: serializer.fromJson<String?>(json['externalId']),
       avgHeartRate: serializer.fromJson<int?>(json['avgHeartRate']),
       maxHeartRate: serializer.fromJson<int?>(json['maxHeartRate']),
+      totalWeightKg: serializer.fromJson<double?>(json['totalWeightKg']),
+      totalSets: serializer.fromJson<int?>(json['totalSets']),
+      totalReps: serializer.fromJson<int?>(json['totalReps']),
     );
   }
   @override
@@ -1234,6 +1333,9 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
       'externalId': serializer.toJson<String?>(externalId),
       'avgHeartRate': serializer.toJson<int?>(avgHeartRate),
       'maxHeartRate': serializer.toJson<int?>(maxHeartRate),
+      'totalWeightKg': serializer.toJson<double?>(totalWeightKg),
+      'totalSets': serializer.toJson<int?>(totalSets),
+      'totalReps': serializer.toJson<int?>(totalReps),
     };
   }
 
@@ -1274,6 +1376,9 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
     Value<String?> externalId = const Value.absent(),
     Value<int?> avgHeartRate = const Value.absent(),
     Value<int?> maxHeartRate = const Value.absent(),
+    Value<double?> totalWeightKg = const Value.absent(),
+    Value<int?> totalSets = const Value.absent(),
+    Value<int?> totalReps = const Value.absent(),
   }) => ActivityRow(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -1314,6 +1419,11 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
     externalId: externalId.present ? externalId.value : this.externalId,
     avgHeartRate: avgHeartRate.present ? avgHeartRate.value : this.avgHeartRate,
     maxHeartRate: maxHeartRate.present ? maxHeartRate.value : this.maxHeartRate,
+    totalWeightKg: totalWeightKg.present
+        ? totalWeightKg.value
+        : this.totalWeightKg,
+    totalSets: totalSets.present ? totalSets.value : this.totalSets,
+    totalReps: totalReps.present ? totalReps.value : this.totalReps,
   );
   ActivityRow copyWithCompanion(ActivitiesCompanion data) {
     return ActivityRow(
@@ -1397,6 +1507,11 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
       maxHeartRate: data.maxHeartRate.present
           ? data.maxHeartRate.value
           : this.maxHeartRate,
+      totalWeightKg: data.totalWeightKg.present
+          ? data.totalWeightKg.value
+          : this.totalWeightKg,
+      totalSets: data.totalSets.present ? data.totalSets.value : this.totalSets,
+      totalReps: data.totalReps.present ? data.totalReps.value : this.totalReps,
     );
   }
 
@@ -1438,7 +1553,10 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
           ..write('source: $source, ')
           ..write('externalId: $externalId, ')
           ..write('avgHeartRate: $avgHeartRate, ')
-          ..write('maxHeartRate: $maxHeartRate')
+          ..write('maxHeartRate: $maxHeartRate, ')
+          ..write('totalWeightKg: $totalWeightKg, ')
+          ..write('totalSets: $totalSets, ')
+          ..write('totalReps: $totalReps')
           ..write(')'))
         .toString();
   }
@@ -1481,6 +1599,9 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
     externalId,
     avgHeartRate,
     maxHeartRate,
+    totalWeightKg,
+    totalSets,
+    totalReps,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -1521,7 +1642,10 @@ class ActivityRow extends DataClass implements Insertable<ActivityRow> {
           other.source == this.source &&
           other.externalId == this.externalId &&
           other.avgHeartRate == this.avgHeartRate &&
-          other.maxHeartRate == this.maxHeartRate);
+          other.maxHeartRate == this.maxHeartRate &&
+          other.totalWeightKg == this.totalWeightKg &&
+          other.totalSets == this.totalSets &&
+          other.totalReps == this.totalReps);
 }
 
 class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
@@ -1561,6 +1685,9 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
   final Value<String?> externalId;
   final Value<int?> avgHeartRate;
   final Value<int?> maxHeartRate;
+  final Value<double?> totalWeightKg;
+  final Value<int?> totalSets;
+  final Value<int?> totalReps;
   final Value<int> rowid;
   const ActivitiesCompanion({
     this.id = const Value.absent(),
@@ -1599,6 +1726,9 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
     this.externalId = const Value.absent(),
     this.avgHeartRate = const Value.absent(),
     this.maxHeartRate = const Value.absent(),
+    this.totalWeightKg = const Value.absent(),
+    this.totalSets = const Value.absent(),
+    this.totalReps = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ActivitiesCompanion.insert({
@@ -1638,6 +1768,9 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
     this.externalId = const Value.absent(),
     this.avgHeartRate = const Value.absent(),
     this.maxHeartRate = const Value.absent(),
+    this.totalWeightKg = const Value.absent(),
+    this.totalSets = const Value.absent(),
+    this.totalReps = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        startedAt = Value(startedAt);
@@ -1678,6 +1811,9 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
     Expression<String>? externalId,
     Expression<int>? avgHeartRate,
     Expression<int>? maxHeartRate,
+    Expression<double>? totalWeightKg,
+    Expression<int>? totalSets,
+    Expression<int>? totalReps,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1720,6 +1856,9 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
       if (externalId != null) 'external_id': externalId,
       if (avgHeartRate != null) 'avg_heart_rate': avgHeartRate,
       if (maxHeartRate != null) 'max_heart_rate': maxHeartRate,
+      if (totalWeightKg != null) 'total_weight_kg': totalWeightKg,
+      if (totalSets != null) 'total_sets': totalSets,
+      if (totalReps != null) 'total_reps': totalReps,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1761,6 +1900,9 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
     Value<String?>? externalId,
     Value<int?>? avgHeartRate,
     Value<int?>? maxHeartRate,
+    Value<double?>? totalWeightKg,
+    Value<int?>? totalSets,
+    Value<int?>? totalReps,
     Value<int>? rowid,
   }) {
     return ActivitiesCompanion(
@@ -1801,6 +1943,9 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
       externalId: externalId ?? this.externalId,
       avgHeartRate: avgHeartRate ?? this.avgHeartRate,
       maxHeartRate: maxHeartRate ?? this.maxHeartRate,
+      totalWeightKg: totalWeightKg ?? this.totalWeightKg,
+      totalSets: totalSets ?? this.totalSets,
+      totalReps: totalReps ?? this.totalReps,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1922,6 +2067,15 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
     if (maxHeartRate.present) {
       map['max_heart_rate'] = Variable<int>(maxHeartRate.value);
     }
+    if (totalWeightKg.present) {
+      map['total_weight_kg'] = Variable<double>(totalWeightKg.value);
+    }
+    if (totalSets.present) {
+      map['total_sets'] = Variable<int>(totalSets.value);
+    }
+    if (totalReps.present) {
+      map['total_reps'] = Variable<int>(totalReps.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1967,6 +2121,9 @@ class ActivitiesCompanion extends UpdateCompanion<ActivityRow> {
           ..write('externalId: $externalId, ')
           ..write('avgHeartRate: $avgHeartRate, ')
           ..write('maxHeartRate: $maxHeartRate, ')
+          ..write('totalWeightKg: $totalWeightKg, ')
+          ..write('totalSets: $totalSets, ')
+          ..write('totalReps: $totalReps, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -10551,6 +10708,9 @@ typedef $$ActivitiesTableCreateCompanionBuilder =
       Value<String?> externalId,
       Value<int?> avgHeartRate,
       Value<int?> maxHeartRate,
+      Value<double?> totalWeightKg,
+      Value<int?> totalSets,
+      Value<int?> totalReps,
       Value<int> rowid,
     });
 typedef $$ActivitiesTableUpdateCompanionBuilder =
@@ -10591,6 +10751,9 @@ typedef $$ActivitiesTableUpdateCompanionBuilder =
       Value<String?> externalId,
       Value<int?> avgHeartRate,
       Value<int?> maxHeartRate,
+      Value<double?> totalWeightKg,
+      Value<int?> totalSets,
+      Value<int?> totalReps,
       Value<int> rowid,
     });
 
@@ -10964,6 +11127,21 @@ class $$ActivitiesTableFilterComposer
 
   ColumnFilters<int> get maxHeartRate => $composableBuilder(
     column: $table.maxHeartRate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get totalWeightKg => $composableBuilder(
+    column: $table.totalWeightKg,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get totalSets => $composableBuilder(
+    column: $table.totalSets,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get totalReps => $composableBuilder(
+    column: $table.totalReps,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -11381,6 +11559,21 @@ class $$ActivitiesTableOrderingComposer
     column: $table.maxHeartRate,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<double> get totalWeightKg => $composableBuilder(
+    column: $table.totalWeightKg,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get totalSets => $composableBuilder(
+    column: $table.totalSets,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get totalReps => $composableBuilder(
+    column: $table.totalReps,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ActivitiesTableAnnotationComposer
@@ -11543,6 +11736,17 @@ class $$ActivitiesTableAnnotationComposer
     column: $table.maxHeartRate,
     builder: (column) => column,
   );
+
+  GeneratedColumn<double> get totalWeightKg => $composableBuilder(
+    column: $table.totalWeightKg,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get totalSets =>
+      $composableBuilder(column: $table.totalSets, builder: (column) => column);
+
+  GeneratedColumn<int> get totalReps =>
+      $composableBuilder(column: $table.totalReps, builder: (column) => column);
 
   Expression<T> gpsPointsRefs<T extends Object>(
     Expression<T> Function($$GpsPointsTableAnnotationComposer a) f,
@@ -11844,6 +12048,9 @@ class $$ActivitiesTableTableManager
                 Value<String?> externalId = const Value.absent(),
                 Value<int?> avgHeartRate = const Value.absent(),
                 Value<int?> maxHeartRate = const Value.absent(),
+                Value<double?> totalWeightKg = const Value.absent(),
+                Value<int?> totalSets = const Value.absent(),
+                Value<int?> totalReps = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ActivitiesCompanion(
                 id: id,
@@ -11882,6 +12089,9 @@ class $$ActivitiesTableTableManager
                 externalId: externalId,
                 avgHeartRate: avgHeartRate,
                 maxHeartRate: maxHeartRate,
+                totalWeightKg: totalWeightKg,
+                totalSets: totalSets,
+                totalReps: totalReps,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -11922,6 +12132,9 @@ class $$ActivitiesTableTableManager
                 Value<String?> externalId = const Value.absent(),
                 Value<int?> avgHeartRate = const Value.absent(),
                 Value<int?> maxHeartRate = const Value.absent(),
+                Value<double?> totalWeightKg = const Value.absent(),
+                Value<int?> totalSets = const Value.absent(),
+                Value<int?> totalReps = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ActivitiesCompanion.insert(
                 id: id,
@@ -11960,6 +12173,9 @@ class $$ActivitiesTableTableManager
                 externalId: externalId,
                 avgHeartRate: avgHeartRate,
                 maxHeartRate: maxHeartRate,
+                totalWeightKg: totalWeightKg,
+                totalSets: totalSets,
+                totalReps: totalReps,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

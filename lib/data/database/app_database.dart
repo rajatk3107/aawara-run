@@ -36,7 +36,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.file(File file) : super(NativeDatabase(file));
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -136,6 +136,12 @@ class AppDatabase extends _$AppDatabase {
       if (from < 10) {
         // v10 keeps the weather at the start of activities.
         await m.createTable(activityWeather);
+      }
+      if (from < 11) {
+        // v11 keeps strength totals (weight lifted, sets, reps).
+        await m.addColumn(activities, activities.totalWeightKg);
+        await m.addColumn(activities, activities.totalSets);
+        await m.addColumn(activities, activities.totalReps);
       }
     },
     beforeOpen: (details) async {

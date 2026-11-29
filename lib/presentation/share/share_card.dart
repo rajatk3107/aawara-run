@@ -5,7 +5,11 @@ import 'package:intl/intl.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/formatters.dart';
+import '../../domain/engines/exercise_log.dart';
+import '../../domain/engines/muscle_map.dart';
 import '../../domain/models/share_data.dart';
+import '../widgets/sport_picker_sheet.dart';
+import 'body_figure.dart';
 import 'replay_frame_painter.dart';
 import 'share_map.dart';
 import 'share_route_painter.dart';
@@ -72,14 +76,35 @@ class _Stats {
   _Stat get elevation => _Stat('Elevation', '${d.elevationGain.round()}', 'm');
   _Stat get calories => _Stat('Calories', '${d.calories}', 'kcal');
 
-  /// The three headline numbers.
-  List<_Stat> get line =>
-      hasDistance ? [distance, primary, time] : [time, calories];
+  _Stat? get _calories => d.calories > 0 ? calories : null;
+  _Stat? get heart => (d.avgHeartRate ?? 0) > 0
+      ? _Stat('Avg HR', '${d.avgHeartRate}', 'bpm')
+      : null;
+  _Stat? get volume {
+    final kg = d.weightKg ?? 0;
+    if (kg <= 0) return null;
+    return d.useMiles
+        ? _Stat('Volume', Fmt.thousands(kg * 2.20462), 'lb')
+        : _Stat('Volume', Fmt.thousands(kg), 'kg');
+  }
 
-  /// Four numbers for grids.
-  List<_Stat> get grid => hasDistance
+  _Stat? get sets => (d.sets ?? 0) > 0 ? _Stat('Sets', '${d.sets}') : null;
+  _Stat? get reps => (d.reps ?? 0) > 0 ? _Stat('Reps', '${d.reps}') : null;
+
+  /// The three headline numbers: distance, pace and time; for strength
+  /// work time, volume and sets; otherwise time, heart rate, calories.
+  List<_Stat> get line => d.hasStrength
+      ? [time, ?volume, ?sets, ?reps].take(3).toList()
+      : hasDistance
+      ? [distance, primary, time]
+      : [time, ?heart, ?_calories];
+
+  /// Up to four numbers for grids.
+  List<_Stat> get grid => d.hasStrength
+      ? [time, ?volume, ?sets, ?reps]
+      : hasDistance
       ? [distance, primary, time, d.elevationGain > 0 ? elevation : calories]
-      : [time, calories];
+      : [time, ?heart, ?_calories];
 }
 
 /// A share card at 360×640. Wrap it in a [RepaintBoundary] to export it.
@@ -120,6 +145,13 @@ class ShareCard extends StatelessWidget {
     final s = _Stats(data);
     final child = switch (template) {
       ShareTemplate.prMedal => _prMedal(),
+      ShareTemplate.muscles => _muscles(s),
+      ShareTemplate.musclesOnly => _musclesOnly(),
+      ShareTemplate.topExercise => _topExercise(),
+      ShareTemplate.exerciseList => _exerciseList(s),
+      ShareTemplate.sportBadge => _sportBadge(s),
+      ShareTemplate.startTime => _startTime(),
+      ShareTemplate.dayStamp => _dayStamp(),
       ShareTemplate.statsLine => _statsLine(s),
       ShareTemplate.statsGrid => _statsGrid(s),
       ShareTemplate.routeStats => _routeStats(s),
@@ -844,7 +876,10 @@ class ShareCard extends StatelessWidget {
   Widget _dottedList(_Stats s) {
     final rows = [
       ...s.grid,
-      if (s.hasDistance && !s.grid.contains(s.calories) && data.calories > 0)
+      if (s.hasDistance &&
+          !data.hasStrength &&
+          data.elevationGain > 0 &&
+          data.calories > 0)
         s.calories,
     ];
     return Padding(
@@ -1015,6 +1050,313 @@ class ShareCard extends StatelessWidget {
       ],
     ),
   );
+
+  // ── strength and no-route designs ─────────────────────────────────────
+
+  Map<Muscle, double> get _worked => MuscleMap.of(data.exercises);
+
+  /// The worked muscles by name, most worked first.
+  String get _muscleNames {
+    final worked = _worked.entries.where((e) => e.value >= 0.5).toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    return worked.take(4).map((e) => _muscleLabel(e.key)).join(' · ');
+  }
+
+  static String _muscleLabel(Muscle m) => switch (m) {
+    Muscle.upperBack => 'Back',
+    Muscle.lowerBack => 'Lower back',
+    Muscle.abs => 'Abs',
+    _ => '${m.name[0].toUpperCase()}${m.name.substring(1)}',
+  };
+
+  Widget _sportIcon(double size, {Color color = AppColors.lime}) =>
+      Icon(sportIcon(data.sport), size: size, color: color, shadows: _shadow);
+
+  Widget _figures(double height) => Row(
+    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+    children: [
+      BodyFigure(muscles: _worked, height: height),
+      BodyFigure(muscles: _worked, back: true, height: height),
+    ],
+  );
+
+  Widget _muscles(_Stats s) => Center(
+    child: Container(
+      width: 316,
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+      decoration: BoxDecoration(
+        color: const Color(0xE60B0C0E),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.hairline),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Flexible(child: _brand()),
+              const Spacer(),
+              _sportIcon(22),
+            ],
+          ),
+          const SizedBox(height: 16),
+          _row(s.line, size: 30),
+          const SizedBox(height: 18),
+          _figures(236),
+          const SizedBox(height: 12),
+          Text(
+            _muscleNames,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: _small(size: 11, color: AppColors.lime),
+          ),
+          const SizedBox(height: 10),
+          _athlete(avatar: 20),
+        ],
+      ),
+    ),
+  );
+
+  Widget _musclesOnly() => Column(
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: _figures(290),
+      ),
+      const SizedBox(height: 16),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Text(
+          _muscleNames.toUpperCase(),
+          textAlign: TextAlign.center,
+          maxLines: 2,
+          style: _small(size: 13, color: _white, spacing: 2),
+        ),
+      ),
+      const SizedBox(height: 12),
+      _brand(),
+    ],
+  );
+
+  Widget _topExercise() {
+    final top = ExerciseLog.top(data.exercises)!;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 32),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Flexible(child: _brand()),
+              const SizedBox(width: 10),
+              _sportIcon(26),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Text('TOP EXERCISE', style: _small(size: 11, spacing: 2)),
+          const SizedBox(height: 4),
+          Text(
+            top.name,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: AppText.title.copyWith(
+              color: _white,
+              fontSize: 28,
+              height: 1.1,
+              shadows: _shadow,
+            ),
+          ),
+          const SizedBox(height: 8),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(top.summary, style: _big(34, color: AppColors.lime)),
+          ),
+          const SizedBox(height: 18),
+          _athlete(),
+        ],
+      ),
+    );
+  }
+
+  Widget _exerciseList(_Stats s) {
+    const maxRows = 7;
+    final shown = data.exercises.take(maxRows).toList();
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 28),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Flexible(child: _brand()),
+              const Spacer(),
+              _sportIcon(22),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            data.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppText.title.copyWith(color: _white, shadows: _shadow),
+          ),
+          Text(_dateWeather, style: _small()),
+          const SizedBox(height: 16),
+          for (final e in shown)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 9),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Expanded(
+                    child: Text(
+                      e.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.bodyStrong.copyWith(
+                        color: _white,
+                        fontSize: 13.5,
+                        shadows: _shadow,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    e.summary,
+                    style: _small(
+                      size: 11,
+                      color: AppColors.lime,
+                      spacing: 0.4,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (data.exercises.length > maxRows)
+            Text('+${data.exercises.length - maxRows} more', style: _small()),
+          const SizedBox(height: 14),
+          _row(s.line, size: 28),
+          const SizedBox(height: 14),
+          Center(child: _athlete()),
+        ],
+      ),
+    );
+  }
+
+  Widget _sportBadge(_Stats s) => Column(
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      _sportIcon(150),
+      const SizedBox(height: 10),
+      _brand(),
+      const SizedBox(height: 18),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 28),
+        child: _row(s.line, size: 30),
+      ),
+      const SizedBox(height: 14),
+      _athlete(),
+    ],
+  );
+
+  Widget _startTime() {
+    final t = data.startedAt;
+    final hour = t.hour % 12 == 0 ? 12 : t.hour % 12;
+    final clock =
+        '${hour.toString().padLeft(2, '0')}:'
+        '${t.minute.toString().padLeft(2, '0')}';
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Text('START TIME', style: _small(size: 12, spacing: 2.4)),
+        const SizedBox(height: 8),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(20, 6, 26, 6),
+              decoration: BoxDecoration(
+                color: const Color(0x590B0C0E),
+                borderRadius: BorderRadius.circular(60),
+                border: Border.all(color: _white, width: 2.5),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _sportIcon(34),
+                  const SizedBox(width: 12),
+                  Text(
+                    clock,
+                    style: _big(64).copyWith(fontStyle: FontStyle.italic),
+                  ),
+                  const SizedBox(width: 4),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 22),
+                    child: Text(
+                      t.hour < 12 ? 'am' : 'pm',
+                      style: _small(size: 15, color: _white, spacing: 0.5),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        _brand(color: _white),
+      ],
+    );
+  }
+
+  Widget _dayStamp() => Center(
+    child: SizedBox(
+      width: 190,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+            decoration: BoxDecoration(
+              color: const Color(0x590B0C0E),
+              border: Border.all(color: _white, width: 1.6),
+            ),
+            child: Column(
+              children: [
+                _brand(color: _white),
+                const SizedBox(height: 14),
+                _sportIcon(54),
+                const SizedBox(height: 12),
+                Text(
+                  DateFormat('EEEE').format(data.startedAt),
+                  style: AppText.title.copyWith(
+                    color: _white,
+                    fontSize: 24,
+                    shadows: _shadow,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  DateFormat('d MMM').format(data.startedAt).toUpperCase(),
+                  style: _small(size: 11, spacing: 2),
+                ),
+              ],
+            ),
+          ),
+          CustomPaint(
+            size: const Size(double.infinity, 8),
+            painter: _ZigzagPainter(),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _TicketClipper extends CustomClipper<Path> {
@@ -1130,4 +1472,30 @@ class _StripesPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_StripesPainter old) => false;
+}
+
+/// A torn-paper edge under the day stamp.
+class _ZigzagPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    const step = 10.0;
+    final path = Path()..moveTo(0, 0);
+    var x = 0.0;
+    var down = true;
+    while (x < size.width) {
+      x = (x + step / 2).clamp(0, size.width);
+      path.lineTo(x, down ? size.height : 0);
+      down = !down;
+    }
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = _white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_ZigzagPainter old) => false;
 }

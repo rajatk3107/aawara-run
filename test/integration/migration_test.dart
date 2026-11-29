@@ -162,4 +162,20 @@ void main() {
     expect(await db.select(db.activityWeather).get(), isEmpty);
     await db.close();
   });
+
+  test('v10 to v11 adds empty strength totals and keeps activities', () async {
+    final schema = await verifier.schemaAt(10);
+    schema.rawDatabase.execute(
+      "INSERT INTO activities (id, name, started_at, sport_type) "
+      "VALUES ('a1', 'Gym', 1767254400, 'weight_training')",
+    );
+    final db = AppDatabase.forTesting(schema.newConnection());
+    await verifier.migrateAndValidate(db, db.schemaVersion);
+    final row = (await db.select(db.activities).get()).single;
+    expect(row.name, 'Gym');
+    expect(row.totalWeightKg, isNull);
+    expect(row.totalSets, isNull);
+    expect(row.totalReps, isNull);
+    await db.close();
+  });
 }

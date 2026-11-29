@@ -21,6 +21,63 @@ class Fmt {
     return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
   }
 
+  /// `1h 44m`, `32m 10s`, `45s` — compact duration for feed cards.
+  static String durationShort(Duration d) {
+    final total = d.inSeconds;
+    final h = total ~/ 3600;
+    final m = (total % 3600) ~/ 60;
+    final s = total % 60;
+    if (h > 0) return '${h}h ${m}m';
+    if (m > 0) return '${m}m ${s}s';
+    return '${s}s';
+  }
+
+  /// `Today at 7:11 AM`, `Yesterday at 7:21 AM`, `November 27 at 7:39 AM`,
+  /// with the year added when it isn't the current one.
+  static String feedDate(DateTime d, {DateTime? now}) {
+    final today = now ?? DateTime.now();
+    final day = DateTime(d.year, d.month, d.day);
+    final diff = DateTime(
+      today.year,
+      today.month,
+      today.day,
+    ).difference(day).inDays;
+    const months = [
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
+    ];
+    final when = switch (diff) {
+      0 => 'Today',
+      1 => 'Yesterday',
+      _ =>
+        d.year == today.year
+            ? '${months[d.month - 1]} ${d.day}'
+            : '${months[d.month - 1]} ${d.day}, ${d.year}',
+    };
+    return '$when at ${timeOfDay(d)}';
+  }
+
+  /// `3,582` — whole number with thousands separators.
+  static String thousands(num v) {
+    final digits = v.floor().abs().toString();
+    final out = StringBuffer(v < 0 ? '-' : '');
+    for (var i = 0; i < digits.length; i++) {
+      if (i > 0 && (digits.length - i) % 3 == 0) out.write(',');
+      out.write(digits[i]);
+    }
+    return out.toString();
+  }
+
   /// `5:08` — pace in seconds/km rendered for the given unit.
   static String pace(double secondsPerKm, {bool useMiles = false}) {
     if (secondsPerKm <= 0 || !secondsPerKm.isFinite) return '--:--';

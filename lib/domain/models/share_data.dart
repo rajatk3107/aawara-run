@@ -1,3 +1,4 @@
+import '../engines/exercise_log.dart';
 import '../engines/route_privacy.dart';
 import 'gps_point.dart';
 import 'sport.dart';
@@ -36,6 +37,11 @@ class ShareData {
     this.track = const [],
     this.elevations = const [],
     this.weather,
+    this.avgHeartRate,
+    this.weightKg,
+    this.sets,
+    this.reps,
+    this.exercises = const [],
   });
 
   final String activityId;
@@ -71,6 +77,19 @@ class ShareData {
 
   /// Conditions at the start, when known.
   final Weather? weather;
+
+  final int? avgHeartRate;
+
+  /// Strength totals: weight lifted (kg), sets and reps; null unknown.
+  final double? weightKg;
+  final int? sets;
+  final int? reps;
+
+  /// Exercises read from the description (strength apps list them there).
+  final List<Exercise> exercises;
+
+  bool get hasStrength =>
+      (weightKg ?? 0) > 0 || (sets ?? 0) > 0 || (reps ?? 0) > 0;
 
   /// The same data with [pr] guaranteed in [prs] (replacing one with the
   /// same label), so a PR chosen elsewhere can always be shown.
@@ -109,5 +128,10 @@ class ShareData {
     track: track ?? this.track,
     elevations: elevations ?? this.elevations,
     weather: weather,
+    avgHeartRate: avgHeartRate,
+    weightKg: weightKg,
+    sets: sets,
+    reps: reps,
+    exercises: exercises,
   );
 }

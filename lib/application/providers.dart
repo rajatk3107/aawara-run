@@ -686,6 +686,32 @@ final staticMapProvider = FutureProvider.autoDispose
       return map;
     });
 
+/// A real map for an activity card in the feed, from the activity's own
+/// track; null without a route or when the tiles can't be had. Freed as
+/// soon as the card scrolls away.
+final feedMapProvider = FutureProvider.autoDispose
+    .family<StaticMap?, StaticMapKey>((ref, key) async {
+      final track = await ref.watch(
+        activityTrackProvider(key.activityId).future,
+      );
+      if (track.length < 2) return null;
+      StaticMap? map;
+      try {
+        map = await ref
+            .watch(staticMapRendererProvider)
+            .render(
+              [for (final p in track) (p.lat, p.lon)],
+              size: key.size,
+              source: TileSource.byId(key.sourceId),
+              padding: key.padding,
+            );
+      } catch (_) {
+        return null;
+      }
+      ref.onDispose(() => map?.image.dispose());
+      return map;
+    });
+
 /// Encodes the replay video. Overridden in tests.
 final videoEncoderProvider = Provider<VideoEncoder>(
   (ref) => const AndroidVideoEncoder(),
